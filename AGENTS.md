@@ -86,6 +86,11 @@ sixth preset unless it is genuinely different.
 
 ## Customising a preset
 
+For a private project, copy the chosen preset to `presets/local-<slug>/`
+(gitignored) or outside the repository. Do not put private project copy into a
+shipped preset. Add a permanent `presets/<id>/` only when contributing a new
+archetype.
+
 Change in this order:
 
 1. Project facts: `id` (match the folder), `name`, `description`, `useWhen`,

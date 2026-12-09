@@ -8,6 +8,9 @@
 data/
 .privacy-denylist
 
+# Project-specific presets created locally by an agent or operator
+presets/local-*/
+
 # Dependencies and build output
 node_modules/
 dist/

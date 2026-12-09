@@ -32,6 +32,12 @@ Ask for these in one batch. Do not guess the guild or the project.
 If the human does not know a value, write `[PLACEHOLDER]` and list it in the
 final report. Never invent a domain, price, date, or policy.
 
+If the bot does not exist yet, walk the human through
+[`reference/README.md`](../reference/README.md) steps 1–5: create the
+application, enable Server Members only if needed, invite with the `bot` and
+`applications.commands` scopes, and the listed permissions. Never ask for the
+token in chat.
+
 ## Credentials
 
 - Do not ask for a token in chat.
@@ -55,10 +61,12 @@ the choice in one sentence.
 
 ## Phase 1 — Customise
 
-1. Copy the preset folder to a new folder under `presets/<id>/` **only if** the
-   human wants a distinct archetype. Otherwise edit the chosen preset's copy in
-   place.
-2. Set `id` to match the folder name.
+1. For a real project, copy the chosen preset folder to
+   `presets/local-<slug>/` (gitignored) or to a path outside this repository.
+   Do not edit a shipped preset for private project copy. Only add a permanent
+   `presets/<id>/` if the human intends to contribute a new archetype.
+2. Set `id` to match the folder name (`local-<slug>` for a private copy), and
+   point `PRESET_PATH` at it.
 3. Replace project facts and copy placeholders. Keep the welcome post to one
    primary action and the rules to one screen.
 4. Keep channel `key` values stable. Rename `name` only.
@@ -120,8 +128,9 @@ Do not claim success from a setup log alone. Check:
 - [ ] AutoMod rules exist once each and are enabled.
 - [ ] `/status` shows the preset and counts.
 
-A second `bun run doctor` should be clean. If anything fails, stop and report the
-exact error.
+A second `bun run doctor` should have no setup, permission, or hierarchy
+failures. If it still reports `[PLACEHOLDER]` copy, list each one as a human
+follow-up rather than silently editing it with invented facts.
 
 ## Phase 4 — Run
 

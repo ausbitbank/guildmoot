@@ -24,6 +24,13 @@ When two fit, choose the one with the **lower** risk posture and add controls.
 A quiet server with heavy verification feels hostile; a public finance server
 with light verification gets farmed.
 
+## Private project copy
+
+Do not edit a shipped preset for a private community. Copy the folder to
+`presets/local-<slug>/` (gitignored) or outside the repository, set `id` to
+match the folder, and point `PRESET_PATH` at it. Keep the shipped presets
+generic.
+
 ## Customising
 
 Change in this order:
