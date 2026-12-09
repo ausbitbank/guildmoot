@@ -59,6 +59,7 @@ describe('permissions', () => {
     const everyone = overwrites.find((item) => item.id === 'everyone') as { deny?: bigint[] }
     const member = overwrites.find((item) => item.id === 'member') as { allow?: bigint[] }
     expect(everyone.deny).toContain(PermissionFlagsBits.ViewChannel)
+    expect(everyone.deny).toContain(PermissionFlagsBits.MentionEveryone)
     expect(member.allow).toContain(PermissionFlagsBits.SendMessages)
   })
 

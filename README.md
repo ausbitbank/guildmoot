@@ -70,8 +70,9 @@ node scripts/validate-presets.mjs
 node scripts/privacy-check.mjs
 ```
 
-No dependencies, no build step. Node 22+ is enough for the checker. The prompts
-and presets themselves are plain files.
+The checker has no dependencies and no build step; Node 22+ is enough. The
+prompts and presets are plain files. The reference bot is separate and uses Bun
+plus `discord.js`.
 
 ### 2. Choose a preset
 

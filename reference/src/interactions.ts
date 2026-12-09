@@ -6,7 +6,6 @@ import {
   type ButtonInteraction,
   type ChatInputCommandInteraction,
   type Guild,
-  type GuildMember,
   type Interaction,
   type NewsChannel,
   type StringSelectMenuInteraction,
@@ -295,7 +294,7 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
 async function handleRoleMenu(interaction: StringSelectMenuInteraction, ctx: AppContext): Promise<void> {
   const guild = requireGuild(interaction)
   const kind = interaction.customId.split(':')[2] as MenuKind
-  const member = interaction.member as GuildMember | null
+  const member = await guild.members.fetch(interaction.user.id).catch(() => null)
   if (!member) throw new Error('Could not resolve your member record.')
   const me = guild.members.me ?? (await guild.members.fetchMe())
   const selected = new Set(interaction.values)

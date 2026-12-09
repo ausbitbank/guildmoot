@@ -123,7 +123,14 @@ export function channelOverwrites(input: {
 
   if (input.access === 'member') {
     // The member gate replaces the public allow with a role-only allow.
-    overwrites[0] = { id: input.everyoneId, deny: [PermissionFlagsBits.ViewChannel] }
+    overwrites[0] = {
+      id: input.everyoneId,
+      deny: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.MentionEveryone,
+        PermissionFlagsBits.CreatePrivateThreads,
+      ],
+    }
     if (input.memberRoleId) overwrites.push({ id: input.memberRoleId, allow: [...TEXT_READ, ...TEXT_SEND] })
   }
 

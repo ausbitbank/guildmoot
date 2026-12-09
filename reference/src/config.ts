@@ -128,7 +128,8 @@ export function loadConfig(env: Env = process.env): Config {
   }
   if (config.sourceUrl) {
     try {
-      new URL(config.sourceUrl)
+      const parsed = new URL(config.sourceUrl)
+      if (!['http:', 'https:'].includes(parsed.protocol)) problems.push('SOURCE_URL must use http or https')
     } catch {
       problems.push('SOURCE_URL must be an absolute URL')
     }

@@ -198,6 +198,12 @@ export class SetupService {
       if (role.color !== colorToInt(spec.color)) {
         await role.setColor(colorToInt(spec.color), 'Guildwright setup').catch(() => null)
       }
+      if (role.mentionable !== (spec.mentionable ?? false)) {
+        await role.setMentionable(spec.mentionable ?? false, 'Guildwright setup').catch(() => null)
+      }
+      if (role.hoist !== (spec.hoist ?? false)) {
+        await role.setHoist(spec.hoist ?? false, 'Guildwright setup').catch(() => null)
+      }
       this.store.setManaged('role', spec.key, role.id)
       reused.push(`role:${spec.name}`)
       return role.id
@@ -231,8 +237,11 @@ export class SetupService {
         })
       }
     }
-    if (me.roles.highest.position <= target) {
-      warnings.push('The bot role is not above every managed role. Move it up in Server Settings → Roles.')
+    for (const spec of this.preset.roles) {
+      const role = guild.roles.cache.get(this.store.managed('role', spec.key) ?? '')
+      if (role && role.position >= me.roles.highest.position) {
+        warnings.push(`The bot role is not above "${spec.name}". Move it up in Server Settings → Roles.`)
+      }
     }
   }
 
@@ -333,6 +342,9 @@ export class SetupService {
 
     if (existing) {
       const anyChannel = existing as any
+      if (!envId && existing.name !== spec.name && typeof anyChannel.setName === 'function') {
+        await anyChannel.setName(spec.name, 'Guildwright setup').catch(() => null)
+      }
       if (typeof anyChannel.setParent === 'function') {
         await anyChannel.setParent(categoryId, { lockPermissions: false }).catch(() => null)
       }

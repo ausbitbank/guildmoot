@@ -101,7 +101,7 @@ export class CommunityService {
     for (const thread of active.threads.values()) {
       if (thread.ownerId === this.client.user?.id) continue
       if (thread.createdTimestamp && thread.createdTimestamp > cutoff) continue
-      const record = this.store.helpThread(thread.id)
+      let record = this.store.helpThread(thread.id)
       if (record?.solved_at || record?.nudged_at) continue
       const parent = thread.parent
       if (parent?.type === ChannelType.GuildForum) {
@@ -117,6 +117,7 @@ export class CommunityService {
           title: thread.name,
           createdAt: thread.createdAt?.toISOString() ?? nowIso(),
         })
+        record = this.store.helpThread(thread.id)
       }
       const content =
         record?.author_id && record.author_id !== 'unknown'

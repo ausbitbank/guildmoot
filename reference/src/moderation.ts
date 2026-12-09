@@ -159,14 +159,17 @@ export class ModerationService {
     for (const key of lockdownChannelKeys(this.loaded, scope)) {
       const channel = await this.channelByKey(guild, key)
       if (!channel || !('permissionOverwrites' in channel)) continue
+      const voice = channel.type === ChannelType.GuildVoice
       await channel.permissionOverwrites
         .edit(
           guild.roles.everyone,
-          {
-            SendMessages: false,
-            SendMessagesInThreads: false,
-            CreatePublicThreads: false,
-          },
+          voice
+            ? { Connect: false, Speak: false, Stream: false }
+            : {
+                SendMessages: false,
+                SendMessagesInThreads: false,
+                CreatePublicThreads: false,
+              },
           { reason: `Lockdown: ${reason}` },
         )
         .catch(() => null)
@@ -190,14 +193,17 @@ export class ModerationService {
     for (const key of lockdownChannelKeys(this.loaded, scope)) {
       const channel = await this.channelByKey(guild, key)
       if (!channel || !('permissionOverwrites' in channel)) continue
+      const voice = channel.type === ChannelType.GuildVoice
       await channel.permissionOverwrites
         .edit(
           guild.roles.everyone,
-          {
-            SendMessages: true,
-            SendMessagesInThreads: true,
-            CreatePublicThreads: true,
-          },
+          voice
+            ? { Connect: true, Speak: true, Stream: true }
+            : {
+                SendMessages: true,
+                SendMessagesInThreads: true,
+                CreatePublicThreads: true,
+              },
           { reason: 'Lockdown lifted' },
         )
         .catch(() => null)
