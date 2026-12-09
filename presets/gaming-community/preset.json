@@ -160,6 +160,14 @@
       "topic": "Everything else: music, food, hardware, and the eternal backlog."
     },
     {
+      "key": "canary",
+      "name": "canary",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "Do not post here. Automated trap for spam bots: posting deletes the message and times the author out."
+    },
+    {
       "key": "lfg",
       "name": "lfg",
       "type": "forum",
@@ -233,6 +241,7 @@
   "automod": {
     "enabled": true,
     "modlogChannel": "modlog",
+    "honeypotChannel": "canary",
     "rules": [
       {
         "key": "spam",

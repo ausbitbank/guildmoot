@@ -10,7 +10,7 @@ easier to run, safer by default, or clearer to explain.
 - A moderation or anti-spam playbook that survived contact with real abuse.
 - A validator check that catches a costly mistake.
 - Copy edits that make a rule shorter or clearer.
-- A reference bot implementation that follows `docs/BOT-SPEC.md`.
+- A reference bot improvement that follows `docs/BOT-SPEC.md`.
 
 ## What we do not want
 
@@ -36,9 +36,17 @@ easier to run, safer by default, or clearer to explain.
 7. Run the full check:
 
 ```bash
-node --test
+npm test
 node scripts/validate-presets.mjs
 node scripts/privacy-check.mjs
+```
+
+If you changed the reference bot, also run:
+
+```bash
+cd reference
+bun install --frozen-lockfile
+bun run check
 ```
 
 8. Add the preset to the table in `README.md` and `presets/README.md`.
@@ -84,9 +92,10 @@ docs(moderation): clarify appeal ownership
 
 ## Pull request checklist
 
-- [ ] `node --test` passes.
+- [ ] `npm test` passes.
 - [ ] `node scripts/validate-presets.mjs` passes.
 - [ ] `node scripts/privacy-check.mjs` passes.
+- [ ] `cd reference && bun run check` passes when the bot changed.
 - [ ] New preset is in both preset tables.
 - [ ] Copy has no invented facts or real links.
 - [ ] No secrets, IDs, or project-specific material.

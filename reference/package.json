@@ -1,0 +1,27 @@
+{
+  "name": "guildwright-reference",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reference Guildwright bot: idempotent preset setup, role menus, moderation, and community workflows.",
+  "license": "MIT",
+  "engines": {
+    "bun": ">=1.4.0"
+  },
+  "scripts": {
+    "start": "bun src/index.ts",
+    "dev": "bun --watch src/index.ts",
+    "setup": "bun src/setup-cli.ts",
+    "doctor": "bun src/setup-cli.ts --check",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "check": "bun run typecheck && bun test"
+  },
+  "dependencies": {
+    "discord.js": "14.28.1"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "5.9.3"
+  }
+}

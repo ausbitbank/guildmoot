@@ -40,7 +40,8 @@ Guildwright packages the decisions that take a server from "created" to
 | [`docs/ANTI-SPAM.md`](docs/ANTI-SPAM.md) | AutoMod design, keyword safety, honeypots, false positives |
 | [`docs/PLAYBOOK.md`](docs/PLAYBOOK.md) | Launch and weekly rhythm, invites, metrics |
 | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Day-2 runbook, drift, backups, incidents |
-| [`docs/BOT-SPEC.md`](docs/BOT-SPEC.md) | Capability spec for a reference setup + moderation bot |
+| [`docs/BOT-SPEC.md`](docs/BOT-SPEC.md) | Capability spec for a setup + moderation bot |
+| [`reference/`](reference/) | Working Bun + discord.js bot: setup, role menus, moderation, honeypot, reports, help/suggestions |
 | [`prompts/`](prompts/) | Agent prompts for install, audit, copywriting, and incident response |
 | [`templates/`](templates/) | Fill-in server briefs, moderation policy, and incident note |
 | [`scripts/`](scripts/) | Dependency-free preset validator and privacy check |
@@ -64,7 +65,7 @@ single folder is self-contained.
 ### 1. Validate the kit
 
 ```bash
-node --test
+npm test
 node scripts/validate-presets.mjs
 node scripts/privacy-check.mjs
 ```
@@ -91,7 +92,24 @@ before creating, moving, renaming, or deleting anything.
 Or follow [`docs/SERVER-MODEL.md`](docs/SERVER-MODEL.md) manually and use the
 preset JSON as your checklist.
 
-### 4. Run the rhythm
+### 4. Or run the reference bot
+
+If you would rather not drive setup through an agent, the reference
+implementation does it from the preset:
+
+```bash
+cd reference
+bun install
+cp .env.example .env      # set DISCORD_TOKEN and DISCORD_GUILD_ID
+bun run doctor            # read-only audit
+bun run setup             # idempotent reconcile
+bun run start             # moderation and community bot
+```
+
+See [`reference/README.md`](reference/README.md) for the Discord application
+permissions, commands, HTTP API, Docker deployment, and security notes.
+
+### 5. Run the rhythm
 
 Setup is a one-time event. [`docs/PLAYBOOK.md`](docs/PLAYBOOK.md) and
 [`docs/MODERATION.md`](docs/MODERATION.md) are what you use every week.
@@ -139,10 +157,11 @@ case-specific material cannot be committed by accident.
 
 ## Status
 
-Early but complete as a design kit. The presets and validator are usable today.
-The bot spec is implementation-ready; it is not a shipped bot. See
-[`CONTRIBUTING.md`](CONTRIBUTING.md) if you want to add a preset or a reference
-implementation.
+A design kit plus a working reference implementation. The presets and validator
+are usable today. The bot in [`reference/`](reference/) is typechecked and
+unit-tested; verify it against a test server before using it on a community you
+care about. See [`CONTRIBUTING.md`](CONTRIBUTING.md) if you want to add a preset
+or improve the implementation.
 
 ## License
 

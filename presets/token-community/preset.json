@@ -195,6 +195,14 @@
       "topic": "Verified scam alerts from staff. Report sightings with /report; do not post suspicious links here."
     },
     {
+      "key": "canary",
+      "name": "canary",
+      "type": "text",
+      "category": "security",
+      "access": "open",
+      "topic": "Do not post here. Automated trap for spam bots: posting deletes the message and times the author out."
+    },
+    {
       "key": "modlog",
       "name": "mod-log",
       "type": "text",
@@ -223,6 +231,7 @@
   "automod": {
     "enabled": true,
     "modlogChannel": "modlog",
+    "honeypotChannel": "canary",
     "rules": [
       {
         "key": "spam",

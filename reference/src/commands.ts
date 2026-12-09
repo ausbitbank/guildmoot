@@ -1,0 +1,132 @@
+import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
+
+export const commandBuilders = [
+  new SlashCommandBuilder()
+    .setName('setup')
+    .setDescription('Reconcile the configured preset into this server')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+  new SlashCommandBuilder()
+    .setName('status')
+    .setDescription('Show bot health, preset, and moderation counts')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+  new SlashCommandBuilder()
+    .setName('roles')
+    .setDescription('Repost the role menus')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+  new SlashCommandBuilder().setName('help').setDescription('Where to read, ask, and report'),
+  new SlashCommandBuilder().setName('rules').setDescription('Show the server rules'),
+  new SlashCommandBuilder()
+    .setName('report')
+    .setDescription('Privately report a member or message to the moderators')
+    .addUserOption((option) => option.setName('member').setDescription('The member to report').setRequired(true))
+    .addStringOption((option) =>
+      option.setName('reason').setDescription('What happened').setRequired(true).setMaxLength(1000),
+    )
+    .addStringOption((option) => option.setName('link').setDescription('Optional message link').setRequired(false)),
+  new SlashCommandBuilder()
+    .setName('appeal')
+    .setDescription('Ask the moderators to review a moderation action')
+    .addStringOption((option) =>
+      option.setName('reason').setDescription('What should be reviewed?').setRequired(true).setMaxLength(1000),
+    ),
+  new SlashCommandBuilder().setName('solved').setDescription('Mark this help thread solved'),
+  new SlashCommandBuilder()
+    .setName('suggestion')
+    .setDescription('Move a suggestion through its statuses')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageThreads)
+    .addStringOption((option) =>
+      option
+        .setName('status')
+        .setDescription('New status')
+        .setRequired(true)
+        .addChoices(
+          { name: 'Idea', value: 'idea' },
+          { name: 'Planned', value: 'planned' },
+          { name: 'Shipped', value: 'shipped' },
+          { name: 'Declined', value: 'declined' },
+        ),
+    )
+    .addStringOption((option) => option.setName('note').setDescription('Optional public note').setRequired(false).setMaxLength(500)),
+  new SlashCommandBuilder()
+    .setName('warn')
+    .setDescription('Warn a member and log it')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .addUserOption((option) => option.setName('member').setDescription('The member to warn').setRequired(true))
+    .addStringOption((option) => option.setName('reason').setDescription('Why').setRequired(true).setMaxLength(1000)),
+  new SlashCommandBuilder()
+    .setName('warnings')
+    .setDescription('Show a member’s warning history')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .addUserOption((option) => option.setName('member').setDescription('The member').setRequired(true)),
+  new SlashCommandBuilder()
+    .setName('timeout')
+    .setDescription('Time out a member')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .addUserOption((option) => option.setName('member').setDescription('The member to time out').setRequired(true))
+    .addStringOption((option) =>
+      option
+        .setName('duration')
+        .setDescription('How long')
+        .setRequired(true)
+        .addChoices(
+          { name: '5 minutes', value: '5m' },
+          { name: '10 minutes', value: '10m' },
+          { name: '1 hour', value: '1h' },
+          { name: '1 day', value: '1d' },
+          { name: '7 days', value: '7d' },
+        ),
+    )
+    .addStringOption((option) => option.setName('reason').setDescription('Why').setRequired(false).setMaxLength(500)),
+  new SlashCommandBuilder()
+    .setName('purge')
+    .setDescription('Delete recent messages in this channel')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
+    .addIntegerOption((option) =>
+      option.setName('count').setDescription('How many messages to scan (1-100)').setRequired(true).setMinValue(1).setMaxValue(100),
+    )
+    .addUserOption((option) => option.setName('member').setDescription('Only delete messages from this member').setRequired(false)),
+  new SlashCommandBuilder()
+    .setName('slowmode')
+    .setDescription('Set slowmode for this channel')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .addIntegerOption((option) =>
+      option.setName('seconds').setDescription('0 to disable, max 21600').setRequired(true).setMinValue(0).setMaxValue(21600),
+    ),
+  new SlashCommandBuilder()
+    .setName('lockdown')
+    .setDescription('Pause posting in the community or support channels')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .addStringOption((option) =>
+      option
+        .setName('scope')
+        .setDescription('Which channels to lock')
+        .setRequired(false)
+        .addChoices(
+          { name: 'Community', value: 'community' },
+          { name: 'Support', value: 'support' },
+          { name: 'All managed channels', value: 'all' },
+        ),
+    )
+    .addStringOption((option) => option.setName('reason').setDescription('Why').setRequired(false).setMaxLength(500)),
+  new SlashCommandBuilder()
+    .setName('unlock')
+    .setDescription('Restore posting after a lockdown')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .addStringOption((option) =>
+      option
+        .setName('scope')
+        .setDescription('Which channels to unlock')
+        .setRequired(false)
+        .addChoices(
+          { name: 'Community', value: 'community' },
+          { name: 'Support', value: 'support' },
+          { name: 'All managed channels', value: 'all' },
+        ),
+    ),
+  new SlashCommandBuilder().setName('stats').setDescription('Show this week’s community activity'),
+  new SlashCommandBuilder().setName('about').setDescription('About Guildwright and this server’s preset'),
+]
+
+export function commandData() {
+  return commandBuilders.map((command) => command.toJSON())
+}

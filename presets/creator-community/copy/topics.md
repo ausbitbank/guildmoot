@@ -13,6 +13,7 @@ Reference copy for setup. Each line is the channel topic.
 | `#general` | General chat. Keep self-promotion in #showcase and questions in #questions. |
 | `#showcase` | Share your own work. One link, a sentence of context, and credit collaborators. |
 | `#clips` | Favourite moments, clips, and screenshots. Spoilers tagged. |
+| `#canary` | Do not post here. Automated trap for spam bots: posting deletes the message and times the author out. |
 | `#backstage` | Behind-the-scenes notes and early previews for supporters. |
 | `#questions` | Ask about the work, the tools, or where to start. Mark the answer when you are done. |
 | `#ideas` | Suggest a topic, format, or community event. Describe what you want to see and why. |

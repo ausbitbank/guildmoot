@@ -1,0 +1,9 @@
+.git
+reference/node_modules
+reference/data
+**/*.sqlite
+**/*.sqlite-shm
+**/*.sqlite-wal
+**/.env
+**/.env.*
+!**/.env.example

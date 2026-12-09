@@ -2,13 +2,15 @@
 
 ## Scope
 
-This repository contains documentation, JSON presets, and small Node scripts. It
-does **not** ship a running bot. Security reports are still welcome for:
+This repository contains documentation, JSON presets, validation scripts, and a
+reference Discord bot. Reports are welcome for:
 
 - a preset that would create a dangerous permission state;
 - an AutoMod recommendation that blocks legitimate safety conversation;
 - a validator or privacy-check bypass;
-- a prompt that could lead an agent to destructive or privileged action.
+- a prompt that could lead an agent to destructive or privileged action;
+- a vulnerability in the reference bot (authentication, permission checks,
+  injection, data exposure, or a unsafe default).
 
 ## Reporting
 
@@ -48,6 +50,8 @@ The kit is built to avoid the worst failure modes:
 - No destructive setup action.
 - No blocking of security vocabulary.
 - No committed secrets or IDs, enforced by `scripts/privacy-check.mjs`.
+- HTTP announce requests require a bearer token compared in constant time.
+- The reference bot stays single-guild by design.
 
 A contribution that weakens any of these needs a strong justification and a
 maintainer review.

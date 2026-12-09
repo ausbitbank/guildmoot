@@ -205,6 +205,7 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "modlogChannel": { "$ref": "#/$defs/key" },
+        "honeypotChannel": { "$ref": "#/$defs/key" },
         "rules": {
           "type": "array",
           "maxItems": 15,

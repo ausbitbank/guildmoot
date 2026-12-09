@@ -18,19 +18,26 @@ Start with the idea, then pick a preset, then run it.
 3. [Playbook](PLAYBOOK.md) — launch, weekly rhythm, invites, metrics.
 4. [Operations](OPERATIONS.md) — day-2 checks, drift, backups, incidents.
 
-## Build or automate
+## Build, run, or automate
 
-1. [Bot specification](BOT-SPEC.md) — intents, permissions, data model, setup
+1. [Reference bot](../reference/) — a working Bun + discord.js implementation.
+2. [Bot specification](BOT-SPEC.md) — intents, permissions, data model, setup
    algorithm, commands, acceptance tests.
-2. [Agent prompts](AGENT-PROMPTS.md) — how to run the prompts safely.
-3. [Prompts](../prompts/) — install, audit, copy, AutoMod review, incident,
+3. [Agent prompts](AGENT-PROMPTS.md) — how to run the prompts safely.
+4. [Prompts](../prompts/) — install, audit, copy, AutoMod review, incident,
    launch.
-4. [Templates](../templates/) — server brief, moderation policy, incident note,
+5. [Templates](../templates/) — server brief, moderation policy, incident note,
    launch brief.
 
 ## Typical sequences
 
-**New server**
+**New server with the reference bot**
+
+```text
+choose preset → edit copy → bun run setup → bun run doctor → bun run start
+```
+
+**New server with an agent**
 
 ```text
 choose preset → generate copy → install → audit → launch

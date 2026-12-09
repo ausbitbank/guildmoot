@@ -1,0 +1,652 @@
+import {
+  ActionRowBuilder,
+  AutoModerationActionType,
+  AutoModerationRuleEventType,
+  AutoModerationRuleKeywordPresetType,
+  AutoModerationRuleTriggerType,
+  ChannelType,
+  EmbedBuilder,
+  GuildExplicitContentFilter,
+  GuildVerificationLevel,
+  PermissionFlagsBits,
+  StringSelectMenuBuilder,
+  StringSelectMenuOptionBuilder,
+  type Client,
+  type ForumChannel,
+  type Guild,
+  type GuildBasedChannel,
+  type NewsChannel,
+  type OverwriteResolvable,
+  type Role,
+  type TextChannel,
+} from 'discord.js'
+import type { Config } from './config'
+import type { Logger } from './logger'
+import { permissionBits, channelOverwrites, staffOverwrites, colorToInt, CHANNEL_TYPES, compatibleType } from './permissions'
+import type { LoadedPreset } from './preset'
+import type { Store } from './store'
+import type { AutoModRuleSpec, CategorySpec, ChannelSpec, MenuKind, RoleSpec } from './types'
+import { linkChannels, placeholdersIn, titleFromMarkdown, truncate } from './util/text'
+
+export class SetupError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SetupError'
+  }
+}
+
+export interface SetupResult {
+  created: string[]
+  reused: string[]
+  warnings: string[]
+  categories: Record<string, string>
+  channels: Record<string, string>
+  roles: Record<string, string>
+  autoModRules: string[]
+  roleMenuMessageIds: Record<string, string>
+}
+
+function isText(channel: GuildBasedChannel | null | undefined): channel is TextChannel | NewsChannel {
+  return Boolean(channel && (channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement))
+}
+
+function isForum(channel: GuildBasedChannel | null | undefined): channel is ForumChannel {
+  return Boolean(channel && channel.type === ChannelType.GuildForum)
+}
+
+async function fetchChannel(guild: Guild, id: string): Promise<GuildBasedChannel | null> {
+  return guild.channels.cache.get(id) ?? (await guild.channels.fetch(id).catch(() => null))
+}
+
+export function buildAutoModRule(input: {
+  spec: AutoModRuleSpec
+  guildName: string
+  modlogId?: string
+  staffRoleIds: readonly string[]
+  adminRoleIds: readonly string[]
+  exemptRoleIds: readonly string[]
+  canTimeout: boolean
+}): Parameters<Guild['autoModerationRules']['create']>[0] {
+  const { spec } = input
+  const triggerMap: Record<AutoModRuleSpec['trigger'], AutoModerationRuleTriggerType> = {
+    spam: AutoModerationRuleTriggerType.Spam,
+    'mention-spam': AutoModerationRuleTriggerType.MentionSpam,
+    'keyword-preset': AutoModerationRuleTriggerType.KeywordPreset,
+    keyword: AutoModerationRuleTriggerType.Keyword,
+    'member-profile': AutoModerationRuleTriggerType.MemberProfile,
+  }
+  const presetMap: Record<string, AutoModerationRuleKeywordPresetType> = {
+    profanity: AutoModerationRuleKeywordPresetType.Profanity,
+    'sexual-content': AutoModerationRuleKeywordPresetType.SexualContent,
+    slurs: AutoModerationRuleKeywordPresetType.Slurs,
+  }
+  const actions: any[] = []
+  for (const action of spec.actions) {
+    if (action === 'block') {
+      actions.push({
+        type: AutoModerationActionType.BlockMessage,
+        metadata: { customMessage: spec.customMessage ?? 'That message is not allowed here.' },
+      })
+    } else if (action === 'alert' && input.modlogId) {
+      actions.push({
+        type: AutoModerationActionType.SendAlertMessage,
+        metadata: { channel: input.modlogId },
+      })
+    } else if (action === 'timeout' && input.canTimeout) {
+      actions.push({
+        type: AutoModerationActionType.Timeout,
+        metadata: { durationSeconds: spec.timeoutSeconds ?? 600 },
+      })
+    } else if (action === 'block-member-interaction') {
+      actions.push({ type: AutoModerationActionType.BlockMemberInteraction })
+    }
+  }
+
+  const triggerMetadata: Record<string, unknown> = {}
+  if (spec.trigger === 'mention-spam') {
+    triggerMetadata.mentionTotalLimit = spec.mentionLimit ?? 5
+    triggerMetadata.mentionRaidProtectionEnabled = spec.raidProtection ?? true
+  } else if (spec.trigger === 'keyword-preset') {
+    triggerMetadata.presets = (spec.presets ?? []).map((name) => presetMap[name]).filter(Boolean)
+  } else if (spec.trigger === 'keyword' || spec.trigger === 'member-profile') {
+    if (spec.keywords?.length) triggerMetadata.keywordFilter = spec.keywords
+    if (spec.regexes?.length) triggerMetadata.regexPatterns = spec.regexes
+  }
+
+  const exemptRoles = [...new Set([...input.staffRoleIds, ...input.adminRoleIds, ...input.exemptRoleIds])].filter(Boolean)
+
+  return {
+    name: truncate(`${input.guildName} · ${spec.name}`, 100),
+    eventType:
+      spec.trigger === 'member-profile' ? AutoModerationRuleEventType.MemberUpdate : AutoModerationRuleEventType.MessageSend,
+    triggerType: triggerMap[spec.trigger],
+    triggerMetadata,
+    actions,
+    exemptRoles,
+    enabled: spec.enabled !== false,
+    reason: 'Guildwright moderation policy',
+  } as Parameters<Guild['autoModerationRules']['create']>[0]
+}
+
+export class SetupService {
+  constructor(
+    private readonly client: Client,
+    private readonly config: Config,
+    private readonly loaded: LoadedPreset,
+    private readonly store: Store,
+    private readonly log: Logger,
+  ) {}
+
+  private get preset() {
+    return this.loaded.preset
+  }
+
+  private async staffRoleIds(): Promise<string[]> {
+    const ids: string[] = []
+    for (const role of this.preset.roles) {
+      if (role.kind !== 'staff') continue
+      const id = this.store.managed('role', role.key)
+      if (id) ids.push(id)
+    }
+    return ids
+  }
+
+  private async memberRoleId(roleKey: string | undefined): Promise<string | undefined> {
+    return roleKey ? this.store.managed('role', roleKey) : undefined
+  }
+
+  private async ensureRole(
+    guild: Guild,
+    spec: RoleSpec,
+    created: string[],
+    reused: string[],
+    warnings: string[],
+  ): Promise<string> {
+    const me = guild.members.me ?? (await guild.members.fetchMe())
+    const table = PermissionFlagsBits as unknown as Record<string, bigint>
+    const wantedPermissions = spec.permissions ?? []
+    const allowed = wantedPermissions.filter((name) => {
+      const bit = table[name]
+      if (bit === undefined) {
+        warnings.push(`Role "${spec.name}" uses unknown permission "${name}".`)
+        return false
+      }
+      if (!me.permissions.has(bit)) {
+        warnings.push(`Role "${spec.name}" is missing "${name}" because the bot does not have it.`)
+        return false
+      }
+      return true
+    })
+
+    const envId = this.config.roleOverrides[spec.key]
+    const candidates = [
+      envId ? await guild.roles.fetch(envId).catch(() => null) : null,
+      this.store.managed('role', spec.key) ? await guild.roles.fetch(this.store.managed('role', spec.key)!).catch(() => null) : null,
+      guild.roles.cache.find((role) => role.name.toLowerCase() === spec.name.toLowerCase()) ?? null,
+    ].filter((role): role is Role => Boolean(role))
+
+    let role = candidates[0]
+    if (role) {
+      if (spec.updatePermissions && allowed.length > 0) {
+        const wanted = permissionBits(allowed)
+        if (role.permissions.bitfield !== wanted) {
+          await role.setPermissions(wanted, 'Guildwright setup').catch((error: unknown) => {
+            warnings.push(`Could not update permissions on "${spec.name}": ${String(error)}`)
+          })
+        }
+      }
+      if (role.color !== colorToInt(spec.color)) {
+        await role.setColor(colorToInt(spec.color), 'Guildwright setup').catch(() => null)
+      }
+      this.store.setManaged('role', spec.key, role.id)
+      reused.push(`role:${spec.name}`)
+      return role.id
+    }
+
+    const bits = permissionBits(allowed)
+    role = await guild.roles.create({
+      name: spec.name,
+      colors: { primaryColor: colorToInt(spec.color) },
+      permissions: bits,
+      mentionable: spec.mentionable ?? false,
+      hoist: spec.hoist ?? false,
+      reason: 'Guildwright setup',
+    })
+    this.store.setManaged('role', spec.key, role.id)
+    created.push(`role:${spec.name}`)
+    return role.id
+  }
+
+  private async arrangeRoles(guild: Guild, warnings: string[]): Promise<void> {
+    const me = guild.members.me ?? (await guild.members.fetchMe())
+    const pingPositions = this.preset.roles
+      .filter((role) => role.kind === 'ping')
+      .map((role) => guild.roles.cache.get(this.store.managed('role', role.key) ?? '')?.position ?? 0)
+    const target = Math.min(me.roles.highest.position - 1, Math.max(...pingPositions, 0) + 1)
+    for (const spec of this.preset.roles.filter((role) => role.kind === 'staff')) {
+      const role = guild.roles.cache.get(this.store.managed('role', spec.key) ?? '')
+      if (role && role.position < target) {
+        await role.setPosition(target, { reason: 'Guildwright setup' }).catch((error: unknown) => {
+          warnings.push(`Could not move "${spec.name}" above the ping roles: ${String(error)}`)
+        })
+      }
+    }
+    if (me.roles.highest.position <= target) {
+      warnings.push('The bot role is not above every managed role. Move it up in Server Settings → Roles.')
+    }
+  }
+
+  private async ensureCategory(
+    guild: Guild,
+    spec: CategorySpec,
+    created: string[],
+    reused: string[],
+    warnings: string[],
+  ): Promise<string> {
+    const names = [spec.name, ...(spec.aliases ?? [])].map((name) => name.toLowerCase())
+    const envId = this.config.channelOverrides[spec.key]
+    const existing =
+      (envId ? await fetchChannel(guild, envId) : null) ??
+      (this.store.managed('category', spec.key) ? await fetchChannel(guild, this.store.managed('category', spec.key)!) : null) ??
+      guild.channels.cache.find(
+        (channel) => channel.type === ChannelType.GuildCategory && names.includes(channel.name.toLowerCase()),
+      ) ??
+      null
+
+    if (existing) {
+      if (existing.type !== ChannelType.GuildCategory) {
+        warnings.push(`"${spec.name}" exists but is not a category; creating a new category.`)
+      } else {
+        if (existing.name !== spec.name) await existing.setName(spec.name, 'Guildwright setup').catch(() => null)
+        if (spec.staffOnly) {
+          const staffRoleIds = await this.staffRoleIds()
+          await existing.permissionOverwrites
+            .set(
+              staffOverwrites({
+                everyoneId: guild.roles.everyone.id,
+                botId: this.client.user!.id,
+                staffRoleIds,
+              }),
+              'Guildwright setup',
+            )
+            .catch(() => null)
+        }
+        this.store.setManaged('category', spec.key, existing.id)
+        reused.push(`category:${spec.name}`)
+        return existing.id
+      }
+    }
+
+    const staffRoleIds = await this.staffRoleIds()
+    const category = await guild.channels.create({
+      name: spec.name,
+      type: ChannelType.GuildCategory,
+      permissionOverwrites: spec.staffOnly
+        ? staffOverwrites({ everyoneId: guild.roles.everyone.id, botId: this.client.user!.id, staffRoleIds })
+        : undefined,
+      reason: 'Guildwright setup',
+    })
+    this.store.setManaged('category', spec.key, category.id)
+    created.push(`category:${spec.name}`)
+    return category.id
+  }
+
+  private async channelOverwritesFor(guild: Guild, channel: ChannelSpec): Promise<OverwriteResolvable[]> {
+    return channelOverwrites({
+      everyoneId: guild.roles.everyone.id,
+      botId: this.client.user!.id,
+      access: channel.access,
+      type: channel.type,
+      staffRoleIds: await this.staffRoleIds(),
+      memberRoleId: await this.memberRoleId(channel.memberRole),
+    })
+  }
+
+  private async ensureChannel(
+    guild: Guild,
+    categoryId: string,
+    spec: ChannelSpec,
+    created: string[],
+    reused: string[],
+    warnings: string[],
+  ): Promise<string> {
+    const community = guild.features.includes('COMMUNITY')
+    const wantedType = (spec.type === 'forum' || spec.type === 'announcement') && !community ? 'text' : spec.type
+    const envId = this.config.channelOverrides[spec.key]
+    const storedId = this.store.managed('channel', spec.key)
+    let existing = envId
+      ? await fetchChannel(guild, envId)
+      : storedId
+        ? await fetchChannel(guild, storedId)
+        : null
+
+    if (existing && !compatibleType(existing.type, spec.type)) {
+      warnings.push(`Channel #${spec.name} exists but has type ${existing.type}; creating a compatible channel instead.`)
+      existing = null
+    }
+    if (!existing) {
+      existing =
+        guild.channels.cache.find(
+          (channel) => channel.name.toLowerCase() === spec.name.toLowerCase() && compatibleType(channel.type, spec.type),
+        ) ?? null
+    }
+
+    if (existing) {
+      const anyChannel = existing as any
+      if (typeof anyChannel.setParent === 'function') {
+        await anyChannel.setParent(categoryId, { lockPermissions: false }).catch(() => null)
+      }
+      if (typeof anyChannel.permissionOverwrites?.set === 'function') {
+        await anyChannel.permissionOverwrites
+          .set(await this.channelOverwritesFor(guild, spec), 'Guildwright setup')
+          .catch((error: unknown) => warnings.push(`Could not update permissions on #${spec.name}: ${String(error)}`))
+      }
+      if (spec.topic && typeof anyChannel.setTopic === 'function' && spec.type !== 'voice') {
+        await anyChannel.setTopic(spec.topic, 'Guildwright setup').catch(() => null)
+      }
+      if (spec.slowmodeSeconds !== undefined && typeof anyChannel.setRateLimitPerUser === 'function') {
+        await anyChannel.setRateLimitPerUser(spec.slowmodeSeconds, 'Guildwright setup').catch(() => null)
+      }
+      if (spec.type === 'announcement' && existing.type === ChannelType.GuildText) {
+        warnings.push(`#${spec.name} is a text channel. Enable Community and convert it to an announcement channel for crossposts.`)
+      }
+      if (spec.type === 'forum' && existing.type === ChannelType.GuildText) {
+        warnings.push(`#${spec.name} is a text channel. Enable Community and recreate it as a forum to get tags.`)
+      }
+      this.store.setManaged('channel', spec.key, existing.id)
+      reused.push(`channel:${spec.name}`)
+      return existing.id
+    }
+
+    if (wantedType !== spec.type) {
+      warnings.push(`Created #${spec.name} as text because the server is not a Community server.`)
+    }
+    const options: Record<string, unknown> = {
+      name: spec.name,
+      parent: categoryId,
+      permissionOverwrites: await this.channelOverwritesFor(guild, spec),
+      reason: 'Guildwright setup',
+      type: CHANNEL_TYPES[wantedType],
+    }
+    if (spec.topic && wantedType !== 'voice') options.topic = spec.topic
+    if (wantedType === 'forum' && spec.forumTags?.length) {
+      options.availableTags = spec.forumTags.map((name) => ({ name }))
+    }
+
+    let channel: GuildBasedChannel
+    try {
+      channel = await guild.channels.create(options as any)
+    } catch (error) {
+      if (spec.type === 'announcement' || spec.type === 'forum') {
+        warnings.push(`Could not create #${spec.name} as ${spec.type}; falling back to text (${String(error)}).`)
+        channel = await guild.channels.create({ ...options, type: ChannelType.GuildText } as any)
+      } else {
+        throw new SetupError(`Could not create #${spec.name}: ${String(error)}`)
+      }
+    }
+    this.store.setManaged('channel', spec.key, channel.id)
+    created.push(`channel:${spec.name}`)
+    return channel.id
+  }
+
+  private channelNameMap(): Map<string, string> {
+    const map = new Map<string, string>()
+    for (const [key, id] of this.store.managedIds('channel')) {
+      const spec = this.loaded.channels.get(key)
+      if (spec) map.set(spec.name, id)
+    }
+    return map
+  }
+
+  private async starterContent(
+    channel: GuildBasedChannel,
+    spec: ChannelSpec,
+    copyKey: string,
+    warnings: string[],
+  ): Promise<void> {
+    const raw = this.loaded.copy.get(copyKey)
+    if (!raw) return
+    const content = linkChannels(raw, this.channelNameMap()).trim()
+    if (content.length > 1900) warnings.push(`Starter copy "${copyKey}" is longer than 1900 characters; it will be truncated.`)
+    const body = truncate(content, 1900)
+    for (const placeholder of placeholdersIn(content)) {
+      warnings.push(`Starter copy "${copyKey}" still contains the placeholder [${placeholder}].`)
+    }
+
+    const storeKey = `${spec.key}:${copyKey}`
+    const existingId = this.store.managed('starter', storeKey)
+
+    if (isText(channel)) {
+      const existing = existingId ? await channel.messages.fetch(existingId).catch(() => null) : null
+      if (existing) {
+        await existing.edit({ content: body }).catch(() => null)
+        await existing.pin().catch(() => warnings.push(`Could not pin #${spec.name}; grant Pin Messages.`))
+        this.store.setManaged('starter', storeKey, existing.id)
+        return
+      }
+      const message = await channel.send({ content: body, allowedMentions: { parse: [] } })
+      await message.pin().catch(() => warnings.push(`Could not pin #${spec.name}; grant Pin Messages.`))
+      this.store.setManaged('starter', storeKey, message.id)
+      return
+    }
+
+    if (isForum(channel)) {
+      const existing = existingId ? await channel.threads.fetch(existingId).catch(() => null) : null
+      if (existing) {
+        const starter = await existing.fetchStarterMessage().catch(() => null)
+        if (starter) await starter.edit({ content: body }).catch(() => null)
+        this.store.setManaged('starter', storeKey, existing.id)
+        return
+      }
+      const thread = await channel.threads.create({
+        name: titleFromMarkdown(content, copyKey),
+        message: { content: body },
+        reason: 'Guildwright starter content',
+      })
+      this.store.setManaged('starter', storeKey, thread.id)
+      return
+    }
+
+    warnings.push(`#${spec.name} cannot hold starter content (type ${channel.type}).`)
+  }
+
+  private async postStarterContent(guild: Guild, warnings: string[]): Promise<void> {
+    for (const spec of this.preset.channels) {
+      if (!spec.starters?.length) continue
+      const channelId = this.store.managed('channel', spec.key)
+      if (!channelId) continue
+      const channel = await fetchChannel(guild, channelId)
+      if (!channel) continue
+      for (const copyKey of spec.starters) {
+        await this.starterContent(channel, spec, copyKey, warnings)
+      }
+    }
+  }
+
+  private async setupAutoModeration(guild: Guild, warnings: string[]): Promise<string[]> {
+    if (!this.config.moderationEnabled || !this.preset.automod.enabled) return []
+    const me = guild.members.me ?? (await guild.members.fetchMe())
+    if (!me.permissions.has(PermissionFlagsBits.ManageGuild)) {
+      warnings.push('AutoMod and guild safety settings were skipped: grant Manage Server and rerun setup.')
+      return []
+    }
+
+    const modlogId = this.preset.automod.modlogChannel
+      ? this.store.managed('channel', this.preset.automod.modlogChannel)
+      : undefined
+    const staffRoleIds = await this.staffRoleIds()
+    const adminRoleIds = guild.roles.cache
+      .filter(
+        (role) =>
+          role.permissions.has(PermissionFlagsBits.Administrator) ||
+          role.permissions.has(PermissionFlagsBits.ManageGuild),
+      )
+      .map((role) => role.id)
+    const canTimeout = me.permissions.has(PermissionFlagsBits.ModerateMembers)
+    const existingRules = await guild.autoModerationRules.fetch().catch(() => null)
+    const results: string[] = []
+
+    for (const spec of this.preset.automod.rules) {
+      const exemptRoleIds = (spec.exemptRoles ?? [])
+        .map((key) => this.store.managed('role', key))
+        .filter((id): id is string => Boolean(id))
+      const options = buildAutoModRule({
+        spec,
+        guildName: guild.name,
+        modlogId,
+        staffRoleIds,
+        adminRoleIds,
+        exemptRoleIds,
+        canTimeout,
+      })
+      if (options.actions.length === 0) {
+        warnings.push(`AutoMod rule "${spec.name}" was skipped because no supported actions were available.`)
+        continue
+      }
+      try {
+        const existing = existingRules?.find((rule) => rule.name === options.name)
+        if (existing) {
+          await existing.edit(options as any)
+          results.push(`updated:${options.name}`)
+        } else {
+          await guild.autoModerationRules.create(options as any)
+          results.push(`created:${options.name}`)
+        }
+      } catch (error) {
+        warnings.push(`AutoMod rule "${spec.name}" failed: ${String(error)}`)
+      }
+    }
+
+    const verification = {
+      none: GuildVerificationLevel.None,
+      low: GuildVerificationLevel.Low,
+      medium: GuildVerificationLevel.Medium,
+      high: GuildVerificationLevel.High,
+      highest: GuildVerificationLevel.VeryHigh,
+    }[this.preset.server?.verificationLevel ?? 'medium']
+    const explicit = {
+      disabled: GuildExplicitContentFilter.Disabled,
+      members_without_roles: GuildExplicitContentFilter.MembersWithoutRoles,
+      all_members: GuildExplicitContentFilter.AllMembers,
+    }[this.preset.server?.explicitContentFilter ?? 'all_members']
+
+    await guild.setVerificationLevel(verification, 'Guildwright moderation policy').catch((error: unknown) => {
+      warnings.push(`Could not set verification level: ${String(error)}`)
+    })
+    await guild.setExplicitContentFilter(explicit, 'Guildwright moderation policy').catch((error: unknown) => {
+      warnings.push(`Could not set explicit-content filter: ${String(error)}`)
+    })
+    results.push(`verification:${this.preset.server?.verificationLevel ?? 'medium'}`)
+    results.push(`explicit-filter:${this.preset.server?.explicitContentFilter ?? 'all_members'}`)
+    return results
+  }
+
+  async postRoleMenus(guild: Guild, warnings: string[] = []): Promise<Record<string, string>> {
+    const channelKey = this.preset.onboarding.roleMenuChannel
+    const channelId = this.store.managed('channel', channelKey)
+    if (!channelId) return {}
+    const channel = await fetchChannel(guild, channelId)
+    if (!isText(channel)) {
+      warnings.push(`Role menu channel #${channelKey} is not a text or announcement channel.`)
+      return {}
+    }
+    const result: Record<string, string> = {}
+    const menus: { kind: MenuKind; enabled: boolean; title: string; description: string }[] = [
+      {
+        kind: 'ping',
+        enabled: this.preset.onboarding.pingMenu !== false,
+        title: 'Ping roles',
+        description: 'Choose the pings you want. You can change this at any time by using this menu again.',
+      },
+      {
+        kind: 'interest',
+        enabled: this.preset.onboarding.interestMenu !== false,
+        title: 'Interest roles',
+        description: 'These roles are cosmetic and never ping. They help people find each other.',
+      },
+    ]
+
+    for (const menu of menus) {
+      if (!menu.enabled) continue
+      const roles = this.preset.roles.filter((role) => role.selfServe?.menu === menu.kind)
+      if (roles.length === 0) continue
+      const options = roles.map((role) =>
+        new StringSelectMenuOptionBuilder()
+          .setLabel(role.name)
+          .setValue(role.key)
+          .setDescription(truncate(role.selfServe?.description ?? role.description ?? role.name, 100))
+          .setEmoji(role.selfServe?.emoji ?? '🔹'),
+      )
+      const select = new StringSelectMenuBuilder()
+        .setCustomId(`gw:roles:${menu.kind}`)
+        .setPlaceholder(`Choose your ${menu.kind} roles`)
+        .setMinValues(0)
+        .setMaxValues(roles.length)
+        .addOptions(options)
+      const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)
+      const embed = new EmbedBuilder()
+        .setTitle(`${this.preset.name} · ${menu.title}`)
+        .setDescription(menu.description)
+        .setColor(0x2f81f7)
+
+      const previousId = this.store.managed('menu', menu.kind)
+      if (previousId) {
+        const previous = await channel.messages.fetch(previousId).catch(() => null)
+        if (previous) await previous.delete().catch(() => null)
+      }
+
+      const message = await channel.send({ embeds: [embed], components: [row], allowedMentions: { parse: [] } })
+      await message.pin().catch(() => warnings.push(`Could not pin the ${menu.kind} role menu.`))
+      this.store.setManaged('menu', menu.kind, message.id)
+      result[menu.kind] = message.id
+    }
+    return result
+  }
+
+  async setupGuild(guild: Guild): Promise<SetupResult> {
+    if (guild.id !== this.config.guildId) throw new SetupError('The bot is connected to a different guild than DISCORD_GUILD_ID.')
+    const me = guild.members.me ?? (await guild.members.fetchMe())
+    if (!me.permissions.has(PermissionFlagsBits.ManageRoles)) {
+      throw new SetupError('The bot needs Manage Roles to create roles. Re-invite it with Manage Roles.')
+    }
+    if (!me.permissions.has(PermissionFlagsBits.ManageChannels)) {
+      throw new SetupError('The bot needs Manage Channels to create the server layout.')
+    }
+
+    const created: string[] = []
+    const reused: string[] = []
+    const warnings: string[] = []
+    const roles: Record<string, string> = {}
+
+    for (const spec of this.preset.roles) {
+      roles[spec.key] = await this.ensureRole(guild, spec, created, reused, warnings)
+    }
+    await this.arrangeRoles(guild, warnings)
+
+    const categories: Record<string, string> = {}
+    for (const spec of this.preset.categories) {
+      categories[spec.key] = await this.ensureCategory(guild, spec, created, reused, warnings)
+    }
+
+    const channels: Record<string, string> = {}
+    for (const spec of this.preset.channels) {
+      const categoryId = categories[spec.category]
+      if (!categoryId) {
+        warnings.push(`Skipped #${spec.name}: category "${spec.category}" was not created.`)
+        continue
+      }
+      channels[spec.key] = await this.ensureChannel(guild, categoryId, spec, created, reused, warnings)
+    }
+
+    await this.postStarterContent(guild, warnings)
+    const autoModRules = await this.setupAutoModeration(guild, warnings)
+    const roleMenuMessageIds = await this.postRoleMenus(guild, warnings)
+
+    this.log.info(
+      `Setup complete: ${created.length} created, ${reused.length} reused, ${warnings.length} warning(s)`,
+    )
+    return { created, reused, warnings, categories, channels, roles, autoModRules, roleMenuMessageIds }
+  }
+}
+
+export { isText }

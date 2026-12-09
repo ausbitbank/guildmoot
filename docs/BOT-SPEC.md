@@ -4,8 +4,10 @@ This is the capability contract for a bot that can install, maintain, and
 moderate a Guildwright server. It is intentionally implementation-neutral: any
 language or Discord library can satisfy it.
 
-A reference implementation is not shipped in this repository yet. This document
-is detailed enough to build one without inventing product decisions.
+A working reference implementation lives in
+[`reference/`](../reference/) (Bun, TypeScript, discord.js). This document remains
+the capability contract: use it to review that implementation, port the design to
+another stack, or extend the bot without inventing product decisions.
 
 ## Scope
 

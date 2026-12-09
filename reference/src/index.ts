@@ -1,0 +1,109 @@
+import { Client, Events, GatewayIntentBits } from 'discord.js'
+import { commandData } from './commands'
+import { CommunityService } from './community'
+import { loadConfig } from './config'
+import { handleInteraction, type AppContext } from './interactions'
+import { startHttp } from './http'
+import { Logger } from './logger'
+import { ModerationService } from './moderation'
+import { loadPreset } from './preset'
+import { SetupService } from './setup'
+import { Store } from './store'
+
+async function main(): Promise<void> {
+  const startedAt = Date.now()
+  const config = loadConfig()
+  const log = new Logger(config.logLevel)
+  const loaded = loadPreset(config.presetPath)
+  const store = new Store(config.databasePath, config.guildId)
+
+  const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildMessages]
+  if (config.joinAlertsEnabled || loaded.preset.onboarding.welcomeDm) {
+    intents.push(GatewayIntentBits.GuildMembers)
+  }
+
+  const client = new Client({ intents })
+  const setup = new SetupService(client, config, loaded, store, log)
+  const moderation = new ModerationService(config, loaded, store, log)
+  const community = new CommunityService(client, config, loaded, store, log)
+  const ctx: AppContext = { config, loaded, store, log, setup, moderation, community, startedAt }
+
+  let http: ReturnType<typeof startHttp> | undefined
+  let nudgeTimer: ReturnType<typeof setInterval> | undefined
+
+  client.once(Events.ClientReady, async (ready) => {
+    log.info(`Logged in as ${ready.user.tag}`)
+    const guild = await ready.guilds.fetch(config.guildId).catch(() => null)
+    if (!guild) {
+      log.error(`Guild ${config.guildId} is not available to this bot.`)
+      await shutdown(1)
+      return
+    }
+
+    if (config.registerCommands) {
+      await guild.commands.set(commandData()).catch((error: unknown) => {
+        log.error('Could not register slash commands', error)
+      })
+      log.info(`Registered ${commandData().length} guild command(s)`)
+    }
+
+    if (config.httpEnabled) {
+      try {
+        http = startHttp({ config, loaded, store, client, log, startedAt })
+      } catch (error) {
+        log.error('Could not start the HTTP API', error)
+      }
+    }
+
+    nudgeTimer = setInterval(() => {
+      void community.nudgeHelpThreads().catch((error: unknown) => log.error('Help nudge failed', error))
+    }, 15 * 60_000)
+    log.info(`Preset ${loaded.preset.id} loaded from ${loaded.path}`)
+  })
+
+  client.on(Events.InteractionCreate, (interaction) => {
+    void handleInteraction(interaction, ctx)
+  })
+
+  client.on(Events.GuildMemberAdd, (member) => {
+    if (member.guild.id !== config.guildId) return
+    void moderation.onJoin(member).catch((error: unknown) => log.error('Join handling failed', error))
+  })
+
+  client.on(Events.ThreadCreate, (thread) => {
+    if (thread.guild.id !== config.guildId) return
+    void community.onThreadCreate(thread).catch((error: unknown) => log.error('Thread registration failed', error))
+  })
+
+  client.on(Events.MessageCreate, (message) => {
+    if (message.guildId !== config.guildId || message.author.bot) return
+    void moderation.onHoneypot(message.guild!, message).catch((error: unknown) => log.error('Honeypot failed', error))
+  })
+
+  client.on(Events.AutoModerationActionExecution, (execution) => {
+    if (execution.guild.id !== config.guildId) return
+    void moderation.onAutoMod(execution).catch((error: unknown) => log.error('AutoMod logging failed', error))
+  })
+
+  client.on(Events.Error, (error) => log.error('Discord client error', error))
+  client.on(Events.Warn, (message) => log.warn(message))
+
+  async function shutdown(code = 0): Promise<void> {
+    log.info('Shutting down')
+    if (nudgeTimer) clearInterval(nudgeTimer)
+    http?.stop()
+    await client.destroy().catch(() => null)
+    store.close()
+    process.exit(code)
+  }
+
+  process.on('SIGINT', () => void shutdown(0))
+  process.on('SIGTERM', () => void shutdown(0))
+
+  await client.login(config.discordToken)
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error)
+  process.exit(1)
+})

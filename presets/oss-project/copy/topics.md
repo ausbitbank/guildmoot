@@ -17,5 +17,6 @@ Reference copy for setup. Each line is the channel topic.
 | `#repository-activity` | Commits, pull requests, and issues from the project repository. |
 | `#bot` | Bot commands, status, and role preferences. The pinned menu is the only thing you need here. |
 | `#beta` | Early builds and contributor coordination. Ask a maintainer for access. |
+| `#canary` | Do not post here. Automated trap for spam bots: posting deletes the message and times the author out. |
 | `#mod-log` | AutoMod alerts and moderator actions. Staff only. |
 | `#staff-chat` | Planning, reports, appeals, and decisions. Staff only. |

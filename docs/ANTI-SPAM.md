@@ -141,7 +141,8 @@ Implementation notes:
 
 A channel named something innocuous (`canary`, `archive`, `bot-testing`) that
 appears in the channel list but is excluded from onboarding and the welcome
-screen.
+screen. The public presets ship a `canary` channel and set
+`automod.honeypotChannel` so the reference bot can enforce it.
 
 - Topic: "Do not post here. Automated trap for spam bots."
 - Any human message: delete, timeout, alert staff.

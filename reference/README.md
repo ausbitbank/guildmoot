@@ -1,0 +1,253 @@
+# Guildwright reference bot
+
+A working Bun + TypeScript implementation of the Guildwright model. It reads a
+preset and reconciles a Discord server into that shape, then runs the moderation
+and community workflows.
+
+This is a **reference implementation**, not a hardened multi-tenant product. It
+is typechecked, unit-tested, and designed to be inspected and adapted. Verify it
+against a test server before using it on a community you care about.
+
+## What it does
+
+| Area | Behaviour |
+| --- | --- |
+| Setup | Idempotent roles, categories, channels, permissions, starter posts, AutoMod rules, role menus |
+| Roles | Self-serve ping and interest menus, hierarchy checks |
+| Moderation | Warnings, timeouts, purge, slowmode, lockdown/unlock, staff log |
+| Reports | `/report` → mod-log with claim/resolve buttons, reporter notification |
+| Appeals | `/appeal` → mod-log for review |
+| Anti-spam | AutoMod provisioning from the preset, honeypot channel, join-burst alerts |
+| Community | Help forum tagging, `/solved`, nudges, suggestion statuses, optional welcome DM |
+| Operations | `/status`, health endpoint, optional HTTP announcements |
+| Safety | Preset validation, dry-run audit, no Administrator, no Message Content intent |
+
+It deliberately does **not** include external source feeds, a web dashboard,
+tickets, music, economy, or leveling. Those are separate concerns.
+
+## Requirements
+
+- [Bun](https://bun.sh) 1.4+
+- A Discord application and bot token
+- A server where you can install the bot
+
+## 1. Create the Discord application
+
+1. Create an application at <https://discord.com/developers/applications>.
+2. Add a bot and copy the token.
+3. Enable **Server Members Intent** only if you set `JOIN_ALERTS_ENABLED=true`
+   or the preset has `onboarding.welcomeDm: true`.
+4. Do **not** enable Message Content or Presence.
+5. Invite the bot with the `bot` and `applications.commands` scopes, and these
+   permissions:
+   - View Channels
+   - Send Messages
+   - Send Messages in Threads
+   - Create Public Threads
+   - Manage Threads
+   - Embed Links
+   - Attach Files
+   - Read Message History
+   - Manage Messages
+   - Manage Roles
+   - Manage Channels
+   - Manage Server
+   - Moderate Members
+   - Pin Messages
+   - View Audit Log (recommended)
+
+   Do not grant Administrator.
+
+The bot's role must sit **above** every role it assigns or moderates, and below
+your human admin role.
+
+## 2. Configure
+
+```bash
+cd reference
+bun install
+cp .env.example .env
+```
+
+Fill in at least:
+
+```dotenv
+DISCORD_TOKEN=
+DISCORD_GUILD_ID=
+PRESET_PATH=../presets/oss-project/preset.json
+```
+
+Fill the token and guild ID from the Discord developer portal and your server
+settings. Keep them out of version control.
+
+To adopt existing channels or roles, set `CHANNEL_<KEY>` or `ROLE_<KEY>`, for
+example `CHANNEL_MODLOG=123...` or `ROLE_MODERATOR=123...`. These are Discord
+IDs and must never be committed.
+
+## 3. Audit and install
+
+```bash
+bun run doctor     # read-only checks
+bun run setup      # reconcile the preset
+bun run doctor     # verify again
+```
+
+`bun run setup` is safe to repeat. It reuses by stored ID, then by name and
+compatible type, and reports what it created, reused, and skipped.
+
+Community is required for forums and announcement channels, and only the server
+owner can enable it. Without Community, the bot creates text channels and warns.
+
+## 4. Run
+
+```bash
+bun run start
+```
+
+Commands are registered in the configured guild on startup
+(`REGISTER_COMMANDS=true`). Set it to `false` if you register commands yourself.
+
+## Commands
+
+| Command | Who | Purpose |
+| --- | --- | --- |
+| `/setup` | Manage Server | Reconcile the preset |
+| `/status` | Manage Server | Preset, uptime, counts, lockdown state |
+| `/roles` | Manage Server | Repost and pin the role menus |
+| `/help` | Everyone | Where to read, ask, and report |
+| `/rules` | Everyone | Show the rules copy |
+| `/report` | Everyone | Private report with claim/resolve buttons |
+| `/appeal` | Everyone | Request a moderation review |
+| `/solved` | Thread owner / staff | Close a help thread |
+| `/suggestion` | Manage Threads | Move a suggestion through statuses |
+| `/warn` | Moderate Members | Log a warning and DM the member |
+| `/warnings` | Moderate Members | Show warning history |
+| `/timeout` | Moderate Members | Time out a member |
+| `/purge` | Manage Messages | Delete recent messages, preserving pins |
+| `/slowmode` | Moderate Members | Set channel slowmode |
+| `/lockdown` / `/unlock` | Moderate Members | Pause or restore posting |
+| `/stats` | Everyone | Last 7 days of activity |
+| `/about` | Everyone | Preset and source information |
+
+Lockdown, unlock, and slowmode are authorised with **Moderate Members** but
+applied with the bot's **Manage Channels** permission. Moderators do not need
+channel administration to stop a raid.
+
+## HTTP API
+
+Set `HTTP_ENABLED=true` (default) and optionally `ANNOUNCE_TOKEN`.
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/health` | none | Liveness, preset, uptime, counts |
+| `POST` | `/announce` | Bearer | Post an announcement embed |
+
+```bash
+curl -X POST http://127.0.0.1:8790/announce \
+  -H "Authorization: Bearer $ANNOUNCE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Release 1.2","summary":"What changed and where to read more.","url":"https://example.com/release","channelKey":"announcements"}'
+```
+
+`channelKey` defaults to `announcements`. Announcement channels are crossposted
+automatically. Bind to loopback unless a reverse proxy terminates TLS.
+
+## Configuration
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `DISCORD_TOKEN` | — | Required |
+| `DISCORD_GUILD_ID` | — | Required |
+| `DISCORD_CLIENT_ID` | — | Optional, for tooling |
+| `PRESET_PATH` | `../presets/oss-project/preset.json` | Preset to reconcile |
+| `DATABASE_PATH` | `./data/guildwright.sqlite` | SQLite state |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+| `REGISTER_COMMANDS` | `true` | Register guild commands on ready |
+| `MODERATION_ENABLED` | `true` | Provision AutoMod and safety settings |
+| `HONEYPOT_TIMEOUT_MINUTES` | `60` | Honeypot timeout |
+| `JOIN_ALERTS_ENABLED` | `false` | Requires Server Members intent |
+| `JOIN_BURST_THRESHOLD` | `5` | Joins inside the window |
+| `JOIN_BURST_WINDOW_SECONDS` | `60` | Join-burst window |
+| `HELP_NUDGE_ENABLED` | `true` | Nudge unanswered help threads |
+| `HELP_NUDGE_HOURS` | `24` | Hours before the nudge |
+| `HTTP_ENABLED` | `true` | Health and announce API |
+| `HTTP_HOST` / `HTTP_PORT` | `127.0.0.1` / `8790` | Bind address |
+| `ANNOUNCE_TOKEN` | — | Bearer token; at least 24 characters |
+| `SOURCE_URL` | — | Optional source link shown by `/about` |
+
+## Architecture
+
+```text
+src/
+  index.ts          client, events, shutdown
+  config.ts         environment parsing
+  preset.ts         preset loading and minimal validation
+  permissions.ts    access profiles, overwrite generation
+  setup.ts          idempotent reconciler + AutoMod builder
+  commands.ts       slash command definitions
+  interactions.ts   command, menu, and button routing
+  moderation.ts     warnings, reports, lockdown, honeypot, join bursts
+  community.ts      help/suggestion lifecycle, nudges, stats
+  store.ts          SQLite state and workflow records
+  http.ts           health and announcement API
+  setup-cli.ts      setup/audit entry point
+  doctor.ts         read-only checks
+```
+
+The service classes take Discord objects as arguments, so the pure parts
+(permission profiles, AutoMod rule building, lockdown scopes, storage,
+duration parsing) are unit-tested without a live guild.
+
+## Tests
+
+```bash
+bun run check
+```
+
+This runs `tsc --noEmit` and the Bun test suite. The live Discord path is
+exercised by `bun run doctor` and `bun run setup` against a test server.
+
+## Docker
+
+From the repository root:
+
+```bash
+docker build -f reference/Dockerfile -t guildwright .
+docker run --env-file reference/.env -v "$PWD/reference/data:/app/data" guildwright
+```
+
+Or:
+
+```bash
+cd reference
+docker compose up -d --build
+```
+
+The compose file mounts `../presets` read-only and stores SQLite in
+`reference/data`.
+
+## Security notes
+
+- The bot does not request Message Content or Presence.
+- Do not grant Administrator.
+- Tokens stay in the environment or a secret manager.
+- The HTTP announce endpoint is disabled until `ANNOUNCE_TOKEN` is set.
+- Setup never deletes a channel, role, or rule.
+- The honeypot ignores staff and users with Manage Messages.
+- Report and appeal contents stay in the staff mod-log.
+
+## Known limits
+
+- Single guild only.
+- No feed ingestion by design.
+- No member verification flow beyond Discord's verification level and role gates.
+- No automatic ban on join bursts; staff decide.
+- No multi-language framework; copy is whatever the preset provides.
+- SQLite is enough for one community; use a different store for a fleet.
+
+If you need any of these, add them as a separate service rather than growing
+this reference bot.
+
+## License
+
+MIT. See [`../LICENSE`](../LICENSE).

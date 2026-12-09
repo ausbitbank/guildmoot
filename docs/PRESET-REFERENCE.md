@@ -93,6 +93,7 @@ back to text and reports a warning when Community is unavailable.
 | --- | --- |
 | `enabled` | Master switch |
 | `modlogChannel` | Required when enabled; must be `staff` access |
+| `honeypotChannel` | Optional trap channel; must be `open` so bots can post |
 | `rules` | Array of rule objects |
 
 ### Rule

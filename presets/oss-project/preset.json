@@ -203,6 +203,14 @@
       "topic": "Early builds and contributor coordination. Ask a maintainer for access."
     },
     {
+      "key": "canary",
+      "name": "canary",
+      "type": "text",
+      "category": "development",
+      "access": "open",
+      "topic": "Do not post here. Automated trap for spam bots: posting deletes the message and times the author out."
+    },
+    {
       "key": "modlog",
       "name": "mod-log",
       "type": "text",
@@ -231,6 +239,7 @@
   "automod": {
     "enabled": true,
     "modlogChannel": "modlog",
+    "honeypotChannel": "canary",
     "rules": [
       {
         "key": "spam",

@@ -16,5 +16,6 @@ Reference copy for setup. Each line is the channel topic.
 | `#suggestions` | Suggest a product or governance improvement. Describe the problem first. |
 | `#security` | How to verify official links and avoid scams. Staff will never DM first or ask for keys. |
 | `#scam-watch` | Verified scam alerts from staff. Report sightings with /report; do not post suspicious links here. |
+| `#canary` | Do not post here. Automated trap for spam bots: posting deletes the message and times the author out. |
 | `#mod-log` | AutoMod alerts, scam reports, and moderator actions. Staff only. |
 | `#staff-chat` | Reports, appeals, incidents, and official-link changes. Staff only. |

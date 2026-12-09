@@ -375,6 +375,14 @@ export function validatePreset(preset, options = {}) {
         err('automod.modlogChannel', 'mod-log must use staff access')
       }
     }
+    if (preset.automod.honeypotChannel !== undefined) {
+      const honeypot = channelKeys.get(preset.automod.honeypotChannel)
+      if (!honeypot) {
+        err('automod.honeypotChannel', `unknown channel "${preset.automod.honeypotChannel}"`)
+      } else if (honeypot.access !== 'open') {
+        warn('automod.honeypotChannel', 'the honeypot should be open so bots can post in it')
+      }
+    }
     if (!Array.isArray(preset.automod.rules)) {
       err('automod.rules', 'must be an array')
     } else if (preset.automod.enabled && preset.automod.rules.length === 0) {

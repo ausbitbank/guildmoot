@@ -1,0 +1,84 @@
+import { describe, expect, test } from 'bun:test'
+import { ChannelType, PermissionFlagsBits } from 'discord.js'
+import { channelOverwrites, colorToInt, compatibleType, permissionBits, staffOverwrites } from '../src/permissions'
+
+describe('permissions', () => {
+  test('converts hex colors', () => {
+    expect(colorToInt('#2f81f7')).toBe(0x2f81f7)
+    expect(() => colorToInt('blue')).toThrow()
+  })
+
+  test('combines permission bits', () => {
+    const bits = permissionBits(['ViewChannel', 'SendMessages'])
+    expect(bits & PermissionFlagsBits.ViewChannel).toBeTruthy()
+    expect(bits & PermissionFlagsBits.SendMessages).toBeTruthy()
+    expect(() => permissionBits(['NotAPermission'])).toThrow()
+  })
+
+  test('read-only denies sending', () => {
+    const overwrites = channelOverwrites({
+      everyoneId: 'everyone',
+      botId: 'bot',
+      access: 'read-only',
+      type: 'text',
+      staffRoleIds: ['staff'],
+    })
+    const everyone = overwrites.find((item) => item.id === 'everyone') as { deny?: bigint[] }
+    expect(everyone.deny).toContain(PermissionFlagsBits.SendMessages)
+    expect(everyone.deny).toContain(PermissionFlagsBits.MentionEveryone)
+  })
+
+  test('open allows sending but not mentions', () => {
+    const overwrites = channelOverwrites({
+      everyoneId: 'everyone',
+      botId: 'bot',
+      access: 'open',
+      type: 'text',
+      staffRoleIds: ['staff'],
+    })
+    const everyone = overwrites.find((item) => item.id === 'everyone') as { allow?: bigint[]; deny?: bigint[] }
+    expect(everyone.allow).toContain(PermissionFlagsBits.SendMessages)
+    expect(everyone.deny).toContain(PermissionFlagsBits.MentionEveryone)
+  })
+
+  test('staff channel hides from everyone', () => {
+    const overwrites = staffOverwrites({ everyoneId: 'everyone', botId: 'bot', staffRoleIds: ['staff'] })
+    const everyone = overwrites.find((item) => item.id === 'everyone') as { deny?: bigint[] }
+    expect(everyone.deny).toContain(PermissionFlagsBits.ViewChannel)
+  })
+
+  test('member channel grants the gate role', () => {
+    const overwrites = channelOverwrites({
+      everyoneId: 'everyone',
+      botId: 'bot',
+      access: 'member',
+      type: 'text',
+      staffRoleIds: ['staff'],
+      memberRoleId: 'member',
+    })
+    const everyone = overwrites.find((item) => item.id === 'everyone') as { deny?: bigint[] }
+    const member = overwrites.find((item) => item.id === 'member') as { allow?: bigint[] }
+    expect(everyone.deny).toContain(PermissionFlagsBits.ViewChannel)
+    expect(member.allow).toContain(PermissionFlagsBits.SendMessages)
+  })
+
+  test('voice access uses connect rather than send', () => {
+    const overwrites = channelOverwrites({
+      everyoneId: 'everyone',
+      botId: 'bot',
+      access: 'open',
+      type: 'voice',
+      staffRoleIds: [],
+    })
+    const everyone = overwrites.find((item) => item.id === 'everyone') as { allow?: bigint[] }
+    expect(everyone.allow).toContain(PermissionFlagsBits.Connect)
+    expect(everyone.allow).not.toContain(PermissionFlagsBits.SendMessages)
+  })
+
+  test('text is a compatible fallback for forums and announcements', () => {
+    expect(compatibleType(ChannelType.GuildText, 'forum')).toBe(true)
+    expect(compatibleType(ChannelType.GuildText, 'announcement')).toBe(true)
+    expect(compatibleType(ChannelType.GuildVoice, 'text')).toBe(false)
+    expect(compatibleType(ChannelType.GuildText, 'voice')).toBe(false)
+  })
+})

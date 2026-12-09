@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here.
 
+## 0.2.0 — 2026-12-09
+
+Reference implementation.
+
+- Bun + TypeScript + discord.js bot in `reference/`.
+- Idempotent preset setup: roles, categories, channels, permissions, starter
+  content, role menus, AutoMod rules, verification level.
+- Moderation: warnings, timeouts, purge, slowmode, lockdown/unlock, staff log.
+- Reports with claim/resolve buttons and reporter notification; appeals.
+- Honeypot channel, join-burst alerts, AutoMod action logging.
+- Help forum tagging, `/solved`, unanswered-thread nudges, suggestion statuses.
+- Optional HTTP `/health` and bearer-protected `/announce`.
+- Read-only `doctor` audit and repeatable setup CLI.
+- Dockerfile and compose file.
+- Added `automod.honeypotChannel` to the preset schema and public presets.
+- CI now typechecks and tests the reference implementation with Bun.
+
 ## 0.1.0 — 2026-12-09
 
 Initial public kit.

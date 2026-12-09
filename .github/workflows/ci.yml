@@ -21,8 +21,22 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - name: Unit tests
-        run: node --test
+        run: node --test tests/
       - name: Validate presets
         run: node scripts/validate-presets.mjs
       - name: Privacy check
         run: node scripts/privacy-check.mjs
+
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install
+        working-directory: reference
+        run: bun install --frozen-lockfile
+      - name: Typecheck and test
+        working-directory: reference
+        run: bun run check

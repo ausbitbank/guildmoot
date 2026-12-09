@@ -11,6 +11,7 @@ Reference copy for setup. Each line is the channel topic.
 | `#introductions` | Say hello: what you play, your timezone, and whether you use voice. |
 | `#clips` | Clips, screenshots, and highlights. Keep it to your own captures and credit collaborators. |
 | `#off-topic` | Everything else: music, food, hardware, and the eternal backlog. |
+| `#canary` | Do not post here. Automated trap for spam bots: posting deletes the message and times the author out. |
 | `#lfg` | Find a group. Include the game, platform, region, and start time, then tag your post. |
 | `#events` | Scheduled game nights, tournaments, and community sessions. Times are [TIMEZONE]. |
 | `#general-voice` | Open voice for general chat and pickup games. |
