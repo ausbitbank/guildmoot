@@ -1,6 +1,6 @@
 {
   "name": "guildwright-sources",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Dynamic content bridge for Guildwright: RSS/Atom, GitHub, and webhooks with dedupe and queueing.",
@@ -12,6 +12,7 @@
     "start": "bun src/index.ts",
     "dev": "bun --watch src/index.ts",
     "backfill": "bun src/backfill.ts",
+    "backup": "bun src/backup.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "check": "bun run typecheck && bun test"

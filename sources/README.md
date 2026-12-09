@@ -282,6 +282,34 @@ docker compose up -d --build
 The compose file mounts `sources.json` read-only and stores SQLite in
 `sources/data`.
 
+## Backups
+
+The database holds feed baselines, the queue, dead letters, and dedupe keys. If
+you lose it, already-announced items can be posted a second time. Back it up on
+the same schedule as the bot database.
+
+```bash
+bun run backup
+# or:
+bun run backup --source=/var/lib/guildwright/sources.sqlite --out=/var/backups/guildwright --keep=14
+```
+
+The command takes a consistent SQLite snapshot while the service is running,
+writes `sources-<timestamp>.sqlite`, and prunes older `sources-*` copies. It
+defaults to `SOURCES_DATABASE`, `./backups`, and 14 copies. Bot backups
+(`guildwright-*`) in the same directory are left alone.
+
+Restore:
+
+1. Stop the service.
+2. Copy the chosen backup over `SOURCES_DATABASE` (for Docker,
+   `sources/data/sources.sqlite`).
+3. Remove any `sources.sqlite-wal` and `sources.sqlite-shm` files left from the
+   old database.
+4. Start the service and check `/health` for queue counts.
+
+Test a restore into a scratch directory before you need it.
+
 ## Security
 
 - No Discord token in this service.
