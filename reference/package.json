@@ -13,6 +13,7 @@
     "dev": "bun --watch src/index.ts",
     "setup": "bun src/setup-cli.ts",
     "doctor": "bun src/setup-cli.ts --check",
+    "backup": "bun src/backup.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "check": "bun run typecheck && bun test"

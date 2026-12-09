@@ -26,7 +26,9 @@ Then choose a preset and run it.
 ## Build, run, or automate
 
 1. [Reference bot](../reference/) — a working Bun + discord.js implementation.
-2. [Bot specification](BOT-SPEC.md) — intents, permissions, data model, setup
+2. [Dynamic content sources](../sources/) — RSS/Atom, GitHub, webhooks, dedupe
+   and queue into the bot.
+3. [Bot specification](BOT-SPEC.md) — intents, permissions, data model, setup
    algorithm, commands, acceptance tests.
 3. [Agent prompts](AGENT-PROMPTS.md) — how to run the prompts safely.
 4. [Prompts](../prompts/) — install, audit, copy, AutoMod review, incident,

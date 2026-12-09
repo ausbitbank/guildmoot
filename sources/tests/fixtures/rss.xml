@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Example project</title>
+    <link>https://example.com</link>
+    <description>Example feed</description>
+    <item>
+      <title>First post</title>
+      <link>https://example.com/posts/first</link>
+      <guid isPermaLink="false">post-1</guid>
+      <description><![CDATA[<p>Hello <strong>world</strong> &amp; friends.</p>]]></description>
+      <pubDate>Wed, 09 Dec 2026 10:00:00 GMT</pubDate>
+      <enclosure url="https://example.com/card.png" type="image/png" />
+    </item>
+    <item>
+      <title>Second post</title>
+      <link>/posts/second</link>
+      <guid isPermaLink="false">post-2</guid>
+      <description>Second summary</description>
+      <pubDate>Thu, 10 Dec 2026 10:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Ignore me</title>
+      <link>https://example.com/posts/ignore</link>
+      <guid>post-3</guid>
+      <description>Sponsored content</description>
+    </item>
+  </channel>
+</rss>

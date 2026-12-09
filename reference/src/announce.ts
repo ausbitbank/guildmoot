@@ -1,0 +1,135 @@
+import {
+  ChannelType,
+  EmbedBuilder,
+  type Client,
+  type Guild,
+  type NewsChannel,
+  type TextChannel,
+} from 'discord.js'
+import type { LoadedPreset } from './preset'
+import type { Logger } from './logger'
+import type { Store } from './store'
+import { truncate } from './util/text'
+
+export type AnnouncementKind = 'announcement' | 'release' | 'event' | 'digest'
+
+export interface AnnouncementInput {
+  title: string
+  summary: string
+  url?: string
+  image?: string
+  kind?: AnnouncementKind
+  channelKey?: string
+  thread?: boolean
+  roleKey?: string
+  source?: string
+  externalId?: string
+}
+
+export interface AnnouncementResult {
+  skipped: boolean
+  channelId?: string
+  messageId?: string
+  threadId?: string
+  url?: string
+}
+
+export function kindColor(kind: AnnouncementKind | undefined): number {
+  switch (kind) {
+    case 'release':
+      return 0x2ea44f
+    case 'event':
+      return 0xd29922
+    case 'digest':
+      return 0x6f42c1
+    default:
+      return 0x2f81f7
+  }
+}
+
+export function announcementEmbed(input: AnnouncementInput): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setTitle(truncate(input.title, 250))
+    .setDescription(truncate(input.summary, 2000))
+    .setColor(kindColor(input.kind))
+    .setTimestamp(new Date())
+  if (input.url) embed.setURL(input.url)
+  if (input.image) embed.setImage(input.image)
+  return embed
+}
+
+export class AnnouncementService {
+  constructor(
+    private readonly client: Client,
+    private readonly loaded: LoadedPreset,
+    private readonly store: Store,
+    private readonly log: Logger,
+  ) {}
+
+  async post(guild: Guild, input: AnnouncementInput): Promise<AnnouncementResult> {
+    if (input.source && input.externalId && this.store.wasAnnounced(input.source, input.externalId)) {
+      this.log.debug(`Skipping already-announced ${input.source}/${input.externalId}`)
+      return { skipped: true }
+    }
+
+    const channelKey = input.channelKey ?? 'announcements'
+    const channelId = this.store.managed('channel', channelKey)
+    if (!channelId) throw new Error(`Unknown channel key "${channelKey}". Run /setup first.`)
+    const channel = await this.client.channels.fetch(channelId).catch(() => null)
+    if (!channel || (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement)) {
+      throw new Error(`Channel "${channelKey}" is not a text or announcement channel.`)
+    }
+
+    const roleId = input.roleKey ? this.store.managed('role', input.roleKey) : undefined
+    const message = await (channel as TextChannel | NewsChannel).send({
+      content: roleId ? `<@&${roleId}>` : undefined,
+      embeds: [announcementEmbed(input)],
+      allowedMentions: roleId ? { roles: [roleId] } : { parse: [] },
+    })
+
+    if (channel.type === ChannelType.GuildAnnouncement) {
+      await message.crosspost().catch((error: unknown) => this.log.warn('Could not crosspost announcement', error))
+    }
+
+    let threadId: string | undefined
+    if (input.thread && channel.type === ChannelType.GuildText && 'startThread' in message) {
+      const thread = await message
+        .startThread({ name: truncate(input.title, 90), autoArchiveDuration: 10_080 })
+        .catch((error: unknown) => {
+          this.log.warn('Could not start announcement thread', error)
+          return null
+        })
+      threadId = thread?.id
+      if (thread) {
+        await thread
+          .send({ content: 'Discuss this update here. Keep support questions in the help channel.' })
+          .catch(() => null)
+      }
+    }
+
+    this.store.recordAnnouncement({
+      source: input.source,
+      externalId: input.externalId,
+      kind: input.kind ?? 'announcement',
+      title: input.title,
+      url: input.url,
+      channelId: channel.id,
+      messageId: message.id,
+    })
+    this.log.info(`Announced "${input.title}" in #${channel.name}`)
+
+    return {
+      skipped: false,
+      channelId: channel.id,
+      messageId: message.id,
+      threadId,
+      url: `https://discord.com/channels/${guild.id}/${channel.id}/${message.id}`,
+    }
+  }
+
+  channelsForMenu(): { key: string; name: string }[] {
+    return [...this.loaded.channels.values()]
+      .filter((channel) => channel.type === 'text' || channel.type === 'announcement')
+      .map((channel) => ({ key: channel.key, name: channel.name }))
+  }
+}

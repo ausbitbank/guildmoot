@@ -1,0 +1,195 @@
+import { firstLine, truncate } from '../format'
+import type { Announcement, GithubSource } from '../types'
+
+interface GhRelease {
+  id: number
+  tag_name: string
+  name: string | null
+  body: string | null
+  html_url: string
+  published_at: string | null
+  draft: boolean
+  prerelease: boolean
+}
+
+interface GhCommit {
+  sha: string
+  html_url: string
+  commit: { message: string; author: { name: string; date: string } | null }
+  author: { login: string } | null
+}
+
+interface GhIssue {
+  id: number
+  number: number
+  title: string
+  body: string | null
+  html_url: string
+  state: string
+  user: { login: string } | null
+  labels: { name: string }[]
+  created_at: string
+  updated_at: string
+  pull_request?: unknown
+}
+
+interface GhPull {
+  id: number
+  number: number
+  title: string
+  body: string | null
+  html_url: string
+  state: string
+  merged_at: string | null
+  user: { login: string } | null
+  labels: { name: string }[]
+  created_at: string
+  updated_at: string
+}
+
+function labelsMatch(source: GithubSource, labels: { name: string }[]): boolean {
+  if (!source.labels?.length) return true
+  const wanted = new Set(source.labels.map((label) => label.toLowerCase()))
+  return labels.some((label) => wanted.has(label.name.toLowerCase()))
+}
+
+function common(source: GithubSource) {
+  return {
+    source: source.id,
+    kind: source.kind,
+    channelKey: source.channelKey,
+    thread: source.thread,
+    roleKey: source.roleKey,
+  }
+}
+
+export function mapRelease(source: GithubSource, release: GhRelease): Announcement | null {
+  if (release.draft) return null
+  const title = release.name?.trim() || release.tag_name
+  const summary = release.body?.trim() || `Release ${release.tag_name}`
+  return {
+    ...common(source),
+    externalId: `release:${release.id}`,
+    title: truncate(title, 250),
+    summary: truncate(summary, 1800),
+    url: release.html_url,
+    publishedAt: release.published_at ?? undefined,
+  }
+}
+
+export function mapCommit(source: GithubSource, commit: GhCommit): Announcement {
+  const message = commit.commit.message ?? ''
+  const body = message.split(/\r?\n/).slice(1).join('\n').trim()
+  const author = commit.author?.login ?? commit.commit.author?.name ?? 'unknown'
+  return {
+    ...common(source),
+    externalId: `commit:${commit.sha}`,
+    title: firstLine(message, 200) || commit.sha.slice(0, 7),
+    summary: truncate(body || `Commit ${commit.sha.slice(0, 7)} by ${author}`, 1800),
+    url: commit.html_url,
+    publishedAt: commit.commit.author?.date,
+  }
+}
+
+export function mapIssue(source: GithubSource, issue: GhIssue): Announcement | null {
+  if (issue.pull_request) return null
+  if (!labelsMatch(source, issue.labels)) return null
+  const labels = issue.labels.map((label) => label.name).join(', ')
+  const summary = [issue.body?.trim(), `State: ${issue.state}${labels ? ` · Labels: ${labels}` : ''}`]
+    .filter(Boolean)
+    .join('\n\n')
+  return {
+    ...common(source),
+    externalId: `issue:${issue.number}`,
+    title: truncate(`#${issue.number} ${issue.title}`, 250),
+    summary: truncate(summary, 1800),
+    url: issue.html_url,
+    publishedAt: issue.updated_at,
+  }
+}
+
+export function mapPull(source: GithubSource, pull: GhPull): Announcement | null {
+  if (!labelsMatch(source, pull.labels)) return null
+  const state = pull.merged_at ? 'merged' : pull.state
+  const labels = pull.labels.map((label) => label.name).join(', ')
+  const summary = [pull.body?.trim(), `State: ${state}${labels ? ` · Labels: ${labels}` : ''}`]
+    .filter(Boolean)
+    .join('\n\n')
+  return {
+    ...common(source),
+    externalId: `pull:${pull.number}`,
+    title: truncate(`#${pull.number} ${pull.title}`, 250),
+    summary: truncate(summary, 1800),
+    url: pull.html_url,
+    publishedAt: pull.updated_at,
+  }
+}
+
+async function getJson<T>(url: string, token: string | undefined, fetchImpl: typeof fetch): Promise<T> {
+  const response = await fetchImpl(url, {
+    headers: {
+      accept: 'application/vnd.github+json',
+      'user-agent': 'guildwright-sources/0.1',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    signal: AbortSignal.timeout(20_000),
+  })
+  if (!response.ok) throw new Error(`GitHub ${url}: HTTP ${response.status}`)
+  return (await response.json()) as T
+}
+
+export async function fetchGithub(
+  source: GithubSource,
+  options: { token?: string; fetchImpl?: typeof fetch; env?: Record<string, string | undefined> } = {},
+): Promise<Announcement[]> {
+  const fetchImpl = options.fetchImpl ?? fetch
+  const token = source.tokenEnv ? options.env?.[source.tokenEnv] : options.token
+  const limit = source.limit ?? 10
+  const repo = source.repo
+  const base = 'https://api.github.com'
+  const out: Announcement[] = []
+
+  if (source.events.includes('release')) {
+    const releases = await getJson<GhRelease[]>(`${base}/repos/${repo}/releases?per_page=${limit}`, token, fetchImpl)
+    for (const release of releases) {
+      const item = mapRelease(source, release)
+      if (item) out.push(item)
+    }
+  }
+
+  if (source.events.includes('commit')) {
+    const branch = source.branch ?? 'main'
+    const commits = await getJson<GhCommit[]>(
+      `${base}/repos/${repo}/commits?sha=${encodeURIComponent(branch)}&per_page=${limit}`,
+      token,
+      fetchImpl,
+    )
+    for (const commit of commits) out.push(mapCommit(source, commit))
+  }
+
+  if (source.events.includes('issue')) {
+    const issues = await getJson<GhIssue[]>(
+      `${base}/repos/${repo}/issues?state=all&sort=updated&direction=desc&per_page=${limit}`,
+      token,
+      fetchImpl,
+    )
+    for (const issue of issues) {
+      const item = mapIssue(source, issue)
+      if (item) out.push(item)
+    }
+  }
+
+  if (source.events.includes('pull')) {
+    const pulls = await getJson<GhPull[]>(
+      `${base}/repos/${repo}/pulls?state=all&sort=updated&direction=desc&per_page=${limit}`,
+      token,
+      fetchImpl,
+    )
+    for (const pull of pulls) {
+      const item = mapPull(source, pull)
+      if (item) out.push(item)
+    }
+  }
+
+  return out
+}

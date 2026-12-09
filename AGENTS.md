@@ -8,7 +8,7 @@ For a compact map, see [`llms.txt`](llms.txt). For a copy-paste task prompt, see
 
 Guildwright is a **project-independent** kit for setting up a useful Discord
 server: presets, permissions, moderation policy, anti-spam, starter copy, agent
-prompts, and a working reference bot.
+prompts, a working reference bot, and an optional dynamic-content bridge.
 
 Your job is usually one of these:
 
@@ -19,9 +19,10 @@ Your job is usually one of these:
 ## Fast path for setting up a server
 
 ```bash
+npm run init -- --preset oss-project --guild-id "$DISCORD_GUILD_ID"
+# The human adds DISCORD_TOKEN to reference/.env; never ask for it in chat.
 cd reference
 bun install
-cp .env.example .env      # human fills DISCORD_TOKEN and DISCORD_GUILD_ID
 bun run doctor            # read-only audit
 bun run setup             # idempotent reconcile
 bun run doctor            # verify
@@ -92,6 +93,8 @@ Administrator to work around it.
 | `reference/src/moderation.ts` | Warnings, reports, appeals, lockdown, honeypot |
 | `reference/src/community.ts` | Help threads, nudges, suggestions, stats |
 | `reference/src/store.ts` | SQLite state and workflow records |
+| `reference/src/announce.ts` | Announcement embeds, dedupe, crosspost, discussion threads |
+| `sources/` | Optional RSS/Atom, GitHub, and webhook bridge with dedupe and queue |
 | `templates/` | Fill-in briefs, moderation policy, incident note |
 
 ## Non-negotiable constraints
@@ -109,8 +112,9 @@ Administrator to work around it.
 - **Setup is non-destructive.** Never delete, rename, move, or purge in setup or
   in a repair path. Those actions need explicit human approval.
 - **Single guild.** Do not add multi-tenant architecture to the reference bot.
-- **No feed ingestion in the core.** GitHub/RSS/blog/Hive/YouTube integrations
-  belong in a separate service.
+- **No feed ingestion in the core.** Use the separate `sources/` service for
+  RSS/Atom, GitHub, and webhook content. Do not add adapters to the moderation
+  bot.
 - **Do not weaken checks.** If a validator or privacy rule blocks you, fix the
   content, not the check. A check change needs a documented reason.
 - **Keep copy real.** Use `[PLACEHOLDERS]` instead of inventing links, prices,
@@ -172,6 +176,14 @@ bun install --frozen-lockfile
 bun run check
 ```
 
+If you changed the sources bridge:
+
+```bash
+cd sources
+bun install --frozen-lockfile
+bun run check
+```
+
 If you changed Docker files:
 
 ```bash
@@ -219,6 +231,8 @@ to apply changes.
 | Change rules copy | `copy/rules.md`; keep it under one screen |
 | Add a starter post | add copy file, reference it in `copy`, add to channel `starters` |
 | Add a command | `reference/src/commands.ts` + `interactions.ts` + README table |
+| Add a source adapter | `sources/src/adapters/` + config + tests + fixture |
+| Change announcement fields | `reference/src/announce.ts`, `http.ts`, `commands.ts`, sources `types.ts` |
 | Add a table/column | `reference/src/store.ts` schema + additive migration |
 | Add a prompt | `prompts/` + `docs/AGENT-PROMPTS.md` table + README |
 | Add a preset | new folder, `preset.json`, copy, both preset tables |
@@ -227,6 +241,7 @@ to apply changes.
 
 - [ ] `npm run check` passes.
 - [ ] `cd reference && bun run check` passes when the bot changed.
+- [ ] `cd sources && bun run check` passes when the sources bridge changed.
 - [ ] No real IDs, invite links, tokens, or private copy.
 - [ ] Preset tables and docs match the code.
 - [ ] Setup remains idempotent and non-destructive.

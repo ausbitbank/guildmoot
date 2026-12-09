@@ -87,10 +87,12 @@ make identity judgements.
 **Context.** Announcement feeds are project-specific: GitHub, blogs, Hive,
 YouTube, RSS, a CMS.
 
-**Decision.** The reference bot accepts manual announcements through a protected
-HTTP endpoint and leaves feed ingestion out.
+**Decision.** The reference bot accepts announcements through a protected HTTP
+endpoint and a `/announce` command. RSS/Atom, GitHub, and webhook ingestion live
+in the separate `sources/` service.
 
-**Consequences.** Integrations stay small and replaceable. The preset and
+**Consequences.** Integrations stay small and replaceable. The bot can run
+without feeds; the bridge can run without a Discord token. The preset and
 moderation model remain the reusable core.
 
 ## ADR-009 — Raid controls are authorised by Moderate Members

@@ -13,6 +13,7 @@ import {
   type TextChannel,
   type ThreadChannel,
 } from 'discord.js'
+import type { AnnouncementKind, AnnouncementService } from './announce'
 import type { Config } from './config'
 import type { CommunityService } from './community'
 import type { Logger } from './logger'
@@ -31,6 +32,7 @@ export interface AppContext {
   setup: SetupService
   moderation: ModerationService
   community: CommunityService
+  announcements: AnnouncementService
   startedAt: number
 }
 
@@ -143,6 +145,38 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
     const ids = await ctx.setup.postRoleMenus(guild, warnings)
     await interaction.editReply({
       content: `Reposted ${Object.keys(ids).length} role menu(s).${warnings.length ? `\n${warnings.join('\n')}` : ''}`,
+    })
+    return
+  }
+
+  if (name === 'announce') {
+    const title = interaction.options.getString('title', true)
+    const summary = interaction.options.getString('summary', true)
+    const url = interaction.options.getString('url') ?? undefined
+    const channelKey = interaction.options.getString('channel') ?? 'announcements'
+    const kind = (interaction.options.getString('kind') ?? 'announcement') as AnnouncementKind
+    const thread = interaction.options.getBoolean('thread') ?? false
+    const mention = interaction.options.getRole('mention')
+    if (!ctx.loaded.channels.has(channelKey)) throw new Error(`Unknown channel key "${channelKey}".`)
+    if (url) {
+      try {
+        new URL(url)
+      } catch {
+        throw new Error('The URL must be absolute, for example https://example.com/post')
+      }
+    }
+    let roleKey: string | undefined
+    if (mention) {
+      for (const [key] of ctx.loaded.roles) {
+        if (ctx.store.managed('role', key) === mention.id) roleKey = key
+      }
+    }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral })
+    const result = await ctx.announcements.post(guild, { title, summary, url, channelKey, kind, thread, roleKey })
+    await interaction.editReply({
+      content: result.skipped
+        ? 'That announcement was already posted.'
+        : `Posted: ${result.url}${result.threadId ? `\nThread: <#${result.threadId}>` : ''}`,
     })
     return
   }

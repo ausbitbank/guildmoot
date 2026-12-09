@@ -1,0 +1,89 @@
+import { describe, expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { loadSourcesConfig } from '../src/config'
+
+function configFile(value: unknown): { path: string; dir: string } {
+  const dir = mkdtempSync(join(tmpdir(), 'guildwright-sources-'))
+  const path = join(dir, 'sources.json')
+  writeFileSync(path, JSON.stringify(value))
+  return { path, dir }
+}
+
+const base = {
+  schemaVersion: 1,
+  bot: { url: 'http://127.0.0.1:8790', token: '${ANNOUNCE_TOKEN}', defaultChannelKey: 'announcements' },
+  http: { enabled: true, host: '127.0.0.1', port: 8791 },
+  sources: [
+    {
+      id: 'blog',
+      type: 'rss',
+      url: 'https://example.com/feed.xml',
+      channelKey: 'announcements',
+      kind: 'announcement',
+    },
+  ],
+}
+
+describe('sources config', () => {
+  test('loads a valid config and substitutes env', () => {
+    const { path, dir } = configFile(base)
+    try {
+      const config = loadSourcesConfig(path, { ANNOUNCE_TOKEN: 'test-token' })
+      expect(config.bot.token).toBe('test-token')
+      expect(config.sources[0]?.channelKey).toBe('announcements')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('loads the shipped example with webhook auth', () => {
+    const config = loadSourcesConfig(join(import.meta.dir, '..', 'sources.example.json'), {
+      ANNOUNCE_TOKEN: 'test-token',
+      WEBHOOK_TOKEN: 'test-webhook',
+    })
+    expect(config.sources).toHaveLength(3)
+    expect(config.sources.find((source) => source.type === 'webhook')?.id).toBe('deploys')
+    expect(config.digests[0]?.id).toBe('weekly')
+  })
+
+  test('rejects a missing bot token', () => {
+    const { path, dir } = configFile(base)
+    try {
+      expect(() => loadSourcesConfig(path, {})).toThrow()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('rejects duplicate ids and unauthenticated webhooks', () => {
+    const { path, dir } = configFile({
+      ...base,
+      sources: [
+        { id: 'x', type: 'rss', url: 'https://example.com/a.xml' },
+        { id: 'x', type: 'webhook', path: '/hooks/x' },
+      ],
+    })
+    try {
+      expect(() => loadSourcesConfig(path, { ANNOUNCE_TOKEN: 'test-token' })).toThrow()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('rejects an invalid GitHub repo and RSS url', () => {
+    const { path, dir } = configFile({
+      ...base,
+      sources: [
+        { id: 'repo', type: 'github', repo: 'nope', events: ['release'] },
+        { id: 'rss', type: 'rss', url: 'not-a-url' },
+      ],
+    })
+    try {
+      expect(() => loadSourcesConfig(path, { ANNOUNCE_TOKEN: 'test-token' })).toThrow()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

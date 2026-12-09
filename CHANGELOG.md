@@ -2,6 +2,29 @@
 
 All notable changes to this project are documented here.
 
+## 0.3.0 — 2026-12-09
+
+Dynamic content bridge.
+
+- Added `sources/`: a separate Bun service for RSS/Atom, GitHub releases,
+  commits, issues and pulls, and authenticated webhooks.
+- Deduplication by source and external ID, a minimum post gap, retry/backoff,
+  dead-letter handling, and a health endpoint.
+- Scheduled digests that group recently sent items into one post.
+- GitHub label filters, RSS include/exclude filters, media images, and a
+  configurable queue.
+- Added `/announce` to the reference bot and richer `POST /announce` fields:
+  kind, image, thread, role ping, source/external ID.
+- Announcement deduplication in the bot database, crossposting, and discussion
+  threads.
+- Added a sources test suite, Dockerfile, compose file, and CI job.
+- Added an all-in-one root compose file for the bot and sources.
+- Added a consistent SQLite backup command with retention pruning.
+- Added `npm run init`: a human/agent-friendly wizard that writes
+  `reference/.env`, optionally creates a private local preset, and optionally
+  seeds the sources config.
+- Agent instructions, decisions, and docs now cover the bridge.
+
 ## 0.2.0 — 2026-12-09
 
 Reference implementation.

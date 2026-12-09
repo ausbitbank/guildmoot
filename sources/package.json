@@ -1,0 +1,25 @@
+{
+  "name": "guildwright-sources",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dynamic content bridge for Guildwright: RSS/Atom, GitHub, and webhooks with dedupe and queueing.",
+  "license": "MIT",
+  "engines": {
+    "bun": ">=1.4.0"
+  },
+  "scripts": {
+    "start": "bun src/index.ts",
+    "dev": "bun --watch src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "check": "bun run typecheck && bun test"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "5.9.3"
+  }
+}

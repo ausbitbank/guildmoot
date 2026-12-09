@@ -1,0 +1,57 @@
+import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fetchRss, parseRss } from '../src/adapters/rss'
+import type { RssSource } from '../src/types'
+
+const rss = readFileSync(join(import.meta.dir, 'fixtures', 'rss.xml'), 'utf8')
+const atom = readFileSync(join(import.meta.dir, 'fixtures', 'atom.xml'), 'utf8')
+
+const source: RssSource = {
+  id: 'blog',
+  type: 'rss',
+  url: 'https://example.com/feed.xml',
+  channelKey: 'announcements',
+  kind: 'announcement',
+  thread: true,
+  limit: 10,
+}
+
+describe('RSS adapter', () => {
+  test('parses RSS items, links, summaries, images, and dates', () => {
+    const items = parseRss(rss, source, 'https://example.com/feed.xml')
+    expect(items).toHaveLength(3)
+    expect(items[0]).toMatchObject({
+      source: 'blog',
+      externalId: 'post-1',
+      title: 'First post',
+      url: 'https://example.com/posts/first',
+      image: 'https://example.com/card.png',
+      channelKey: 'announcements',
+      thread: true,
+    })
+    expect(items[0]?.summary).toBe('Hello world & friends.')
+    expect(items[0]?.publishedAt).toBe('2026-12-09T10:00:00.000Z')
+    expect(items[1]?.url).toBe('https://example.com/posts/second')
+  })
+
+  test('applies include and exclude filters', () => {
+    const included = parseRss(rss, { ...source, include: 'second' }, 'https://example.com/feed.xml')
+    expect(included.map((item) => item.externalId)).toEqual(['post-2'])
+    const excluded = parseRss(rss, { ...source, exclude: 'sponsored' }, 'https://example.com/feed.xml')
+    expect(excluded.map((item) => item.externalId)).toEqual(['post-1', 'post-2'])
+  })
+
+  test('parses Atom entries', () => {
+    const items = parseRss(atom, source, 'https://example.com/atom.xml')
+    expect(items).toHaveLength(1)
+    expect(items[0]?.externalId).toBe('tag:example.com,2026:1')
+    expect(items[0]?.url).toBe('https://example.com/atom/1')
+    expect(items[0]?.summary).toBe('An atom summary.')
+  })
+
+  test('fetchRss rejects a non-OK response', async () => {
+    const failing = (async () => new Response('nope', { status: 500 })) as unknown as typeof fetch
+    await expect(fetchRss(source, failing)).rejects.toThrow('HTTP 500')
+  })
+})

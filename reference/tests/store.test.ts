@@ -39,6 +39,21 @@ describe('store', () => {
     expect(store.reportCounts()).toEqual({ open: 0, handled: 1 })
   })
 
+  test('announcements dedupe on source and external id', () => {
+    expect(store.wasAnnounced('rss', 'post-1')).toBe(false)
+    store.recordAnnouncement({
+      source: 'rss',
+      externalId: 'post-1',
+      kind: 'announcement',
+      title: 'Post',
+      channelId: 'channel',
+      messageId: 'message',
+    })
+    expect(store.wasAnnounced('rss', 'post-1')).toBe(true)
+    expect(store.wasAnnounced('rss', 'post-2')).toBe(false)
+    expect(store.announcementCount()).toBe(1)
+  })
+
   test('appeals move from open to reviewed', () => {
     const appeal = store.createAppeal({ memberId: 'm', action: 'Warning', reason: 'Please review' })
     expect(appeal.status).toBe('open')

@@ -19,11 +19,13 @@ against a test server before using it on a community you care about.
 | Appeals | `/appeal` → mod-log with a review button and member notification |
 | Anti-spam | AutoMod provisioning from the preset, honeypot channel, join-burst alerts |
 | Community | Help forum tagging, `/solved`, nudges, suggestion statuses, optional welcome DM |
-| Operations | `/status`, health endpoint, optional HTTP announcements |
+| Operations | `/status`, `/announce`, health endpoint, protected HTTP announcements |
 | Safety | Preset validation, dry-run audit, no Administrator, no Message Content intent |
 
 It deliberately does **not** include external source feeds, a web dashboard,
-tickets, music, economy, or leveling. Those are separate concerns.
+tickets, music, economy, or leveling. RSS/Atom, GitHub, and webhook ingestion live
+in the optional [`sources/`](../sources/) companion, so the bot can run without
+feeds and the bridge can run without a Discord token.
 
 ## Requirements
 
@@ -118,6 +120,7 @@ Commands are registered in the configured guild on startup
 | `/setup` | Manage Server | Reconcile the preset |
 | `/status` | Manage Server | Preset, uptime, counts, lockdown state |
 | `/roles` | Manage Server | Repost and pin the role menus |
+| `/announce` | Manage Server | Post an announcement, release, event, or digest now |
 | `/help` | Everyone | Where to read, ask, and report |
 | `/rules` | Everyone | Show the rules copy |
 | `/report` | Everyone | Private report with claim/resolve buttons |
@@ -150,11 +153,25 @@ Set `HTTP_ENABLED=true` (default) and optionally `ANNOUNCE_TOKEN`.
 curl -X POST http://127.0.0.1:8790/announce \
   -H "Authorization: Bearer $ANNOUNCE_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"title":"Release 1.2","summary":"What changed and where to read more.","url":"https://example.com/release","channelKey":"announcements"}'
+  -d '{"title":"Release 1.2","summary":"What changed and where to read more.","url":"https://example.com/release","channelKey":"announcements","kind":"release","thread":true,"source":"deploys","externalId":"release-1.2"}'
 ```
 
+Optional fields:
+
+| Field | Purpose |
+| --- | --- |
+| `kind` | `announcement`, `release`, `event`, or `digest` (embed color) |
+| `image` | Absolute image URL |
+| `thread` | Open a discussion thread on a text channel |
+| `roleKey` | Ping a preset role, for example `releases` |
+| `source` + `externalId` | Dedupe retries in the bot database |
+
 `channelKey` defaults to `announcements`. Announcement channels are crossposted
-automatically. Bind to loopback unless a reverse proxy terminates TLS.
+automatically. Delivery is idempotent when `source` and `externalId` are set.
+Bind to loopback unless a reverse proxy terminates TLS.
+
+The [`sources/`](../sources/) service uses this endpoint for RSS/Atom, GitHub,
+and authenticated webhooks.
 
 ## Configuration
 
@@ -188,6 +205,7 @@ src/
   preset.ts         preset loading and minimal validation
   permissions.ts    access profiles, overwrite generation
   setup.ts          idempotent reconciler + AutoMod builder
+  announce.ts       embeds, dedupe, crosspost, discussion threads
   commands.ts       slash command definitions
   interactions.ts   command, menu, and button routing
   moderation.ts     warnings, reports, lockdown, honeypot, join bursts
@@ -235,6 +253,21 @@ The compose file mounts `../presets` read-only and stores SQLite in
 A hardened unit and install/backup steps live in
 [`deploy/`](deploy/).
 
+## Backups
+
+The SQLite database is the source of truth for managed IDs, queue state,
+warnings, reports, appeals, help threads, suggestions, and announcements.
+
+```bash
+bun run backup
+# or:
+bun run backup --source=/var/lib/guildwright/guildwright.sqlite --out=/var/backups/guildwright --keep=14
+```
+
+The command uses SQLite's serializer to take a consistent copy while the bot is
+running, writes `guildwright-<timestamp>.sqlite`, and prunes older copies. Test a
+restore into a scratch directory before you need it.
+
 ## Security notes
 
 - The bot does not request Message Content or Presence.
@@ -248,7 +281,8 @@ A hardened unit and install/backup steps live in
 ## Known limits
 
 - Single guild only.
-- No feed ingestion by design.
+- No feed ingestion in this process; run the optional [`sources/`](../sources/)
+  bridge when you need dynamic content.
 - No member verification flow beyond Discord's verification level and role gates.
 - No automatic ban on join bursts; staff decide.
 - No welcome-screen or native onboarding configuration; do that once in the

@@ -1,0 +1,14 @@
+services:
+  sources:
+    build:
+      context: ..
+      dockerfile: sources/Dockerfile
+    env_file:
+      - .env
+    environment:
+      SOURCES_CONFIG: /app/sources.json
+      SOURCES_DATABASE: /app/data/sources.sqlite
+    volumes:
+      - ./sources.json:/app/sources.json:ro
+      - ./data:/app/data
+    restart: unless-stopped

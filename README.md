@@ -68,6 +68,7 @@ Guildwright packages the decisions that take a server from "created" to
 | [`docs/BOT-SPEC.md`](docs/BOT-SPEC.md) | Capability spec for a setup + moderation bot |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architecture decisions and their trade-offs |
 | [`reference/`](reference/) | Working Bun + discord.js bot: setup, role menus, moderation, honeypot, reports, help/suggestions |
+| [`sources/`](sources/) | Optional dynamic-content bridge: RSS/Atom, GitHub, webhooks, dedupe and queue |
 | [`prompts/`](prompts/) | Agent prompts for install, audit, copywriting, and incident response |
 | [`templates/`](templates/) | Fill-in server briefs, moderation policy, and incident note |
 | [`scripts/`](scripts/) | Dependency-free preset validator and privacy check |
@@ -138,7 +139,43 @@ bun run start             # moderation and community bot
 See [`reference/README.md`](reference/README.md) for the Discord application
 permissions, commands, HTTP API, Docker deployment, and security notes.
 
-### 5. Run the rhythm
+### 5. Add dynamic content (optional)
+
+The bot is the moderation and community layer. The optional
+[`sources/`](sources/) service adds RSS/Atom, GitHub, and authenticated webhook
+posts, with dedupe, queueing, and scheduled digests:
+
+```bash
+cd sources
+bun install
+cp .env.example .env
+cp sources.example.json sources.json
+# edit both files, then:
+bun run start
+```
+
+It posts to the bot's `POST /announce` endpoint and never holds a Discord token.
+See [`sources/README.md`](sources/README.md) for adapters, channel keys, webhook
+auth, and deployment.
+
+### 6. Or run the whole stack in Docker
+
+Create the two env files and the source config first:
+
+```bash
+cp reference/.env.example reference/.env
+cp sources/.env.example sources/.env
+cp sources/sources.example.json sources/sources.json
+# edit the three files, then:
+docker compose run --rm bot bun run setup
+docker compose up -d --build
+```
+
+The `bot` service exposes its API on loopback `:8790`; the `sources` service
+exposes webhooks and health on loopback `:8791`. Both data directories are bind
+mounted.
+
+### 7. Run the rhythm
 
 Setup is a one-time event. [`docs/PLAYBOOK.md`](docs/PLAYBOOK.md) and
 [`docs/MODERATION.md`](docs/MODERATION.md) are what you use every week.
@@ -186,11 +223,12 @@ case-specific material cannot be committed by accident.
 
 ## Status
 
-A design kit plus a working reference implementation. The presets and validator
-are usable today. The bot in [`reference/`](reference/) is typechecked and
-unit-tested; verify it against a test server before using it on a community you
-care about. See [`CONTRIBUTING.md`](CONTRIBUTING.md) if you want to add a preset
-or improve the implementation.
+A design kit, a working reference bot, and an optional dynamic-content bridge.
+The presets and validator are usable today. The bot in [`reference/`](reference/)
+and the feeds in [`sources/`](sources/) are typechecked and unit-tested; verify
+them against a test server before using them on a community you care about. See
+[`CONTRIBUTING.md`](CONTRIBUTING.md) if you want to add a preset or improve the
+implementation.
 
 ## License
 

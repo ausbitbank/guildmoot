@@ -18,6 +18,8 @@ map, non-negotiables, and validation commands.
 - [Audit prompt](prompts/audit-server.md) — read-only server review.
 - [Reference bot](reference/README.md) — requirements, commands, config, Docker,
   systemd.
+- [Dynamic sources](sources/README.md) — RSS/Atom, GitHub, webhooks, dedupe,
+  queue, deployment.
 - [Preset reference](docs/PRESET-REFERENCE.md) — every field in `preset.json`.
 
 ## Presets
@@ -50,7 +52,17 @@ map, non-negotiables, and validation commands.
 ```bash
 npm run check
 cd reference && bun install --frozen-lockfile && bun run check
+cd sources && bun install --frozen-lockfile && bun run check
 ```
+
+## Init
+
+```bash
+npm run init -- --preset oss-project --guild-id <server-id>
+npm run init -- --preset oss-project --guild-id <server-id> --local --name "My Project" --with-sources
+```
+
+The wizard writes `reference/.env` and never asks for the token.
 
 ## Invariants
 

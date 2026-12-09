@@ -51,13 +51,15 @@ sudo journalctl -u guildwright -f
 
 ## Backup
 
-SQLite runs in WAL mode. Stop the service or use SQLite's online backup command:
+SQLite runs in WAL mode. The bot ships a consistent online backup command:
 
 ```bash
-sudo systemctl stop guildwright
-sudo cp /var/lib/guildwright/guildwright.sqlite \
-        /var/backups/guildwright-$(date +%F).sqlite
-sudo systemctl start guildwright
+cd /opt/guildwright/reference
+sudo -u guildwright bun run backup \
+  --source=/var/lib/guildwright/guildwright.sqlite \
+  --out=/var/backups/guildwright \
+  --keep=14
 ```
 
-Retain at least 14 daily copies and test a restore into a scratch directory.
+Run it from cron or a systemd timer. Test a restore into a scratch directory
+before you need it.

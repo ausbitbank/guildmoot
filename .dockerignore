@@ -1,6 +1,9 @@
 .git
 reference/node_modules
 reference/data
+sources/node_modules
+sources/data
+sources/sources.json
 **/*.sqlite
 **/*.sqlite-shm
 **/*.sqlite-wal

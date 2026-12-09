@@ -6,6 +6,7 @@
 *.sqlite-shm
 *.sqlite-wal
 data/
+backups/
 .privacy-denylist
 
 # Project-specific presets created locally by an agent or operator

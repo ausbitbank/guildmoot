@@ -1,0 +1,139 @@
+import { describe, expect, test } from 'bun:test'
+import { fetchGithub, mapCommit, mapIssue, mapPull, mapRelease } from '../src/adapters/github'
+import type { GithubSource } from '../src/types'
+
+const source: GithubSource = {
+  id: 'repo',
+  type: 'github',
+  repo: 'owner/name',
+  events: ['release', 'commit', 'issue', 'pull'],
+  channelKey: 'github',
+  kind: 'announcement',
+}
+
+describe('GitHub adapter', () => {
+  test('maps a release and skips drafts', () => {
+    const item = mapRelease(source, {
+      id: 1,
+      tag_name: 'v1.2.0',
+      name: 'Version 1.2',
+      body: 'What changed.',
+      html_url: 'https://github.com/owner/name/releases/tag/v1.2.0',
+      published_at: '2026-12-09T10:00:00Z',
+      draft: false,
+      prerelease: false,
+    })
+    expect(item?.externalId).toBe('release:1')
+    expect(item?.title).toBe('Version 1.2')
+    expect(item?.summary).toBe('What changed.')
+    expect(
+      mapRelease(source, {
+        id: 2,
+        tag_name: 'v2',
+        name: null,
+        body: null,
+        html_url: '',
+        published_at: null,
+        draft: true,
+        prerelease: false,
+      }),
+    ).toBeNull()
+  })
+
+  test('maps a commit with a concise title', () => {
+    const item = mapCommit(source, {
+      sha: 'abcdef1234567890',
+      html_url: 'https://github.com/owner/name/commit/abcdef',
+      commit: {
+        message: 'fix: handle empty feeds\n\nLonger explanation.',
+        author: { name: 'Ada', date: '2026-12-09T10:00:00Z' },
+      },
+      author: { login: 'ada' },
+    })
+    expect(item.externalId).toBe('commit:abcdef1234567890')
+    expect(item.title).toBe('fix: handle empty feeds')
+    expect(item.summary).toBe('Longer explanation.')
+    expect(item.publishedAt).toBe('2026-12-09T10:00:00Z')
+  })
+
+  test('maps an issue and ignores pull requests', () => {
+    const issue = {
+      id: 1,
+      number: 12,
+      title: 'Something broke',
+      body: 'Steps to reproduce.',
+      html_url: 'https://github.com/owner/name/issues/12',
+      state: 'open',
+      user: { login: 'ada' },
+      labels: [{ name: 'bug' }],
+      created_at: '2026-12-09T10:00:00Z',
+      updated_at: '2026-12-09T11:00:00Z',
+    }
+    expect(mapIssue(source, issue)?.externalId).toBe('issue:12')
+    expect(mapIssue(source, { ...issue, pull_request: {} })).toBeNull()
+  })
+
+  test('filters issues and pulls by label', () => {
+    const filtered: GithubSource = { ...source, labels: ['release'] }
+    const issue = {
+      id: 1,
+      number: 12,
+      title: 'Something broke',
+      body: null,
+      html_url: 'https://github.com/owner/name/issues/12',
+      state: 'open',
+      user: null,
+      labels: [{ name: 'bug' }],
+      created_at: '2026-12-09T10:00:00Z',
+      updated_at: '2026-12-09T11:00:00Z',
+    }
+    expect(mapIssue(filtered, issue)).toBeNull()
+    expect(mapIssue(filtered, { ...issue, labels: [{ name: 'Release' }] })?.externalId).toBe('issue:12')
+  })
+
+  test('maps a pull request', () => {
+    const item = mapPull(source, {
+      id: 1,
+      number: 7,
+      title: 'Add feeds',
+      body: 'Adds the bridge.',
+      html_url: 'https://github.com/owner/name/pull/7',
+      state: 'closed',
+      merged_at: '2026-12-09T10:00:00Z',
+      user: { login: 'ada' },
+      labels: [],
+      created_at: '2026-12-09T09:00:00Z',
+      updated_at: '2026-12-09T10:00:00Z',
+    })
+    expect(item?.externalId).toBe('pull:7')
+    expect(item?.summary).toContain('State: merged')
+  })
+
+  test('fetchGithub reads only the requested event endpoints', async () => {
+    const calls: string[] = []
+    const fakeFetch = (async (url: string | URL | Request) => {
+      const href = String(url)
+      calls.push(href)
+      if (href.includes('/releases')) {
+        return Response.json([
+          {
+            id: 1,
+            tag_name: 'v1',
+            name: 'v1',
+            body: null,
+            html_url: 'https://github.com/owner/name/releases/tag/v1',
+            published_at: null,
+            draft: false,
+            prerelease: false,
+          },
+        ])
+      }
+      return Response.json([])
+    }) as unknown as typeof fetch
+
+    const items = await fetchGithub({ ...source, events: ['release'] }, { fetchImpl: fakeFetch })
+    expect(items).toHaveLength(1)
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toContain('/repos/owner/name/releases')
+  })
+})

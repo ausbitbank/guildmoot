@@ -1,0 +1,30 @@
+import { describe, expect, test } from 'bun:test'
+import { announcementEmbed, kindColor } from '../src/announce'
+
+describe('announcements', () => {
+  test('builds an embed with a title, summary, link, image, and color', () => {
+    const embed = announcementEmbed({
+      title: 'Release 1.2',
+      summary: 'What changed and where to read more.',
+      url: 'https://example.test/release',
+      image: 'https://example.test/card.png',
+      kind: 'release',
+    }).toJSON()
+
+    expect(embed.title).toBe('Release 1.2')
+    expect(embed.description).toBe('What changed and where to read more.')
+    expect(embed.url).toBe('https://example.test/release')
+    expect(embed.image?.url).toBe('https://example.test/card.png')
+    expect(embed.color).toBe(kindColor('release'))
+  })
+
+  test('uses distinct colors for the kinds', () => {
+    const colors = new Set(['announcement', 'release', 'event', 'digest'].map((kind) => kindColor(kind as never)))
+    expect(colors.size).toBe(4)
+  })
+
+  test('truncates a long summary', () => {
+    const embed = announcementEmbed({ title: 'Title', summary: 'x'.repeat(3000) }).toJSON()
+    expect(embed.description?.length).toBe(2000)
+  })
+})

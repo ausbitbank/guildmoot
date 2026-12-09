@@ -1,4 +1,5 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js'
+import { AnnouncementService } from './announce'
 import { commandData } from './commands'
 import { CommunityService } from './community'
 import { loadConfig } from './config'
@@ -26,7 +27,8 @@ async function main(): Promise<void> {
   const setup = new SetupService(client, config, loaded, store, log)
   const moderation = new ModerationService(config, loaded, store, log)
   const community = new CommunityService(client, config, loaded, store, log)
-  const ctx: AppContext = { config, loaded, store, log, setup, moderation, community, startedAt }
+  const announcements = new AnnouncementService(client, loaded, store, log)
+  const ctx: AppContext = { config, loaded, store, log, setup, moderation, community, announcements, startedAt }
 
   let http: ReturnType<typeof startHttp> | undefined
   let nudgeTimer: ReturnType<typeof setInterval> | undefined
@@ -49,7 +51,7 @@ async function main(): Promise<void> {
 
     if (config.httpEnabled) {
       try {
-        http = startHttp({ config, loaded, store, client, log, startedAt })
+        http = startHttp({ config, loaded, store, client, log, startedAt, announcements })
       } catch (error) {
         log.error('Could not start the HTTP API', error)
       }

@@ -1,0 +1,37 @@
+services:
+  bot:
+    build:
+      context: .
+      dockerfile: reference/Dockerfile
+    env_file:
+      - reference/.env
+    environment:
+      PRESET_PATH: /app/presets/oss-project/preset.json
+      DATABASE_PATH: /app/data/guildwright.sqlite
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: 8790
+    volumes:
+      - ./presets:/app/presets:ro
+      - ./reference/data:/app/data
+    ports:
+      - "127.0.0.1:8790:8790"
+    restart: unless-stopped
+
+  sources:
+    build:
+      context: .
+      dockerfile: sources/Dockerfile
+    env_file:
+      - sources/.env
+    environment:
+      GUILDWRIGHT_URL: http://bot:8790
+      SOURCES_CONFIG: /app/sources.json
+      SOURCES_DATABASE: /app/data/sources.sqlite
+    volumes:
+      - ./sources/sources.json:/app/sources.json:ro
+      - ./sources/data:/app/data
+    ports:
+      - "127.0.0.1:8791:8791"
+    depends_on:
+      - bot
+    restart: unless-stopped

@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "bot": {
+    "url": "http://127.0.0.1:8790",
+    "token": "${ANNOUNCE_TOKEN}",
+    "defaultChannelKey": "announcements",
+    "defaultKind": "announcement"
+  },
+  "http": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 8791
+  },
+  "databasePath": "./data/sources.sqlite",
+  "pollSeconds": 300,
+  "drainSeconds": 30,
+  "minGapSeconds": 600,
+  "maxPerRun": 5,
+  "maxAttempts": 5,
+  "digests": [
+    {
+      "id": "weekly",
+      "title": "Weekly update",
+      "channelKey": "announcements",
+      "kind": "digest",
+      "intervalHours": 168,
+      "windowHours": 168,
+      "maxItems": 8
+    }
+  ],
+  "sources": [
+    {
+      "id": "project-blog",
+      "type": "rss",
+      "url": "https://example.com/feed.xml",
+      "channelKey": "announcements",
+      "kind": "announcement",
+      "thread": true,
+      "limit": 10
+    },
+    {
+      "id": "repository",
+      "type": "github",
+      "repo": "owner/name",
+      "events": ["release", "commit", "issue", "pull"],
+      "branch": "main",
+      "channelKey": "github",
+      "kind": "announcement",
+      "limit": 10
+    },
+    {
+      "id": "deploys",
+      "type": "webhook",
+      "path": "/hooks/deploys",
+      "tokenEnv": "WEBHOOK_TOKEN",
+      "channelKey": "devchat",
+      "kind": "announcement",
+      "thread": true
+    }
+  ]
+}

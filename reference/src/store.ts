@@ -63,6 +63,19 @@ export interface SuggestionRecord {
   updated_at: string
 }
 
+export interface AnnouncementRecord {
+  id: number
+  guild_id: string
+  source: string | null
+  external_id: string | null
+  kind: string
+  title: string
+  url: string | null
+  channel_id: string
+  message_id: string
+  created_at: string
+}
+
 export interface Stats {
   warnings: number
   openReports: number
@@ -142,6 +155,21 @@ CREATE TABLE IF NOT EXISTS suggestions (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS announcements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id TEXT NOT NULL,
+  source TEXT,
+  external_id TEXT,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  url TEXT,
+  channel_id TEXT NOT NULL,
+  message_id TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS announcements_dedupe
+  ON announcements (source, external_id)
+  WHERE source IS NOT NULL AND external_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS joins (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   guild_id TEXT NOT NULL,
@@ -388,6 +416,48 @@ export class Store {
       .query('SELECT status, COUNT(*) AS count FROM suggestions WHERE guild_id = ? AND created_at >= ? GROUP BY status')
       .all(this.guildId, iso) as { status: string; count: number }[]
     return Object.fromEntries(rows.map((row) => [row.status, row.count]))
+  }
+
+  wasAnnounced(source: string, externalId: string): boolean {
+    const row = this.db
+      .query('SELECT 1 AS found FROM announcements WHERE guild_id = ? AND source = ? AND external_id = ? LIMIT 1')
+      .get(this.guildId, source, externalId) as { found: number } | null
+    return Boolean(row)
+  }
+
+  recordAnnouncement(input: {
+    source?: string
+    externalId?: string
+    kind: string
+    title: string
+    url?: string
+    channelId: string
+    messageId: string
+  }): void {
+    this.db
+      .query(
+        `INSERT OR IGNORE INTO announcements
+           (guild_id, source, external_id, kind, title, url, channel_id, message_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        this.guildId,
+        input.source ?? null,
+        input.externalId ?? null,
+        input.kind,
+        input.title,
+        input.url ?? null,
+        input.channelId,
+        input.messageId,
+        nowIso(),
+      )
+  }
+
+  announcementCount(): number {
+    const row = this.db
+      .query('SELECT COUNT(*) AS count FROM announcements WHERE guild_id = ?')
+      .get(this.guildId) as { count: number }
+    return row.count
   }
 
   addJoin(memberId: string, at = nowIso()): void {

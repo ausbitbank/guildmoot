@@ -1,10 +1,10 @@
 import { timingSafeEqual } from 'node:crypto'
-import { ChannelType, EmbedBuilder, type Client, type NewsChannel, type TextChannel } from 'discord.js'
+import type { Client } from 'discord.js'
+import type { AnnouncementKind, AnnouncementService } from './announce'
 import type { Config } from './config'
 import type { Logger } from './logger'
 import type { LoadedPreset } from './preset'
 import type { Store } from './store'
-import { truncate } from './util/text'
 
 export interface HttpContext {
   config: Config
@@ -13,6 +13,7 @@ export interface HttpContext {
   client: Client
   log: Logger
   startedAt: number
+  announcements: AnnouncementService
 }
 
 function json(status: number, body: unknown): Response {
@@ -36,6 +37,8 @@ function authorize(request: Request, token: string | undefined): boolean {
   return scheme?.toLowerCase() === 'bearer' && Boolean(value) && safeEqual(value!, token)
 }
 
+const KINDS = new Set<AnnouncementKind>(['announcement', 'release', 'event', 'digest'])
+
 export function startHttp(ctx: HttpContext) {
   const server = Bun.serve({
     hostname: ctx.config.httpHost,
@@ -50,6 +53,7 @@ export function startHttp(ctx: HttpContext) {
           uptimeSeconds: Math.floor((Date.now() - ctx.startedAt) / 1000),
           channels: ctx.store.managedIds('channel').size,
           roles: ctx.store.managedIds('role').size,
+          announcements: ctx.store.announcementCount(),
         })
       }
 
@@ -71,7 +75,13 @@ export function startHttp(ctx: HttpContext) {
         title?: unknown
         summary?: unknown
         url?: unknown
+        image?: unknown
         channelKey?: unknown
+        kind?: unknown
+        thread?: unknown
+        roleKey?: unknown
+        source?: unknown
+        externalId?: unknown
       }
       try {
         body = (await request.json()) as typeof body
@@ -82,46 +92,55 @@ export function startHttp(ctx: HttpContext) {
       const title = typeof body.title === 'string' ? body.title.trim() : ''
       const summary = typeof body.summary === 'string' ? body.summary.trim() : ''
       const channelKey = typeof body.channelKey === 'string' ? body.channelKey : 'announcements'
+      const kind = typeof body.kind === 'string' ? body.kind : 'announcement'
       if (!title || title.length > 250) return json(400, { error: 'title must be 1-250 characters' })
       if (!summary || summary.length > 2000) return json(400, { error: 'summary must be 1-2000 characters' })
       if (!/^[a-z0-9-]+$/.test(channelKey)) return json(400, { error: 'invalid channelKey' })
+      if (!KINDS.has(kind as AnnouncementKind)) return json(400, { error: 'invalid kind' })
+      if (body.thread !== undefined && typeof body.thread !== 'boolean') return json(400, { error: 'thread must be boolean' })
+      if (body.roleKey !== undefined && (typeof body.roleKey !== 'string' || !/^[a-z0-9-]+$/.test(body.roleKey))) {
+        return json(400, { error: 'invalid roleKey' })
+      }
+      if (body.source !== undefined && typeof body.source !== 'string') return json(400, { error: 'invalid source' })
+      if (body.externalId !== undefined && typeof body.externalId !== 'string') {
+        return json(400, { error: 'invalid externalId' })
+      }
 
       let link: string | undefined
-      if (typeof body.url === 'string' && body.url.trim()) {
+      for (const [name, value] of [['url', body.url], ['image', body.image]] as const) {
+        if (value === undefined) continue
+        if (typeof value !== 'string' || !value.trim()) return json(400, { error: `${name} must be a URL` })
         try {
-          link = new URL(body.url.trim()).toString()
+          const parsed = new URL(value.trim())
+          if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('unsupported protocol')
+          if (name === 'url') link = parsed.toString()
         } catch {
-          return json(400, { error: 'url must be absolute' })
+          return json(400, { error: `${name} must be an absolute http(s) URL` })
         }
       }
 
-      const channelId = ctx.store.managed('channel', channelKey)
-      if (!channelId) return json(404, { error: `unknown channel key "${channelKey}"` })
-      const channel = await ctx.client.channels.fetch(channelId).catch(() => null)
-      if (!channel || (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement)) {
-        return json(409, { error: 'channel is not text or announcement' })
+      const guild = ctx.client.guilds.cache.get(ctx.config.guildId) ?? (await ctx.client.guilds.fetch(ctx.config.guildId).catch(() => null))
+      if (!guild) return json(503, { error: 'bot is not connected to the configured guild' })
+
+      try {
+        const result = await ctx.announcements.post(guild, {
+          title,
+          summary,
+          url: link,
+          image: typeof body.image === 'string' ? body.image.trim() : undefined,
+          kind: kind as AnnouncementKind,
+          channelKey,
+          thread: body.thread === true,
+          roleKey: typeof body.roleKey === 'string' ? body.roleKey : undefined,
+          source: typeof body.source === 'string' ? body.source : undefined,
+          externalId: typeof body.externalId === 'string' ? body.externalId : undefined,
+        })
+        return json(result.skipped ? 200 : 201, result)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        ctx.log.error(`HTTP announcement failed: ${message}`)
+        return json(400, { error: message })
       }
-
-      const embed = new EmbedBuilder()
-        .setTitle(truncate(title, 250))
-        .setDescription(truncate(summary, 2000))
-        .setColor(0x2f81f7)
-        .setTimestamp(new Date())
-      if (link) embed.setURL(link)
-      embed.setFooter({ text: ctx.loaded.preset.name })
-
-      const message = await (channel as TextChannel | NewsChannel).send({
-        embeds: [embed],
-        allowedMentions: { parse: [] },
-      })
-      if (channel.type === ChannelType.GuildAnnouncement) await message.crosspost().catch(() => null)
-
-      ctx.log.info(`HTTP announcement posted to #${channel.name}`)
-      return json(200, {
-        id: message.id,
-        channelId: channel.id,
-        url: `https://discord.com/channels/${ctx.config.guildId}/${channel.id}/${message.id}`,
-      })
     },
   })
 

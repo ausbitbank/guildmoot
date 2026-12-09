@@ -42,3 +42,17 @@ jobs:
       - name: Typecheck and test
         working-directory: reference
         run: bun run check
+
+  sources:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install
+        working-directory: sources
+        run: bun install --frozen-lockfile
+      - name: Typecheck and test
+        working-directory: sources
+        run: bun run check
