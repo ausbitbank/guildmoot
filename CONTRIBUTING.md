@@ -36,9 +36,7 @@ easier to run, safer by default, or clearer to explain.
 7. Run the full check:
 
 ```bash
-npm test
-node scripts/validate-presets.mjs
-node scripts/privacy-check.mjs
+npm run check
 ```
 
 If you changed the reference bot, also run:

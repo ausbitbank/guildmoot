@@ -12,7 +12,8 @@
     "test": "node --test tests/*.test.mjs",
     "validate": "node scripts/validate-presets.mjs",
     "privacy": "node scripts/privacy-check.mjs",
-    "check": "node --test tests/*.test.mjs && node scripts/validate-presets.mjs && node scripts/privacy-check.mjs",
+    "links": "node scripts/check-links.mjs",
+    "check": "node --test tests/*.test.mjs && node scripts/validate-presets.mjs && node scripts/privacy-check.mjs && node scripts/check-links.mjs",
     "check:all": "npm run check && cd reference && bun run check"
   },
   "keywords": [

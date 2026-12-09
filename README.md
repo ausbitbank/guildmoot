@@ -84,9 +84,7 @@ single folder is self-contained.
 ### 1. Validate the kit
 
 ```bash
-npm test
-node scripts/validate-presets.mjs
-node scripts/privacy-check.mjs
+npm run check
 ```
 
 The checker has no dependencies and no build step; Node 22+ is enough. The

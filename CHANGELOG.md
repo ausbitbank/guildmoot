@@ -23,6 +23,7 @@ Reference implementation.
   expensive to reverse.
 - Added an agent-first entry point: `AGENTS.md`, `llms.txt`, a bootstrap prompt,
   a prompts index, and Claude/Copilot pointer files.
+- Added a relative-link check so the agent index and docs cannot silently rot.
 - CI now typechecks and tests the reference implementation with Bun.
 
 ## 0.1.0 — 2026-12-09

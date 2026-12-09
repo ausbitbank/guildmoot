@@ -26,6 +26,8 @@ jobs:
         run: node scripts/validate-presets.mjs
       - name: Privacy check
         run: node scripts/privacy-check.mjs
+      - name: Link check
+        run: node scripts/check-links.mjs
 
   reference:
     runs-on: ubuntu-latest

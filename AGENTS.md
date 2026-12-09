@@ -117,6 +117,7 @@ This runs:
 - root unit tests (`node --test tests/*.test.mjs`)
 - preset validation (`node scripts/validate-presets.mjs`)
 - privacy scan (`node scripts/privacy-check.mjs`)
+- link check (`node scripts/check-links.mjs`)
 
 If you changed the reference bot:
 
