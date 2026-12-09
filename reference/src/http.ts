@@ -94,7 +94,7 @@ export function startHttp(ctx: HttpContext) {
       const channelKey = typeof body.channelKey === 'string' ? body.channelKey : 'announcements'
       const kind = typeof body.kind === 'string' ? body.kind : 'announcement'
       if (!title || title.length > 250) return json(400, { error: 'title must be 1-250 characters' })
-      if (!summary || summary.length > 2000) return json(400, { error: 'summary must be 1-2000 characters' })
+      if (summary.length > 2000) return json(400, { error: 'summary must be at most 2000 characters' })
       if (!/^[a-z0-9-]+$/.test(channelKey)) return json(400, { error: 'invalid channelKey' })
       if (!KINDS.has(kind as AnnouncementKind)) return json(400, { error: 'invalid kind' })
       if (body.thread !== undefined && typeof body.thread !== 'boolean') return json(400, { error: 'thread must be boolean' })

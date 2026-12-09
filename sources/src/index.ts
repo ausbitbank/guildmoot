@@ -1,5 +1,6 @@
 import { fetchGithub } from './adapters/github'
 import { fetchRss } from './adapters/rss'
+import { fetchXProfile } from './adapters/x'
 import { loadSourcesConfig } from './config'
 import { deliver } from './deliver'
 import { DigestService } from './digest'
@@ -34,7 +35,9 @@ async function main(): Promise<void> {
           const items =
             source.type === 'rss'
               ? await fetchRss(source)
-              : await fetchGithub(source, { token: process.env.GITHUB_TOKEN, env: process.env })
+              : source.type === 'x'
+                ? await fetchXProfile(source)
+                : await fetchGithub(source, { token: process.env.GITHUB_TOKEN, env: process.env })
           const baselineKey = `baseline.${source.id}`
           const baseline = !store.get(baselineKey) && (source.baseline ?? config.baselineOnFirstRun)
           if (baseline) {

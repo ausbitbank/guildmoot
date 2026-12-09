@@ -99,8 +99,8 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
     ids.add(id)
 
     const type = entry.type
-    if (type !== 'rss' && type !== 'github' && type !== 'webhook') {
-      problems.push(`${pathName}.type must be rss, github, or webhook`)
+    if (type !== 'rss' && type !== 'github' && type !== 'x' && type !== 'webhook') {
+      problems.push(`${pathName}.type must be rss, github, x, or webhook`)
       continue
     }
     if (entry.channelKey !== undefined && !/^[a-z0-9-]+$/.test(String(entry.channelKey))) {
@@ -141,6 +141,17 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
       }
       if (entry.branch !== undefined && typeof entry.branch !== 'string') problems.push(`${pathName}.branch must be a string`)
       if (entry.labels !== undefined && !Array.isArray(entry.labels)) problems.push(`${pathName}.labels must be an array`)
+    }
+
+    if (type === 'x') {
+      if (typeof entry.screenName !== 'string' || !/^[A-Za-z0-9_]{1,15}$/.test(entry.screenName)) {
+        problems.push(`${pathName}.screenName must be a valid X handle without @`)
+      }
+      if (entry.url !== undefined) assertUrl(problems, `${pathName}.url`, entry.url)
+      if (entry.limit !== undefined) int(entry.limit, `${pathName}.limit`, problems, 10, 1, 50)
+      if (entry.replies !== undefined && typeof entry.replies !== 'boolean') {
+        problems.push(`${pathName}.replies must be a boolean`)
+      }
     }
 
     if (type === 'webhook') {

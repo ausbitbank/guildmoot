@@ -52,6 +52,13 @@ describe('queue', () => {
     expect(store.recentSent('2026-12-09T00:00:00Z')).toHaveLength(1)
   })
 
+  test('clears a baseline so it can be backfilled', () => {
+    store.markBaseline([item('old')])
+    expect(store.clearBaseline('test')).toBe(1)
+    expect(queue.enqueue(item('old'))).toMatchObject({ queued: true })
+    expect(queue.drain(5, new Date(Date.now() + 60_000))).toHaveLength(1)
+  })
+
   test('marks sent items and records last delivery time', () => {
     const now = new Date('2026-12-09T10:00:00Z')
     queue.enqueue(item('one'), now)

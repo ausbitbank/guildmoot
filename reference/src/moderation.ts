@@ -4,6 +4,7 @@ import {
   ButtonStyle,
   ChannelType,
   EmbedBuilder,
+  MessageType,
   PermissionFlagsBits,
   type AutoModerationActionExecution,
   type Guild,
@@ -22,6 +23,10 @@ import { truncate } from './util/text'
 import { formatUtc, isoSinceMinutes } from './util/time'
 
 export type LockdownScope = 'community' | 'support' | 'all'
+
+export function isBotPinMessage(message: { type: MessageType; author: { id: string } }, botId?: string): boolean {
+  return message.type === MessageType.ChannelPinnedMessage && Boolean(botId) && message.author.id === botId
+}
 
 export function lockdownChannelKeys(loaded: LoadedPreset, scope: LockdownScope): string[] {
   const channels = [...loaded.channels.values()].filter((channel) => channel.access === 'open')
@@ -220,6 +225,28 @@ export class ModerationService {
         .setColor(0x2ea44f),
     )
     return changed
+  }
+
+  async onSystemMessage(message: Message): Promise<boolean> {
+    if (!isBotPinMessage(message, message.client.user?.id)) return false
+    await message.delete().catch(() => null)
+    return true
+  }
+
+  async cleanupPinMessages(guild: Guild): Promise<number> {
+    let deleted = 0
+    await guild.channels.fetch().catch(() => null)
+    for (const channel of guild.channels.cache.values()) {
+      if (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement) continue
+      const messages = await channel.messages.fetch({ limit: 50 }).catch(() => null)
+      if (!messages) continue
+      for (const message of messages.values()) {
+        if (!isBotPinMessage(message, guild.client.user?.id)) continue
+        await message.delete().catch(() => null)
+        deleted += 1
+      }
+    }
+    return deleted
   }
 
   async onHoneypot(guild: Guild, message: Message): Promise<boolean> {

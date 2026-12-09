@@ -44,8 +44,9 @@ describe('sources config', () => {
       ANNOUNCE_TOKEN: 'test-token',
       WEBHOOK_TOKEN: 'test-webhook',
     })
-    expect(config.sources).toHaveLength(3)
+    expect(config.sources).toHaveLength(4)
     expect(config.sources.find((source) => source.type === 'webhook')?.id).toBe('deploys')
+    expect(config.sources.find((source) => source.type === 'x')?.id).toBe('tweets')
     expect(config.digests[0]?.id).toBe('weekly')
   })
 

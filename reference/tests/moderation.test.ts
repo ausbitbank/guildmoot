@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { MessageType } from 'discord.js'
 import { join, resolve } from 'node:path'
-import { lockdownChannelKeys } from '../src/moderation'
+import { isBotPinMessage, lockdownChannelKeys } from '../src/moderation'
 import { loadPreset } from '../src/preset'
 import { parseDuration } from '../src/util/text'
 
@@ -29,6 +30,15 @@ describe('lockdown scopes', () => {
     expect(keys).toContain('help')
     expect(keys).not.toContain('modlog')
     expect(keys.length).toBeGreaterThan(5)
+  })
+})
+
+describe('pin system messages', () => {
+  test('matches only the bot pin system message', () => {
+    const botId = '1'.repeat(18)
+    expect(isBotPinMessage({ type: MessageType.ChannelPinnedMessage, author: { id: botId } }, botId)).toBe(true)
+    expect(isBotPinMessage({ type: MessageType.ChannelPinnedMessage, author: { id: '2'.repeat(18) } }, botId)).toBe(false)
+    expect(isBotPinMessage({ type: MessageType.Default, author: { id: botId } }, botId)).toBe(false)
   })
 })
 

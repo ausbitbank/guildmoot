@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS items (
   last_error TEXT,
   sent_at TEXT,
   dead_at TEXT,
+  baseline INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   UNIQUE (source_id, external_id)
 );
@@ -45,6 +46,15 @@ export class Store {
     this.db = new Database(path, { create: true })
     if (path !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL;')
     this.db.exec(SCHEMA)
+    const columns = this.db.query('PRAGMA table_info(items)').all() as { name: string }[]
+    if (!columns.some((column) => column.name === 'baseline')) {
+      this.db.exec('ALTER TABLE items ADD COLUMN baseline INTEGER NOT NULL DEFAULT 0')
+    }
+    // Older baseline rows used sent_at = due_at and never attempted delivery.
+    this.db.exec(
+      `UPDATE items SET baseline = 1
+       WHERE baseline = 0 AND sent_at IS NOT NULL AND due_at = sent_at AND attempts = 0`,
+    )
   }
 
   close(): void {
@@ -80,13 +90,19 @@ export class Store {
       const result = this.db
         .query(
           `INSERT OR IGNORE INTO items
-             (source_id, external_id, payload, due_at, sent_at, created_at)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+             (source_id, external_id, payload, due_at, sent_at, baseline, created_at)
+           VALUES (?, ?, ?, ?, ?, 1, ?)`,
         )
         .run(item.source, item.externalId, JSON.stringify(item), at, at, at)
       count += result.changes
     }
     return count
+  }
+
+  clearBaseline(sourceId: string): number {
+    const result = this.db.query('DELETE FROM items WHERE source_id = ? AND baseline = 1').run(sourceId)
+    this.db.query('DELETE FROM state WHERE key = ?').run(`baseline.${sourceId}`)
+    return result.changes
   }
 
   due(now: string, limit: number): QueuedItem[] {

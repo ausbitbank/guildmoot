@@ -2,7 +2,7 @@ export type AnnouncementKind = 'announcement' | 'release' | 'event' | 'digest'
 
 export interface BaseSource {
   id: string
-  type: 'rss' | 'github' | 'webhook'
+  type: 'rss' | 'github' | 'x' | 'webhook'
   enabled?: boolean
   channelKey?: string
   kind?: AnnouncementKind
@@ -30,13 +30,23 @@ export interface GithubSource extends BaseSource {
   tokenEnv?: string
 }
 
+export interface XSource extends BaseSource {
+  type: 'x'
+  screenName: string
+  /** Override the profile endpoint. Use {screenName} as the placeholder. */
+  url?: string
+  limit?: number
+  /** Include replies in the timeline. Reposts are always included. */
+  replies?: boolean
+}
+
 export interface WebhookSource extends BaseSource {
   type: 'webhook'
   path: string
   tokenEnv?: string
 }
 
-export type Source = RssSource | GithubSource | WebhookSource
+export type Source = RssSource | GithubSource | XSource | WebhookSource
 
 export interface DigestConfig {
   id: string

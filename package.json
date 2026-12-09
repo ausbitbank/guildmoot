@@ -1,6 +1,6 @@
 {
   "name": "guildwright",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Opinionated, portable Discord server presets with moderation and anti-spam playbooks.",
   "type": "module",
   "license": "MIT",

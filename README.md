@@ -68,7 +68,7 @@ Guildwright packages the decisions that take a server from "created" to
 | [`docs/BOT-SPEC.md`](docs/BOT-SPEC.md) | Capability spec for a setup + moderation bot |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architecture decisions and their trade-offs |
 | [`reference/`](reference/) | Working Bun + discord.js bot: setup, role menus, moderation, honeypot, reports, help/suggestions |
-| [`sources/`](sources/) | Optional dynamic-content bridge: RSS/Atom, GitHub, webhooks, dedupe and queue |
+| [`sources/`](sources/) | Optional dynamic-content bridge: RSS/Atom, X/Twitter, GitHub, webhooks, dedupe and queue |
 | [`prompts/`](prompts/) | Agent prompts for install, audit, copywriting, and incident response |
 | [`templates/`](templates/) | Fill-in server briefs, moderation policy, and incident note |
 | [`scripts/`](scripts/) | Dependency-free preset validator and privacy check |
@@ -142,8 +142,8 @@ permissions, commands, HTTP API, Docker deployment, and security notes.
 ### 5. Add dynamic content (optional)
 
 The bot is the moderation and community layer. The optional
-[`sources/`](sources/) service adds RSS/Atom, GitHub, and authenticated webhook
-posts, with dedupe, queueing, and scheduled digests:
+[`sources/`](sources/) service adds RSS/Atom, X/Twitter, GitHub, and
+authenticated webhook posts, with dedupe, queueing, and scheduled digests:
 
 ```bash
 cd sources

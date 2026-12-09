@@ -27,4 +27,14 @@ describe('announcements', () => {
     const embed = announcementEmbed({ title: 'Title', summary: 'x'.repeat(3000) }).toJSON()
     expect(embed.description?.length).toBe(2000)
   })
+
+  test('omits a description that would only repeat the title', () => {
+    const embed = announcementEmbed({ title: 'Release 1.2', summary: '  release 1.2  ' }).toJSON()
+    expect(embed.description).toBeUndefined()
+  })
+
+  test('omits an empty description', () => {
+    const embed = announcementEmbed({ title: 'Release 1.2', summary: '' }).toJSON()
+    expect(embed.description).toBeUndefined()
+  })
 })

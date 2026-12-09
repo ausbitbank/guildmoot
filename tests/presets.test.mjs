@@ -127,6 +127,44 @@ test('rejects unsupported regex features', () => {
   assert.ok(errors.some((error) => error.includes('lookahead/lookbehind')))
 })
 
+test('accepts a welcome screen and native onboarding', () => {
+  const preset = basePreset()
+  preset.onboarding.welcomeScreen = {
+    description: 'Start here.',
+    channels: [{ channel: 'welcome', description: 'Start here', emoji: '👋' }],
+  }
+  preset.onboarding.nativeOnboarding = {
+    enabled: true,
+    promptTitle: 'What brings you here?',
+    defaultChannels: ['welcome', 'rules', 'general', 'help', 'suggestions', 'showcase', 'introductions'],
+    options: [{ title: 'Developer', roles: ['developer'], channels: ['devchat'] }],
+  }
+  const { errors } = validatePreset(preset)
+  assert.deepEqual(errors, [])
+})
+
+test('rejects a welcome screen with an unknown channel', () => {
+  const preset = basePreset()
+  preset.onboarding.welcomeScreen = {
+    description: 'Start here.',
+    channels: [{ channel: 'nope', description: 'Missing' }],
+  }
+  const { errors } = validatePreset(preset)
+  assert.ok(errors.some((error) => error.includes('unknown channel "nope"')))
+})
+
+test('rejects native onboarding with fewer than seven default channels', () => {
+  const preset = basePreset()
+  preset.onboarding.nativeOnboarding = {
+    enabled: true,
+    promptTitle: 'What brings you here?',
+    defaultChannels: ['welcome', 'rules'],
+    options: [{ title: 'Developer' }],
+  }
+  const { errors } = validatePreset(preset)
+  assert.ok(errors.some((error) => error.includes('at least 7 default channels')))
+})
+
 test('rejects more than one member-profile rule', () => {
   const preset = basePreset()
   const profile = preset.automod.rules.find((rule) => rule.trigger === 'member-profile')

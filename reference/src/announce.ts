@@ -50,9 +50,12 @@ export function kindColor(kind: AnnouncementKind | undefined): number {
 export function announcementEmbed(input: AnnouncementInput): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setTitle(truncate(input.title, 250))
-    .setDescription(truncate(input.summary, 2000))
     .setColor(kindColor(input.kind))
     .setTimestamp(new Date())
+  const summary = input.summary.trim()
+  if (summary && summary.toLowerCase() !== input.title.trim().toLowerCase()) {
+    embed.setDescription(truncate(summary, 2000))
+  }
   if (input.url) embed.setURL(input.url)
   if (input.image) embed.setImage(input.image)
   return embed

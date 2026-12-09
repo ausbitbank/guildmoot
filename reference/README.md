@@ -12,12 +12,12 @@ against a test server before using it on a community you care about.
 
 | Area | Behaviour |
 | --- | --- |
-| Setup | Idempotent roles, categories, channels, permissions, starter posts, AutoMod rules, role menus |
+| Setup | Idempotent roles, categories, channels, permissions, starter posts, AutoMod rules, role menus, welcome screen, native onboarding |
 | Roles | Self-serve ping and interest menus, hierarchy checks |
 | Moderation | Warnings, timeouts, purge, slowmode, lockdown/unlock, staff log |
 | Reports | `/report` → mod-log with claim/resolve buttons, reporter notification |
 | Appeals | `/appeal` → mod-log with a review button and member notification |
-| Anti-spam | AutoMod provisioning from the preset, honeypot channel, join-burst alerts |
+| Anti-spam | AutoMod provisioning from the preset, honeypot channel, join-burst alerts, pin-notice cleanup |
 | Community | Help forum tagging, `/solved`, nudges, suggestion statuses, optional welcome DM |
 | Operations | `/status`, `/announce`, health endpoint, protected HTTP announcements |
 | Safety | Preset validation, dry-run audit, no Administrator, no Message Content intent |

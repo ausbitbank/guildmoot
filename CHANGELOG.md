@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented here.
 
+## 0.4.0 — 2026-12-09
+
+Onboarding and live-server polish.
+
+- Added optional welcome-screen and native-onboarding configuration to the preset
+  schema, validator, reference types, and setup.
+- Native onboarding supports prompts, options, role/channel grants, and default
+  channels.
+- The bot now deletes its own “pinned a message” system notices without removing
+  the pins, both on startup and as they happen.
+- Added a sources `backfill` command for deliberately posting an existing feed
+  backlog, with a configurable gap.
+- Added an additive migration for pre-baseline source rows.
+- Added an `x` source adapter that reads a public X profile timeline without an
+  API key, including photos and video thumbnails.
+- RSS now understands nested `media:group` thumbnails and descriptions, used by
+  YouTube feeds, and no longer repeats a title as the description.
+- Announcement embeds omit a description when it would only repeat the title.
+
 ## 0.3.1 — 2026-12-09
 
 Live-guild fixes.
@@ -18,7 +37,7 @@ Live-guild fixes.
 - The setup CLI prints a stack trace with `LOG_LEVEL=debug`.
 - The getting-started guide and permission test use the updated invite integer.
 - Added baseline-on-first-run so adopting an existing feed does not dump its
-  backlog into the server.
+  backlog into the server, plus a `backfill` command to post it deliberately.
 
 ## 0.3.0 — 2026-12-09
 

@@ -1,4 +1,4 @@
-import { Client, Events, GatewayIntentBits } from 'discord.js'
+import { Client, Events, GatewayIntentBits, MessageType } from 'discord.js'
 import { AnnouncementService } from './announce'
 import { commandData } from './commands'
 import { CommunityService } from './community'
@@ -49,6 +49,13 @@ async function main(): Promise<void> {
       log.info(`Registered ${commandData().length} guild command(s)`)
     }
 
+    void moderation
+      .cleanupPinMessages(guild)
+      .then((count) => {
+        if (count > 0) log.info(`Removed ${count} bot pin system message(s)`)
+      })
+      .catch((error: unknown) => log.error('Pin cleanup failed', error))
+
     if (config.httpEnabled) {
       try {
         http = startHttp({ config, loaded, store, client, log, startedAt, announcements })
@@ -78,7 +85,12 @@ async function main(): Promise<void> {
   })
 
   client.on(Events.MessageCreate, (message) => {
-    if (message.guildId !== config.guildId || message.author.bot) return
+    if (message.guildId !== config.guildId) return
+    if (message.type === MessageType.ChannelPinnedMessage) {
+      void moderation.onSystemMessage(message).catch((error: unknown) => log.error('Pin cleanup failed', error))
+      return
+    }
+    if (message.author.bot) return
     void moderation.onHoneypot(message.guild!, message).catch((error: unknown) => log.error('Honeypot failed', error))
   })
 

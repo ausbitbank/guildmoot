@@ -360,6 +360,99 @@ export function validatePreset(preset, options = {}) {
     if (preset.onboarding.welcomeDm) {
       warn('onboarding.welcomeDm', 'welcome DMs require the privileged Server Members intent')
     }
+
+    if (preset.onboarding.welcomeScreen !== undefined) {
+      const screen = preset.onboarding.welcomeScreen
+      if (!isObject(screen)) {
+        err('onboarding.welcomeScreen', 'must be an object')
+      } else {
+        if (!isString(screen.description) || screen.description.length < 1 || screen.description.length > 140) {
+          err('onboarding.welcomeScreen.description', 'must be 1-140 characters')
+        }
+        if (!Array.isArray(screen.channels) || screen.channels.length < 1 || screen.channels.length > 5) {
+          err('onboarding.welcomeScreen.channels', 'must contain 1-5 channels')
+        } else {
+          for (const [index, entry] of screen.channels.entries()) {
+            if (!isObject(entry)) {
+              err(`onboarding.welcomeScreen.channels[${index}]`, 'must be an object')
+              continue
+            }
+            if (!isString(entry.channel) || !channelKeys.has(entry.channel)) {
+              err(`onboarding.welcomeScreen.channels[${index}].channel`, `unknown channel "${entry.channel}"`)
+            }
+            if (!isString(entry.description) || entry.description.length < 1 || entry.description.length > 50) {
+              err(`onboarding.welcomeScreen.channels[${index}].description`, 'must be 1-50 characters')
+            }
+            if (entry.emoji !== undefined && !isString(entry.emoji)) {
+              err(`onboarding.welcomeScreen.channels[${index}].emoji`, 'must be a string')
+            }
+          }
+        }
+      }
+    }
+
+    if (preset.onboarding.nativeOnboarding !== undefined) {
+      const native = preset.onboarding.nativeOnboarding
+      if (!isObject(native)) {
+        err('onboarding.nativeOnboarding', 'must be an object')
+      } else {
+        if (typeof native.enabled !== 'boolean') err('onboarding.nativeOnboarding.enabled', 'must be a boolean')
+        if (!isString(native.promptTitle) || native.promptTitle.length < 1 || native.promptTitle.length > 100) {
+          err('onboarding.nativeOnboarding.promptTitle', 'must be 1-100 characters')
+        }
+        if (!Array.isArray(native.options) || native.options.length < 1 || native.options.length > 10) {
+          err('onboarding.nativeOnboarding.options', 'must contain 1-10 options')
+        } else {
+          for (const [index, option] of native.options.entries()) {
+            if (!isObject(option)) {
+              err(`onboarding.nativeOnboarding.options[${index}]`, 'must be an object')
+              continue
+            }
+            if (!isString(option.title) || option.title.length < 1 || option.title.length > 50) {
+              err(`onboarding.nativeOnboarding.options[${index}].title`, 'must be 1-50 characters')
+            }
+            if (option.description !== undefined && !isString(option.description)) {
+              err(`onboarding.nativeOnboarding.options[${index}].description`, 'must be a string')
+            }
+            if (option.emoji !== undefined && !isString(option.emoji)) {
+              err(`onboarding.nativeOnboarding.options[${index}].emoji`, 'must be a string')
+            }
+            for (const field of ['roles', 'channels']) {
+              if (option[field] === undefined) continue
+              if (!Array.isArray(option[field])) {
+                err(`onboarding.nativeOnboarding.options[${index}].${field}`, 'must be an array')
+                continue
+              }
+              for (const key of option[field]) {
+                if (field === 'roles' && !roleKeys.has(key)) {
+                  err(`onboarding.nativeOnboarding.options[${index}].roles`, `unknown role "${key}"`)
+                }
+                if (field === 'channels' && !channelKeys.has(key)) {
+                  err(`onboarding.nativeOnboarding.options[${index}].channels`, `unknown channel "${key}"`)
+                }
+              }
+            }
+          }
+        }
+        if (native.defaultChannels !== undefined) {
+          if (!Array.isArray(native.defaultChannels)) {
+            err('onboarding.nativeOnboarding.defaultChannels', 'must be an array')
+          } else {
+            for (const key of native.defaultChannels) {
+              if (!channelKeys.has(key)) err('onboarding.nativeOnboarding.defaultChannels', `unknown channel "${key}"`)
+            }
+            if (native.enabled && native.defaultChannels.length < 7) {
+              err('onboarding.nativeOnboarding.defaultChannels', 'Discord onboarding requires at least 7 default channels')
+            }
+          }
+        } else if (native.enabled) {
+          err('onboarding.nativeOnboarding.defaultChannels', 'is required when onboarding is enabled')
+        }
+        if (native.enabled && preset.server?.communityRecommended === false) {
+          warn('onboarding.nativeOnboarding', 'native onboarding requires a Community server')
+        }
+      }
+    }
   }
 
   // AutoMod ----------------------------------------------------------------

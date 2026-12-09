@@ -6,6 +6,7 @@ import type { RssSource } from '../src/types'
 
 const rss = readFileSync(join(import.meta.dir, 'fixtures', 'rss.xml'), 'utf8')
 const atom = readFileSync(join(import.meta.dir, 'fixtures', 'atom.xml'), 'utf8')
+const youtube = readFileSync(join(import.meta.dir, 'fixtures', 'youtube.xml'), 'utf8')
 
 const source: RssSource = {
   id: 'blog',
@@ -48,6 +49,27 @@ describe('RSS adapter', () => {
     expect(items[0]?.externalId).toBe('tag:example.com,2026:1')
     expect(items[0]?.url).toBe('https://example.com/atom/1')
     expect(items[0]?.summary).toBe('An atom summary.')
+  })
+
+  test('parses nested YouTube media groups and thumbnails', () => {
+    const items = parseRss(youtube, source, 'https://www.youtube.com/feeds/videos.xml?channel_id=UCexample')
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({
+      externalId: 'yt:video:abc123',
+      title: 'Building a Roman harbour',
+      url: 'https://www.youtube.com/watch?v=abc123',
+      image: 'https://i2.ytimg.com/vi/abc123/hqdefault.jpg',
+      summary: 'Watch a harbour grow from a fishing village into a busy port.',
+    })
+  })
+
+  test('does not echo the title as the summary', () => {
+    const feed = youtube.replace(
+      '<media:description>Watch a harbour grow from a fishing village into a busy port.</media:description>',
+      '<media:description>Building a Roman harbour</media:description>',
+    )
+    const items = parseRss(feed, source, 'https://www.youtube.com/feeds/videos.xml?channel_id=UCexample')
+    expect(items[0]?.summary).toBe('')
   })
 
   test('fetchRss rejects a non-OK response', async () => {

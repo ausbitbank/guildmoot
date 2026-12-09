@@ -50,6 +50,15 @@
       "limit": 10
     },
     {
+      "id": "tweets",
+      "type": "x",
+      "screenName": "example",
+      "channelKey": "devlog",
+      "kind": "announcement",
+      "thread": true,
+      "limit": 10
+    },
+    {
       "id": "deploys",
       "type": "webhook",
       "path": "/hooks/deploys",

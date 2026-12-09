@@ -270,7 +270,7 @@ a friend):
 Once those pass, invite your first members. Read
 [`docs/PLAYBOOK.md`](PLAYBOOK.md) for the launch week and weekly rhythm.
 
-When you want RSS/Atom, GitHub, or webhook posts, add the optional
+When you want RSS/Atom, X/Twitter, GitHub, or webhook posts, add the optional
 [`sources/`](../sources/) bridge. It runs separately and sends to the bot's
 announcement API.
 

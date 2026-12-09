@@ -86,6 +86,48 @@ back to text and reports a warning when Community is unavailable.
 | `interestMenu` | Post the interest-role menu |
 | `welcomeDm` | Requires the Server Members intent |
 | `rulesScreening` | Requires Community |
+| `welcomeScreen` | Optional welcome screen description and 1–5 channels |
+| `nativeOnboarding` | Optional prompt, options, roles, channels, and default channels |
+
+### Welcome screen
+
+```json
+{
+  "description": "One sentence shown at the top of the welcome screen.",
+  "channels": [
+    { "channel": "welcome", "description": "Start here", "emoji": "👋" }
+  ]
+}
+```
+
+- Description: 1–140 characters.
+- 1–5 channels.
+- Channel description: 1–50 characters.
+- Requires Community.
+
+### Native onboarding
+
+```json
+{
+  "enabled": true,
+  "promptTitle": "What brings you here?",
+  "required": false,
+  "defaultChannels": ["welcome", "rules", "general", "help", "showcase", "introductions", "suggestions"],
+  "options": [
+    {
+      "title": "Builder",
+      "description": "Layouts and logistics",
+      "emoji": "🏗️",
+      "roles": ["builder"],
+      "channels": ["strategy"]
+    }
+  ]
+}
+```
+
+- Discord requires at least 7 default channels when onboarding is enabled.
+- Options can grant roles and reveal channels.
+- Requires Community and Manage Server.
 
 ## AutoMod
 

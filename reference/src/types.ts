@@ -98,6 +98,27 @@ export interface Preset {
     interestMenu?: boolean
     welcomeDm?: boolean
     rulesScreening?: boolean
+    welcomeScreen?: {
+      description: string
+      channels: {
+        channel: string
+        description: string
+        emoji?: string
+      }[]
+    }
+    nativeOnboarding?: {
+      enabled: boolean
+      promptTitle: string
+      required?: boolean
+      options: {
+        title: string
+        description?: string
+        emoji?: string
+        roles?: string[]
+        channels?: string[]
+      }[]
+      defaultChannels?: string[]
+    }
   }
   automod: {
     enabled: boolean

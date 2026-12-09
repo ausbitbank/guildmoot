@@ -51,21 +51,46 @@ function idOf(item: XmlNode, link?: string): string | undefined {
   return link
 }
 
-function summaryOf(item: XmlNode): string {
-  for (const key of ['description', 'summary', 'content:encoded', 'content', 'media:description']) {
-    const value = item[key]
+function mediaGroupOf(item: XmlNode): XmlNode | undefined {
+  const group = item['media:group']
+  const node = Array.isArray(group) ? group[0] : group
+  return node && typeof node === 'object' ? (node as XmlNode) : undefined
+}
+
+function summaryOf(item: XmlNode, title: string): string {
+  const group = mediaGroupOf(item)
+  const candidates: unknown[] = [
+    item.description,
+    item.summary,
+    item['content:encoded'],
+    item.content,
+    item['media:description'],
+    group?.['media:description'],
+  ]
+  for (const value of candidates) {
     const raw = text(value)
-    if (raw.trim()) return truncate(stripHtml(raw), 1800)
+    if (!raw.trim()) continue
+    const summary = truncate(stripHtml(raw), 1800)
+    // Many feeds repeat the title in the description. Do not echo it back.
+    if (summary.toLowerCase() === title.toLowerCase()) continue
+    return summary
   }
   return ''
 }
 
 function imageOf(item: XmlNode, base?: string): string | undefined {
+  const group = mediaGroupOf(item)
   const media = [
-    ...asArray(item['media:content'] as XmlNode | XmlNode[] | undefined),
     ...asArray(item['media:thumbnail'] as XmlNode | XmlNode[] | undefined),
+    ...asArray(group?.['media:thumbnail'] as XmlNode | XmlNode[] | undefined),
     ...asArray(item['itunes:image'] as XmlNode | XmlNode[] | undefined),
-  ]
+    ...asArray(item['media:content'] as XmlNode | XmlNode[] | undefined),
+    ...asArray(group?.['media:content'] as XmlNode | XmlNode[] | undefined),
+  ].filter((candidate) => {
+    if (!candidate || typeof candidate !== 'object') return false
+    const type = candidate['@_type']
+    return typeof type !== 'string' || !type || type.startsWith('image/')
+  })
   const enclosures = asArray(item.enclosure as XmlNode | XmlNode[] | undefined).filter((candidate) => {
     if (!candidate || typeof candidate !== 'object') return false
     const type = candidate['@_type']
@@ -79,6 +104,9 @@ function imageOf(item: XmlNode, base?: string): string | undefined {
       if (resolved) return resolved
     }
   }
+  // YouTube thumbnails are predictable when the feed omits media:thumbnail.
+  const videoId = text(item['yt:videoId']).trim()
+  if (videoId) return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
   return undefined
 }
 
@@ -121,7 +149,7 @@ export function parseRss(xml: string, source: RssSource, base?: string): Announc
     const id = idOf(item, link)
     const title = stripHtml(text(item.title)).trim()
     if (!id || !title) continue
-    const summary = summaryOf(item)
+    const summary = summaryOf(item, title)
     const haystack = `${title}\n${summary}`
     if (include && !include.test(haystack)) continue
     if (exclude && exclude.test(haystack)) continue
@@ -129,7 +157,7 @@ export function parseRss(xml: string, source: RssSource, base?: string): Announc
       source: source.id,
       externalId: id,
       title: truncate(title, 250),
-      summary: summary || title,
+      summary,
       url: link,
       image: imageOf(item, baseUrl),
       kind: source.kind,

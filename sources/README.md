@@ -138,6 +138,30 @@ feeds, podcasts, Substack, Ghost, and most CMS feeds.
 - The first poll will enqueue the current items. Use a test channel first or
   start the bot with a fresh database if that is too noisy.
 
+### X / Twitter
+
+```json
+{
+  "id": "tweets",
+  "type": "x",
+  "screenName": "Urbimusgame",
+  "channelKey": "devlog",
+  "kind": "announcement",
+  "thread": true,
+  "limit": 10,
+  "replies": false
+}
+```
+
+- Reads the public profile timeline through FxTwitter's JSON view, so no X API
+  key is required.
+- The first line of the post becomes the embed title; the rest becomes the
+  description.
+- Photos and video thumbnails become the embed image.
+- Replies are skipped unless `replies` is true.
+- `url` can override the endpoint. Keep the `{screenName}` placeholder if you
+  point it at a self-hosted bridge.
+
 ### Webhook
 
 ```json
@@ -195,6 +219,21 @@ A digest groups recently sent items into one post:
 - An empty window records the run and posts nothing.
 - The digest is queued like any other announcement, so it respects the minimum
   gap and retry policy.
+
+## Backfilling an existing feed
+
+The first poll baselines existing items. To post that backlog deliberately:
+
+```bash
+# stop the service first
+bun run backfill -- --source=project-blog --gap=5
+bun run start
+```
+
+- `--gap` is seconds between queued posts; `0` posts as fast as the queue can.
+- The command clears that source's baseline rows and re-enqueues the current
+  feed, oldest first.
+- Already-delivered items are still deduplicated by source and external ID.
 
 ## Queue behaviour
 
