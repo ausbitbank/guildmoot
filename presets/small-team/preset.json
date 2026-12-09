@@ -246,8 +246,8 @@
     { "name": "warn", "audience": "staff", "permission": "ModerateMembers", "description": "Warn a member and log it" },
     { "name": "timeout", "audience": "staff", "permission": "ModerateMembers", "description": "Time out a member" },
     { "name": "purge", "audience": "staff", "permission": "ManageMessages", "description": "Delete recent messages" },
-    { "name": "lockdown", "audience": "staff", "permission": "ManageChannels", "description": "Pause posting in an emergency" },
-    { "name": "unlock", "audience": "staff", "permission": "ManageChannels", "description": "Restore posting" },
+    { "name": "lockdown", "audience": "staff", "permission": "ModerateMembers", "description": "Pause posting in an emergency" },
+    { "name": "unlock", "audience": "staff", "permission": "ModerateMembers", "description": "Restore posting" },
     { "name": "about", "audience": "everyone", "description": "What the bot does" }
   ],
   "cadence": [

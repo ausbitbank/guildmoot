@@ -322,9 +322,9 @@
     { "name": "warnings", "audience": "staff", "permission": "ModerateMembers", "description": "Show a member's warnings" },
     { "name": "timeout", "audience": "staff", "permission": "ModerateMembers", "description": "Time out a member" },
     { "name": "purge", "audience": "staff", "permission": "ManageMessages", "description": "Delete recent messages" },
-    { "name": "lockdown", "audience": "staff", "permission": "ManageChannels", "description": "Pause posting during a raid" },
-    { "name": "unlock", "audience": "staff", "permission": "ManageChannels", "description": "Restore posting" },
-    { "name": "slowmode", "audience": "staff", "permission": "ManageChannels", "description": "Set slowmode for this channel" },
+    { "name": "lockdown", "audience": "staff", "permission": "ModerateMembers", "description": "Pause posting during a raid" },
+    { "name": "unlock", "audience": "staff", "permission": "ModerateMembers", "description": "Restore posting" },
+    { "name": "slowmode", "audience": "staff", "permission": "ModerateMembers", "description": "Set slowmode for this channel" },
     { "name": "about", "audience": "everyone", "description": "What the bot does" }
   ],
   "cadence": [

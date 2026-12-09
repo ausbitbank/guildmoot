@@ -49,13 +49,17 @@ Every moderation command must be permission-gated and logged. A reference set:
 | `/warnings` | Moderate Members | Show warning history |
 | `/timeout` | Moderate Members | Apply a temporary timeout |
 | `/purge` | Manage Messages | Delete recent messages, optionally by member |
-| `/slowmode` | Manage Channels | Reduce message rate in a channel |
-| `/lockdown` | Manage Channels | Pause posting in a scope during a raid |
-| `/unlock` | Manage Channels | Restore posting |
+| `/slowmode` | Moderate Members | Reduce message rate in a channel |
+| `/lockdown` | Moderate Members | Pause posting in a scope during a raid |
+| `/unlock` | Moderate Members | Restore posting |
 | `/report` | Everyone | Private report to staff |
 | `/appeal` | Everyone | Request review of an action |
 | `/solved` | Thread owner / staff | Close a support thread |
 | `/suggestion` | Manage Threads | Move a suggestion through statuses |
+
+Lockdown, unlock, and slowmode are authorised with **Moderate Members** and
+applied with the bot's **Manage Channels** permission, so moderators can act
+during a raid without holding channel administration.
 
 Commands a bot should **not** expose by default:
 

@@ -62,7 +62,7 @@ Grant the bot:
 | Embed Links | Embeds for announcements and reports |
 | Attach Files | Screenshots and exports where needed |
 | Read Message History | Resolve reports and context |
-| Manage Messages | Purge, pin, and remove abuse |
+| Manage Messages | Purge and remove abuse |
 | Manage Roles | Assign self-serve roles |
 | Manage Channels | Create and repair the layout |
 | Manage Guild | AutoMod rules, verification level, explicit-content filter |
@@ -285,9 +285,9 @@ setup(guild, preset):
 | `/warnings` | Moderate Members | Show warning history |
 | `/timeout` | Moderate Members | Apply a timeout and log |
 | `/purge` | Manage Messages | Delete recent messages, preserving pins |
-| `/slowmode` | Manage Channels | Set channel slowmode |
-| `/lockdown` | Manage Channels | Pause posting in a scope |
-| `/unlock` | Manage Channels | Restore posting |
+| `/slowmode` | Moderate Members | Set channel slowmode |
+| `/lockdown` | Moderate Members | Pause posting in a scope |
+| `/unlock` | Moderate Members | Restore posting |
 | `/suggestion` | Manage Threads | Move status `idea → planned → shipped → declined` |
 | `/announce` | Manage Guild | Post a typed announcement now |
 | `/digest` | Manage Guild | Preview or post the weekly digest |
@@ -295,6 +295,10 @@ setup(guild, preset):
 
 Commands should use Discord's `default_member_permissions` and re-check
 permissions server-side. Never trust the client-side gate.
+
+`/lockdown`, `/unlock`, and `/slowmode` are authorised with **Moderate Members**
+but performed with the bot's **Manage Channels** permission. This lets
+moderators respond to a raid without granting them channel administration.
 
 ## Event handling
 
