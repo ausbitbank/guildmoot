@@ -39,6 +39,16 @@ describe('store', () => {
     expect(store.reportCounts()).toEqual({ open: 0, handled: 1 })
   })
 
+  test('appeals move from open to reviewed', () => {
+    const appeal = store.createAppeal({ memberId: 'm', action: 'Warning', reason: 'Please review' })
+    expect(appeal.status).toBe('open')
+    store.setAppealMessage(appeal.id, 'channel', 'message')
+    store.resolveAppeal(appeal.id, 'mod')
+    expect(store.appeal(appeal.id)?.status).toBe('resolved')
+    expect(store.appeal(appeal.id)?.reviewer_id).toBe('mod')
+    expect(store.appeal(appeal.id)?.message_id).toBe('message')
+  })
+
   test('help threads track solved and nudged state', () => {
     store.registerHelpThread({
       threadId: 'thread',

@@ -353,6 +353,21 @@ async function handleReportButton(interaction: ButtonInteraction, ctx: AppContex
   await respond(interaction, `Report #${id} ${action === 'claim' ? 'claimed' : 'resolved'}.`)
 }
 
+async function handleAppealButton(interaction: ButtonInteraction, ctx: AppContext): Promise<void> {
+  const guild = requireGuild(interaction)
+  if (!canModerate(interaction)) throw new Error('You need Moderate Members to review appeals.')
+  const id = Number.parseInt(interaction.customId.split(':')[3] ?? '', 10)
+  if (!Number.isInteger(id)) throw new Error('Invalid appeal ID.')
+  const appeal = ctx.store.appeal(id)
+  if (!appeal) throw new Error('That appeal no longer exists.')
+  ctx.store.resolveAppeal(id, interaction.user.id)
+  const updated = ctx.store.appeal(id)
+  if (updated) await ctx.moderation.refreshAppeal(guild, updated)
+  const member = await interaction.client.users.fetch(appeal.member_id).catch(() => null)
+  await member?.send(`Your appeal #${appeal.id} in **${guild.name}** has been reviewed.`).catch(() => null)
+  await respond(interaction, `Appeal #${id} marked reviewed.`)
+}
+
 export async function handleInteraction(interaction: Interaction, ctx: AppContext): Promise<void> {
   try {
     if (interaction.isChatInputCommand()) {
@@ -365,6 +380,10 @@ export async function handleInteraction(interaction: Interaction, ctx: AppContex
     }
     if (interaction.isButton() && interaction.customId.startsWith('gw:report:')) {
       await handleReportButton(interaction, ctx)
+      return
+    }
+    if (interaction.isButton() && interaction.customId.startsWith('gw:appeal:')) {
+      await handleAppealButton(interaction, ctx)
       return
     }
   } catch (error) {

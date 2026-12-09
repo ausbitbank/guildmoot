@@ -1,0 +1,25 @@
+[Unit]
+Description=Guildwright Discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=guildwright
+Group=guildwright
+WorkingDirectory=/opt/guildwright/reference
+EnvironmentFile=/etc/guildwright.env
+ExecStart=/usr/local/bin/bun src/index.ts
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+
+# Keep the service narrow. The bot only needs its own data directory.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/guildwright
+
+[Install]
+WantedBy=multi-user.target

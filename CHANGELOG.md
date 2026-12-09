@@ -10,12 +10,14 @@ Reference implementation.
 - Idempotent preset setup: roles, categories, channels, permissions, starter
   content, role menus, AutoMod rules, verification level.
 - Moderation: warnings, timeouts, purge, slowmode, lockdown/unlock, staff log.
-- Reports with claim/resolve buttons and reporter notification; appeals.
-- Honeypot channel, join-burst alerts, AutoMod action logging.
+- Reports with claim/resolve buttons and reporter notification; appeals with a
+  review button and member notification.
+- Honeypot channel with account-age context, join-burst alerts, AutoMod action
+  logging.
 - Help forum tagging, `/solved`, unanswered-thread nudges, suggestion statuses.
 - Optional HTTP `/health` and bearer-protected `/announce`.
 - Read-only `doctor` audit and repeatable setup CLI.
-- Dockerfile and compose file.
+- Dockerfile, compose file, and a hardened systemd unit with install/backup notes.
 - Added `automod.honeypotChannel` to the preset schema and public presets.
 - CI now typechecks and tests the reference implementation with Bun.
 

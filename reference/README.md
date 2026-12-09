@@ -16,7 +16,7 @@ against a test server before using it on a community you care about.
 | Roles | Self-serve ping and interest menus, hierarchy checks |
 | Moderation | Warnings, timeouts, purge, slowmode, lockdown/unlock, staff log |
 | Reports | `/report` → mod-log with claim/resolve buttons, reporter notification |
-| Appeals | `/appeal` → mod-log for review |
+| Appeals | `/appeal` → mod-log with a review button and member notification |
 | Anti-spam | AutoMod provisioning from the preset, honeypot channel, join-burst alerts |
 | Community | Help forum tagging, `/solved`, nudges, suggestion statuses, optional welcome DM |
 | Operations | `/status`, health endpoint, optional HTTP announcements |
@@ -225,6 +225,11 @@ docker compose up -d --build
 
 The compose file mounts `../presets` read-only and stores SQLite in
 `reference/data`.
+
+### systemd
+
+A hardened unit and install/backup steps live in
+[`deploy/`](deploy/).
 
 ## Security notes
 

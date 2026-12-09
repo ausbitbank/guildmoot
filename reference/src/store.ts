@@ -37,6 +37,8 @@ export interface AppealRecord {
   reviewer_id: string | null
   created_at: string
   resolved_at: string | null
+  channel_id: string | null
+  message_id: string | null
 }
 
 export interface HelpThreadRecord {
@@ -116,7 +118,9 @@ CREATE TABLE IF NOT EXISTS appeals (
   status TEXT NOT NULL DEFAULT 'open',
   reviewer_id TEXT,
   created_at TEXT NOT NULL,
-  resolved_at TEXT
+  resolved_at TEXT,
+  channel_id TEXT,
+  message_id TEXT
 );
 CREATE TABLE IF NOT EXISTS help_threads (
   thread_id TEXT PRIMARY KEY,
@@ -158,6 +162,14 @@ export class Store {
     this.db = new Database(path, { create: true })
     if (path !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL;')
     this.db.exec(SCHEMA)
+    this.migrate()
+  }
+
+  private migrate(): void {
+    const columns = this.db.query('PRAGMA table_info(appeals)').all() as { name: string }[]
+    const names = new Set(columns.map((column) => column.name))
+    if (!names.has('channel_id')) this.db.exec('ALTER TABLE appeals ADD COLUMN channel_id TEXT')
+    if (!names.has('message_id')) this.db.exec('ALTER TABLE appeals ADD COLUMN message_id TEXT')
   }
 
   close(): void {
@@ -292,6 +304,22 @@ export class Store {
       .query('INSERT INTO appeals (guild_id, member_id, action, reason, created_at) VALUES (?, ?, ?, ?, ?)')
       .run(this.guildId, input.memberId, input.action, input.reason, nowIso())
     return this.db.query('SELECT * FROM appeals WHERE id = ?').get(Number(result.lastInsertRowid)) as AppealRecord
+  }
+
+  appeal(id: number): AppealRecord | undefined {
+    return (this.db.query('SELECT * FROM appeals WHERE id = ? AND guild_id = ?').get(id, this.guildId) as AppealRecord | null) ?? undefined
+  }
+
+  resolveAppeal(id: number, reviewerId: string): void {
+    this.db
+      .query("UPDATE appeals SET status = 'resolved', reviewer_id = ?, resolved_at = ? WHERE id = ? AND guild_id = ?")
+      .run(reviewerId, nowIso(), id, this.guildId)
+  }
+
+  setAppealMessage(id: number, channelId: string, messageId: string): void {
+    this.db
+      .query('UPDATE appeals SET channel_id = ?, message_id = ? WHERE id = ? AND guild_id = ?')
+      .run(channelId, messageId, id, this.guildId)
   }
 
   registerHelpThread(input: {

@@ -250,6 +250,8 @@ export class ModerationService {
         .addFields(
           { name: 'Action', value: canTimeout ? `${this.config.honeypotTimeoutMinutes} minute timeout` : 'Message deleted' },
           { name: 'Channel', value: `<#${channelId}>`, inline: true },
+          { name: 'Account created', value: message.author.createdAt.toISOString().slice(0, 10), inline: true },
+          { name: 'Joined', value: member.joinedAt?.toISOString().slice(0, 10) ?? 'unknown', inline: true },
         )
         .setColor(0xcf222e),
     )
@@ -360,7 +362,35 @@ export class ModerationService {
   async postAppeal(guild: Guild, appeal: AppealRecord): Promise<void> {
     const channel = await this.modlog(guild)
     if (!channel) throw new Error('No mod-log channel is configured. Run setup first.')
-    await channel.send({ embeds: [this.appealEmbed(appeal)], allowedMentions: { parse: [] } })
+    const message = await channel.send({
+      embeds: [this.appealEmbed(appeal)],
+      components: this.appealButtons(appeal),
+      allowedMentions: { parse: [] },
+    })
+    this.store.setAppealMessage(appeal.id, channel.id, message.id)
+  }
+
+  async refreshAppeal(guild: Guild, appeal: AppealRecord): Promise<void> {
+    if (!appeal.channel_id || !appeal.message_id) return
+    const channel = await guild.channels.fetch(appeal.channel_id).catch(() => null)
+    if (!channel || !isWritable(channel)) return
+    const message = await channel.messages.fetch(appeal.message_id).catch(() => null)
+    if (!message) return
+    await message
+      .edit({ embeds: [this.appealEmbed(appeal)], components: this.appealButtons(appeal) })
+      .catch(() => null)
+  }
+
+  appealButtons(appeal: AppealRecord): ActionRowBuilder<ButtonBuilder>[] {
+    if (appeal.status === 'resolved') return []
+    return [
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`gw:appeal:resolve:${appeal.id}`)
+          .setLabel('Mark reviewed')
+          .setStyle(ButtonStyle.Success),
+      ),
+    ]
   }
 
   appealEmbed(appeal: AppealRecord): EmbedBuilder {
@@ -371,8 +401,10 @@ export class ModerationService {
         { name: 'Member', value: `<@${appeal.member_id}>`, inline: true },
         { name: 'Action', value: truncate(appeal.action, 500), inline: true },
         { name: 'Status', value: appeal.status, inline: true },
+        ...(appeal.reviewer_id ? [{ name: 'Reviewer', value: `<@${appeal.reviewer_id}>`, inline: true }] : []),
+        ...(appeal.resolved_at ? [{ name: 'Reviewed', value: formatUtc(appeal.resolved_at), inline: true }] : []),
       )
-      .setColor(0xd29922)
+      .setColor(appeal.status === 'resolved' ? 0x2ea44f : 0xd29922)
       .setTimestamp(new Date(appeal.created_at))
   }
 
