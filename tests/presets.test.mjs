@@ -127,6 +127,14 @@ test('rejects unsupported regex features', () => {
   assert.ok(errors.some((error) => error.includes('lookahead/lookbehind')))
 })
 
+test('rejects more than one member-profile rule', () => {
+  const preset = basePreset()
+  const profile = preset.automod.rules.find((rule) => rule.trigger === 'member-profile')
+  preset.automod.rules.push({ ...profile, key: 'second-profile', name: 'Second profile' })
+  const { errors } = validatePreset(preset)
+  assert.ok(errors.some((error) => error.includes('only one member-profile rule')))
+})
+
 test('requires a staff mod-log when AutoMod is enabled', () => {
   const preset = basePreset()
   preset.automod.enabled = true

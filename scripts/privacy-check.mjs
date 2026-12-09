@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,6 +20,11 @@ const denylist = (denyArg ? denyArg.slice('--deny='.length) : process.env.PRIVAC
 const findings = []
 let scanned = 0
 
+function isIgnored(full) {
+  const result = spawnSync('git', ['-C', root, 'check-ignore', '-q', relative(root, full)], { stdio: 'ignore' })
+  return result.status === 0
+}
+
 function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === '.DS_Store') continue
@@ -32,7 +38,9 @@ function walk(dir) {
 
     const file = relative(root, full)
     if (secretFiles.has(entry.name) || secretExt.has(extname(entry.name).toLowerCase())) {
-      findings.push({ file, line: 1, column: 1, kind: 'secret-file', preview: entry.name })
+      // A local, gitignored .env is expected during a live deployment. A
+      // tracked secret file is the problem, and the file name is enough.
+      if (!isIgnored(full)) findings.push({ file, line: 1, column: 1, kind: 'secret-file', preview: entry.name })
       continue
     }
     if (skipExt.has(extname(entry.name).toLowerCase())) continue

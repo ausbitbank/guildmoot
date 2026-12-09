@@ -482,6 +482,14 @@ export function validatePreset(preset, options = {}) {
           err(path, 'security vocabulary must be alert-only; blocking it breaks legitimate safety conversation')
         }
       }
+
+      const memberProfileRules = preset.automod.rules.filter((rule) => rule?.trigger === 'member-profile')
+      if (memberProfileRules.length > 1) {
+        err(
+          'automod.rules',
+          'Discord allows only one member-profile rule per guild; combine or remove the extra rules',
+        )
+      }
     }
   }
 

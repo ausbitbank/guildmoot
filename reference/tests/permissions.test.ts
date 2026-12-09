@@ -47,6 +47,20 @@ describe('permissions', () => {
     expect(everyone.deny).toContain(PermissionFlagsBits.ViewChannel)
   })
 
+  test('can omit the mention deny when the bot cannot set it', () => {
+    const overwrites = channelOverwrites({
+      everyoneId: 'everyone',
+      botId: 'bot',
+      access: 'read-only',
+      type: 'text',
+      staffRoleIds: ['staff'],
+      canMentionEveryone: false,
+    })
+    const everyone = overwrites.find((item) => item.id === 'everyone') as { deny?: bigint[] }
+    expect(everyone.deny).not.toContain(PermissionFlagsBits.MentionEveryone)
+    expect(everyone.deny).toContain(PermissionFlagsBits.SendMessages)
+  })
+
   test('member channel grants the gate role', () => {
     const overwrites = channelOverwrites({
       everyoneId: 'everyone',

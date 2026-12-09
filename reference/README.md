@@ -61,6 +61,7 @@ invite URL, server ID, Community, and role hierarchy, see
    - Moderate Members
    - Pin Messages
    - View Audit Log (recommended)
+   - Mention Everyone (used only to deny @everyone mentions in managed channels)
 
    Do not grant Administrator.
 

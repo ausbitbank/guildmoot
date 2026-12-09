@@ -71,6 +71,7 @@ Grant the bot:
 | Moderate Members | Timeouts |
 | View Audit Log | Investigate actions (optional but recommended) |
 | Pin Messages | Pin starter content |
+| Mention Everyone | Deny @everyone mentions in managed channels |
 
 Do **not** grant Administrator. If a feature needs it, the design is wrong.
 

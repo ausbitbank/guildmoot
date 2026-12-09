@@ -33,6 +33,7 @@ export async function auditGuild(
     ['Manage Threads', PermissionFlagsBits.ManageThreads],
     ['Moderate Members', PermissionFlagsBits.ModerateMembers],
     ['Pin Messages', PermissionFlagsBits.PinMessages],
+    ['Mention Everyone', PermissionFlagsBits.MentionEveryone],
   ]
   for (const [name, bit] of requiredPermissions) {
     add(`Permission: ${name}`, me.permissions.has(bit), me.permissions.has(bit) ? 'granted' : 'missing')

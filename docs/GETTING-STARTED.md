@@ -97,7 +97,7 @@ You can use the portal's install link or a URL. The portal route is easier.
 Replace `YOUR_APPLICATION_ID` with the ID from step 2:
 
 ```text
-https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&permissions=2253226011389104&scope=bot%20applications.commands
+https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&permissions=2253226011520176&scope=bot%20applications.commands
 ```
 
 You can add `&guild_id=YOUR_SERVER_ID` to preselect the server after you copy the
@@ -125,11 +125,12 @@ for the direct URL in Option B.
 | Moderate Members | Timeouts |
 | Pin Messages | Pin starter content and menus |
 | View Audit Log | Recommended for investigations |
+| Mention Everyone | Required to apply the channel setting that prevents @everyone pings |
 
 The permission integer for this full set is:
 
 ```text
-2253226011389104
+2253226011520176
 ```
 
 Keep all of them selected on the install screen. If you deliberately remove one,

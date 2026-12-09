@@ -22,6 +22,7 @@ const documentedPermissions = [
   'ModerateMembers',
   'PinMessages',
   'ViewAuditLog',
+  'MentionEveryone',
 ] as const
 
 describe('getting started guide', () => {

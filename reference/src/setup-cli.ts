@@ -48,6 +48,10 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error)
+  if (process.env.LOG_LEVEL === 'debug' && error instanceof Error && error.stack) {
+    console.error(error.stack)
+  } else {
+    console.error(error instanceof Error ? error.message : error)
+  }
   process.exit(1)
 })

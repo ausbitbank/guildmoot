@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented here.
 
+## 0.3.1 — 2026-12-09
+
+Live-guild fixes.
+
+- The bot now requests **Mention Everyone** so it can deny `@everyone` mentions
+  in managed channels. Setup warns and continues if the permission is missing
+  instead of failing midway.
+- Discord allows only one Member Profile AutoMod rule. The validator enforces
+  that limit and the token preset no longer declares two.
+- Setup now applies the preset's server description and orders categories and
+  channels to match the preset.
+- The privacy check ignores local, gitignored secret files such as `.env` while
+  still rejecting tracked ones.
+- The setup CLI prints a stack trace with `LOG_LEVEL=debug`.
+- The getting-started guide and permission test use the updated invite integer.
+
 ## 0.3.0 — 2026-12-09
 
 Dynamic content bridge.

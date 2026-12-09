@@ -84,6 +84,7 @@ export function channelOverwrites(input: {
   type: ChannelTypeName
   staffRoleIds: readonly string[]
   memberRoleId?: string
+  canMentionEveryone?: boolean
 }): OverwriteResolvable[] {
   const voice = input.type === 'voice'
   if (input.access === 'staff') return staffOverwrites(input)
@@ -104,7 +105,8 @@ export function channelOverwrites(input: {
   }
 
   const allow = [...TEXT_READ]
-  const deny: bigint[] = [PermissionFlagsBits.MentionEveryone, PermissionFlagsBits.CreatePrivateThreads]
+  const deny: bigint[] = [PermissionFlagsBits.CreatePrivateThreads]
+  if (input.canMentionEveryone !== false) deny.push(PermissionFlagsBits.MentionEveryone)
 
   if (input.access === 'read-only') {
     deny.push(
@@ -127,8 +129,8 @@ export function channelOverwrites(input: {
       id: input.everyoneId,
       deny: [
         PermissionFlagsBits.ViewChannel,
-        PermissionFlagsBits.MentionEveryone,
         PermissionFlagsBits.CreatePrivateThreads,
+        ...(input.canMentionEveryone === false ? [] : [PermissionFlagsBits.MentionEveryone]),
       ],
     }
     if (input.memberRoleId) overwrites.push({ id: input.memberRoleId, allow: [...TEXT_READ, ...TEXT_SEND] })

@@ -11,10 +11,12 @@ import {
   PermissionFlagsBits,
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder,
+  type CategoryChannel,
   type Client,
   type ForumChannel,
   type Guild,
   type GuildBasedChannel,
+  type GuildChannel,
   type NewsChannel,
   type OverwriteResolvable,
   type Role,
@@ -129,6 +131,8 @@ export function buildAutoModRule(input: {
 }
 
 export class SetupService {
+  private canMentionEveryone = true
+
   constructor(
     private readonly client: Client,
     private readonly config: Config,
@@ -308,6 +312,7 @@ export class SetupService {
       type: channel.type,
       staffRoleIds: await this.staffRoleIds(),
       memberRoleId: await this.memberRoleId(channel.memberRole),
+      canMentionEveryone: this.canMentionEveryone,
     })
   }
 
@@ -475,6 +480,37 @@ export class SetupService {
     }
   }
 
+  private async arrangeCategories(guild: Guild, warnings: string[]): Promise<void> {
+    for (const [index, spec] of this.preset.categories.entries()) {
+      const id = this.store.managed('category', spec.key)
+      const category = id ? guild.channels.cache.get(id) : undefined
+      if (category && category.type === ChannelType.GuildCategory) {
+        const categoryChannel = category as CategoryChannel
+        if (categoryChannel.position === index) continue
+        await categoryChannel.setPosition(index, { reason: 'Guildwright layout' }).catch((error: unknown) => {
+          warnings.push(`Could not order category ${spec.name}: ${String(error)}`)
+        })
+      }
+    }
+  }
+
+  private async arrangeChannels(guild: Guild, warnings: string[]): Promise<void> {
+    for (const category of this.preset.categories) {
+      const specs = this.preset.channels.filter((channel) => channel.category === category.key)
+      for (const [index, spec] of specs.entries()) {
+        const id = this.store.managed('channel', spec.key)
+        const channel = id ? guild.channels.cache.get(id) : undefined
+        if (channel && 'setPosition' in channel) {
+          const guildChannel = channel as GuildChannel
+          if (guildChannel.position === index) continue
+          await guildChannel.setPosition(index, { reason: 'Guildwright layout' }).catch((error: unknown) => {
+            warnings.push(`Could not order #${spec.name}: ${String(error)}`)
+          })
+        }
+      }
+    }
+  }
+
   private async setupAutoModeration(guild: Guild, warnings: string[]): Promise<string[]> {
     if (!this.config.moderationEnabled || !this.preset.automod.enabled) return []
     const me = guild.members.me ?? (await guild.members.fetchMe())
@@ -624,24 +660,39 @@ export class SetupService {
     if (!me.permissions.has(PermissionFlagsBits.ManageChannels)) {
       throw new SetupError('The bot needs Manage Channels to create the server layout.')
     }
+    this.canMentionEveryone = me.permissions.has(PermissionFlagsBits.MentionEveryone)
+
+    if (this.preset.server?.description) {
+      await guild.edit({ description: this.preset.server.description }).catch(() => null)
+    }
 
     const created: string[] = []
     const reused: string[] = []
     const warnings: string[] = []
     const roles: Record<string, string> = {}
+    if (!this.canMentionEveryone) {
+      warnings.push(
+        'The bot lacks Mention Everyone, so managed channels could not deny @everyone mentions. Grant Mention Everyone to the bot role (or re-invite with it) and rerun setup.',
+      )
+    }
 
     for (const spec of this.preset.roles) {
+      this.log.debug(`Ensuring role ${spec.key} (${spec.name})`)
       roles[spec.key] = await this.ensureRole(guild, spec, created, reused, warnings)
     }
+    this.log.debug('Arranging role positions')
     await this.arrangeRoles(guild, warnings)
 
     const categories: Record<string, string> = {}
     for (const spec of this.preset.categories) {
+      this.log.debug(`Ensuring category ${spec.key} (${spec.name})`)
       categories[spec.key] = await this.ensureCategory(guild, spec, created, reused, warnings)
     }
+    await this.arrangeCategories(guild, warnings)
 
     const channels: Record<string, string> = {}
     for (const spec of this.preset.channels) {
+      this.log.debug(`Ensuring channel ${spec.key} (${spec.name})`)
       const categoryId = categories[spec.category]
       if (!categoryId) {
         warnings.push(`Skipped #${spec.name}: category "${spec.category}" was not created.`)
@@ -650,6 +701,7 @@ export class SetupService {
       channels[spec.key] = await this.ensureChannel(guild, categoryId, spec, created, reused, warnings)
     }
 
+    await this.arrangeChannels(guild, warnings)
     await this.postStarterContent(guild, warnings)
     const autoModRules = await this.setupAutoModeration(guild, warnings)
     const roleMenuMessageIds = await this.postRoleMenus(guild, warnings)

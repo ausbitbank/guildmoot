@@ -22,11 +22,32 @@
     "description": "A token project community with strong scam defence and clear security guidance."
   },
   "categories": [
-    { "key": "updates", "name": "📣 Updates", "purpose": "Announcements, releases, and events." },
-    { "key": "community", "name": "💬 Community", "purpose": "Conversation and member work." },
-    { "key": "support", "name": "🛟 Support", "purpose": "Product help and suggestions." },
-    { "key": "security", "name": "🛡️ Security", "purpose": "Scam education and verified alerts." },
-    { "key": "staff", "name": "🔒 Staff", "purpose": "Reports, moderation, and incidents.", "staffOnly": true }
+    {
+      "key": "updates",
+      "name": "📣 Updates",
+      "purpose": "Announcements, releases, and events."
+    },
+    {
+      "key": "community",
+      "name": "💬 Community",
+      "purpose": "Conversation and member work."
+    },
+    {
+      "key": "support",
+      "name": "🛟 Support",
+      "purpose": "Product help and suggestions."
+    },
+    {
+      "key": "security",
+      "name": "🛡️ Security",
+      "purpose": "Scam education and verified alerts."
+    },
+    {
+      "key": "staff",
+      "name": "🔒 Staff",
+      "purpose": "Reports, moderation, and incidents.",
+      "staffOnly": true
+    }
   ],
   "roles": [
     {
@@ -35,7 +56,13 @@
       "kind": "staff",
       "color": "#1f883d",
       "description": "Staff access and moderation tools",
-      "permissions": ["ManageMessages", "ModerateMembers", "ManageThreads", "ViewAuditLog", "PinMessages"],
+      "permissions": [
+        "ManageMessages",
+        "ModerateMembers",
+        "ManageThreads",
+        "ViewAuditLog",
+        "PinMessages"
+      ],
       "updatePermissions": true,
       "staff": true
     },
@@ -46,7 +73,11 @@
       "color": "#2f81f7",
       "description": "Official announcements only",
       "mentionable": true,
-      "selfServe": { "menu": "ping", "emoji": "📣", "description": "Official announcements only" }
+      "selfServe": {
+        "menu": "ping",
+        "emoji": "📣",
+        "description": "Official announcements only"
+      }
     },
     {
       "key": "events",
@@ -55,7 +86,11 @@
       "color": "#d29922",
       "description": "AMAs, governance calls, and launches",
       "mentionable": true,
-      "selfServe": { "menu": "ping", "emoji": "📅", "description": "AMAs and governance calls" }
+      "selfServe": {
+        "menu": "ping",
+        "emoji": "📅",
+        "description": "AMAs and governance calls"
+      }
     },
     {
       "key": "holder",
@@ -70,7 +105,11 @@
       "kind": "interest",
       "color": "#6f42c1",
       "description": "Developers and integrators",
-      "selfServe": { "menu": "interest", "emoji": "🧑‍💻", "description": "Developers and integrators" }
+      "selfServe": {
+        "menu": "interest",
+        "emoji": "🧑‍💻",
+        "description": "Developers and integrators"
+      }
     },
     {
       "key": "trader",
@@ -78,7 +117,11 @@
       "kind": "interest",
       "color": "#d29922",
       "description": "Markets and liquidity",
-      "selfServe": { "menu": "interest", "emoji": "📈", "description": "Markets and liquidity" }
+      "selfServe": {
+        "menu": "interest",
+        "emoji": "📈",
+        "description": "Markets and liquidity"
+      }
     },
     {
       "key": "researcher",
@@ -86,7 +129,11 @@
       "kind": "interest",
       "color": "#0b7285",
       "description": "Governance and protocol research",
-      "selfServe": { "menu": "interest", "emoji": "🔬", "description": "Governance and research" }
+      "selfServe": {
+        "menu": "interest",
+        "emoji": "🔬",
+        "description": "Governance and research"
+      }
     }
   ],
   "channels": [
@@ -121,7 +168,9 @@
       "category": "community",
       "access": "read-only",
       "topic": "Start here: official links, safety rules, and role selection.",
-      "starters": ["welcome"]
+      "starters": [
+        "welcome"
+      ]
     },
     {
       "key": "rules",
@@ -130,7 +179,9 @@
       "category": "community",
       "access": "read-only",
       "topic": "The short version: be decent, verify links, never share secrets, no price shilling.",
-      "starters": ["rules"]
+      "starters": [
+        "rules"
+      ]
     },
     {
       "key": "introductions",
@@ -164,8 +215,16 @@
       "category": "support",
       "access": "open",
       "topic": "Ask a product question. Never post a seed phrase, private key, or wallet export.",
-      "forumTags": ["question", "solved", "bug", "wallet", "transaction"],
-      "starters": ["help"]
+      "forumTags": [
+        "question",
+        "solved",
+        "bug",
+        "wallet",
+        "transaction"
+      ],
+      "starters": [
+        "help"
+      ]
     },
     {
       "key": "suggestions",
@@ -174,8 +233,15 @@
       "category": "support",
       "access": "open",
       "topic": "Suggest a product or governance improvement. Describe the problem first.",
-      "forumTags": ["idea", "planned", "shipped", "declined"],
-      "starters": ["suggestions"]
+      "forumTags": [
+        "idea",
+        "planned",
+        "shipped",
+        "declined"
+      ],
+      "starters": [
+        "suggestions"
+      ]
     },
     {
       "key": "security",
@@ -184,7 +250,9 @@
       "category": "security",
       "access": "read-only",
       "topic": "How to verify official links and avoid scams. Staff will never DM first or ask for keys.",
-      "starters": ["security"]
+      "starters": [
+        "security"
+      ]
     },
     {
       "key": "scam-watch",
@@ -237,7 +305,10 @@
         "key": "spam",
         "name": "Spam",
         "trigger": "spam",
-        "actions": ["block", "alert"],
+        "actions": [
+          "block",
+          "alert"
+        ],
         "customMessage": "That looks like spam. Slow down; if you need help, post in #help.",
         "rationale": "Discord duplicate and rate detection.",
         "falsePositiveRisk": "low"
@@ -246,7 +317,11 @@
         "key": "mention-spam",
         "name": "Mention spam",
         "trigger": "mention-spam",
-        "actions": ["block", "timeout", "alert"],
+        "actions": [
+          "block",
+          "timeout",
+          "alert"
+        ],
         "mentionLimit": 4,
         "raidProtection": true,
         "timeoutSeconds": 900,
@@ -258,8 +333,14 @@
         "key": "slurs",
         "name": "Slurs and sexual content",
         "trigger": "keyword-preset",
-        "presets": ["slurs", "sexual-content"],
-        "actions": ["block", "alert"],
+        "presets": [
+          "slurs",
+          "sexual-content"
+        ],
+        "actions": [
+          "block",
+          "alert"
+        ],
         "customMessage": "That message contains content we do not allow here.",
         "rationale": "Baseline public-server safety.",
         "falsePositiveRisk": "low"
@@ -268,9 +349,17 @@
         "key": "invite-links",
         "name": "Invite links",
         "trigger": "keyword",
-        "actions": ["block", "alert"],
-        "keywords": ["discord.gg/", "discord.com/invite/"],
-        "regexes": ["(?i)(discord\\.gg|discord\\.com/invite)/\\S+"],
+        "actions": [
+          "block",
+          "alert"
+        ],
+        "keywords": [
+          "discord.gg/",
+          "discord.com/invite/"
+        ],
+        "regexes": [
+          "(?i)(discord\\.gg|discord\\.com/invite)/\\S+"
+        ],
         "customMessage": "Invite links are not allowed here. Ask a moderator before sharing a community.",
         "rationale": "Prevents invite spam and impersonation servers.",
         "falsePositiveRisk": "low"
@@ -279,7 +368,11 @@
         "key": "scam-phrases",
         "name": "Wallet and giveaway scams",
         "trigger": "keyword",
-        "actions": ["block", "timeout", "alert"],
+        "actions": [
+          "block",
+          "timeout",
+          "alert"
+        ],
         "keywords": [
           "validate your wallet",
           "wallet validation",
@@ -302,9 +395,20 @@
         "key": "security-vocabulary",
         "name": "Security vocabulary",
         "trigger": "keyword",
-        "actions": ["alert"],
-        "keywords": ["seed phrase", "private key", "recovery phrase", "secret recovery phrase"],
-        "regexes": ["(?i)seed\\s+phrase", "(?i)private\\s+key", "(?i)recovery\\s+phrase"],
+        "actions": [
+          "alert"
+        ],
+        "keywords": [
+          "seed phrase",
+          "private key",
+          "recovery phrase",
+          "secret recovery phrase"
+        ],
+        "regexes": [
+          "(?i)seed\\s+phrase",
+          "(?i)private\\s+key",
+          "(?i)recovery\\s+phrase"
+        ],
         "rationale": "The community must be able to warn people. Alert a human; never block or time out.",
         "falsePositiveRisk": "high"
       },
@@ -312,47 +416,140 @@
         "key": "scam-profiles",
         "name": "Scam profiles",
         "trigger": "member-profile",
-        "actions": ["block-member-interaction", "alert"],
-        "keywords": ["crypto giveaway", "free nitro", "dm me for", "airdrop claim"],
-        "regexes": ["(?i)crypto\\s+giveaway", "(?i)free\\s+nitro"],
+        "actions": [
+          "block-member-interaction",
+          "alert"
+        ],
+        "keywords": [
+          "crypto giveaway",
+          "free nitro",
+          "dm me for",
+          "airdrop claim"
+        ],
+        "regexes": [
+          "(?i)crypto\\s+giveaway",
+          "(?i)free\\s+nitro"
+        ],
         "rationale": "Stops advertising bots before they post.",
         "falsePositiveRisk": "low"
-      },
-      {
-        "key": "impersonation-profiles",
-        "name": "Impersonation profiles",
-        "trigger": "member-profile",
-        "actions": ["alert"],
-        "keywords": ["official support", "support team", "admin help", "customer service"],
-        "rationale": "Impersonation is common. Alert staff to review; do not auto-block a legitimate bio.",
-        "falsePositiveRisk": "high"
       }
     ]
   },
   "commands": [
-    { "name": "setup", "audience": "staff", "permission": "ManageGuild", "description": "Reconcile the preset into the server" },
-    { "name": "status", "audience": "staff", "permission": "ManageGuild", "description": "Show bot health and queue depth" },
-    { "name": "roles", "audience": "staff", "permission": "ManageGuild", "description": "Repost the role menu" },
-    { "name": "help", "audience": "everyone", "description": "Official links and safety guidance" },
-    { "name": "rules", "audience": "everyone", "description": "Show the short rules summary" },
-    { "name": "report", "audience": "everyone", "description": "Privately report a scam or member" },
-    { "name": "appeal", "audience": "everyone", "description": "Ask for a moderation review" },
-    { "name": "solved", "audience": "thread-owner", "description": "Mark a help thread solved" },
-    { "name": "suggestion", "audience": "staff", "permission": "ManageThreads", "description": "Move a suggestion through statuses" },
-    { "name": "warn", "audience": "staff", "permission": "ModerateMembers", "description": "Warn a member and log it" },
-    { "name": "warnings", "audience": "staff", "permission": "ModerateMembers", "description": "Show a member's warnings" },
-    { "name": "timeout", "audience": "staff", "permission": "ModerateMembers", "description": "Time out a member" },
-    { "name": "purge", "audience": "staff", "permission": "ManageMessages", "description": "Delete recent messages" },
-    { "name": "lockdown", "audience": "staff", "permission": "ModerateMembers", "description": "Pause posting during a raid" },
-    { "name": "unlock", "audience": "staff", "permission": "ModerateMembers", "description": "Restore posting" },
-    { "name": "announce", "audience": "staff", "permission": "ManageGuild", "description": "Post a verified announcement" },
-    { "name": "about", "audience": "everyone", "description": "What the bot does" }
+    {
+      "name": "setup",
+      "audience": "staff",
+      "permission": "ManageGuild",
+      "description": "Reconcile the preset into the server"
+    },
+    {
+      "name": "status",
+      "audience": "staff",
+      "permission": "ManageGuild",
+      "description": "Show bot health and queue depth"
+    },
+    {
+      "name": "roles",
+      "audience": "staff",
+      "permission": "ManageGuild",
+      "description": "Repost the role menu"
+    },
+    {
+      "name": "help",
+      "audience": "everyone",
+      "description": "Official links and safety guidance"
+    },
+    {
+      "name": "rules",
+      "audience": "everyone",
+      "description": "Show the short rules summary"
+    },
+    {
+      "name": "report",
+      "audience": "everyone",
+      "description": "Privately report a scam or member"
+    },
+    {
+      "name": "appeal",
+      "audience": "everyone",
+      "description": "Ask for a moderation review"
+    },
+    {
+      "name": "solved",
+      "audience": "thread-owner",
+      "description": "Mark a help thread solved"
+    },
+    {
+      "name": "suggestion",
+      "audience": "staff",
+      "permission": "ManageThreads",
+      "description": "Move a suggestion through statuses"
+    },
+    {
+      "name": "warn",
+      "audience": "staff",
+      "permission": "ModerateMembers",
+      "description": "Warn a member and log it"
+    },
+    {
+      "name": "warnings",
+      "audience": "staff",
+      "permission": "ModerateMembers",
+      "description": "Show a member's warnings"
+    },
+    {
+      "name": "timeout",
+      "audience": "staff",
+      "permission": "ModerateMembers",
+      "description": "Time out a member"
+    },
+    {
+      "name": "purge",
+      "audience": "staff",
+      "permission": "ManageMessages",
+      "description": "Delete recent messages"
+    },
+    {
+      "name": "lockdown",
+      "audience": "staff",
+      "permission": "ModerateMembers",
+      "description": "Pause posting during a raid"
+    },
+    {
+      "name": "unlock",
+      "audience": "staff",
+      "permission": "ModerateMembers",
+      "description": "Restore posting"
+    },
+    {
+      "name": "announce",
+      "audience": "staff",
+      "permission": "ManageGuild",
+      "description": "Post a verified announcement"
+    },
+    {
+      "name": "about",
+      "audience": "everyone",
+      "description": "What the bot does"
+    }
   ],
   "cadence": [
-    { "when": "Monday", "action": "Post the weekly update and one security reminder." },
-    { "when": "Release day", "action": "Post the changelog and official links; update #security if links changed." },
-    { "when": "Weekly", "action": "Review #scam-watch and the AutoMod alert queue." },
-    { "when": "Daily", "action": "Answer support threads and check reports." }
+    {
+      "when": "Monday",
+      "action": "Post the weekly update and one security reminder."
+    },
+    {
+      "when": "Release day",
+      "action": "Post the changelog and official links; update #security if links changed."
+    },
+    {
+      "when": "Weekly",
+      "action": "Review #scam-watch and the AutoMod alert queue."
+    },
+    {
+      "when": "Daily",
+      "action": "Answer support threads and check reports."
+    }
   ],
   "copy": {
     "welcome": "copy/welcome.md",
