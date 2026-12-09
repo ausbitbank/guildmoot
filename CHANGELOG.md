@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented here.
 
+## 0.6.0 — 2026-12-10
+
+Operating a live server: admin change guidance, stable AutoMod matching, and
+sources backups.
+
+- Added [changing a live server](docs/ADMIN-CHANGES.md): what admins can edit by
+  hand, what `/setup` overwrites, what breaks the bot, and how to make permanent
+  changes through presets and sources config. Linked from the README,
+  documentation index, operations runbook, and `llms.txt`.
+- AutoMod rules are now matched by stored rule ID, then exact name, then the
+  ` · <Rule>` suffix, so renaming the guild and running `/setup` updates rules
+  instead of creating duplicates. Setup records rule IDs in its `managed` table.
+- AutoMod names shorten the guild prefix, not the rule name, when the combined
+  name would exceed Discord's 100-character limit.
+- `bun run doctor` now reports duplicate managed AutoMod rule names, stale stored
+  channel/category IDs, and managed category type mismatches.
+- Added `bun run backup` to `sources/`, matching the reference bot: a consistent
+  online SQLite snapshot, `sources-<timestamp>.sqlite` naming, retention pruning,
+  and separate prefixes so both services can share a backup directory.
+- Documented sources backup retention and restore steps in `sources/README.md`
+  and the operations runbook.
+
 ## 0.5.0 — 2026-12-10
 
 Language rooms and kit cleanup.

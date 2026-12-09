@@ -66,13 +66,41 @@ Rules:
 
 Back up anything the bot would be painful to reconstruct:
 
-- SQLite database (settings, managed IDs, warnings, reports, queue, dedupe).
+- SQLite databases: bot settings, managed IDs, warnings, reports, appeals, and
+  announcements; sources queue, feed baselines, dead letters, and dedupe keys.
 - The active preset and any local overrides.
 - Environment file (separately, encrypted, never in git).
 - A short note on which host runs the bot and how to redeploy.
 
-Use the database's online backup mechanism, not a copy of a live file. Retain at
-least 14 daily copies. Test a restore quarterly into a scratch directory.
+Use the database's online backup mechanism, not a copy of a live file. Both
+services have the same command:
+
+```bash
+cd reference && bun run backup
+cd sources   && bun run backup
+# or, with explicit paths:
+bun run backup --source=/var/lib/guildwright/guildwright.sqlite --out=/var/backups/guildwright --keep=14
+bun run backup --source=/var/lib/guildwright/sources.sqlite --out=/var/backups/guildwright --keep=14
+```
+
+Each run writes a timestamped copy (`guildwright-<timestamp>.sqlite` or
+`sources-<timestamp>.sqlite`) and prunes older copies of its own prefix. The two
+prefixes are separate, so both services can share one backup directory. Both
+default to 14 copies and work while the service is running. Retain at least 14
+daily copies and store them off the host. Test a restore quarterly into a scratch
+directory.
+
+Restore a sources copy:
+
+1. Stop the service.
+2. Copy the chosen backup over `SOURCES_DATABASE` (for Docker,
+   `sources/data/sources.sqlite`).
+3. Remove any `sources.sqlite-wal` and `sources.sqlite-shm` files left from the
+   old database.
+4. Start the service and check `/health` for queue counts.
+
+Restoring the bot database is the same pattern with `DATABASE_PATH` and
+`guildwright.sqlite*`.
 
 A restore drill:
 
@@ -92,6 +120,10 @@ A restore drill:
 - Store a recovery note somewhere a second person can reach in an emergency.
 
 ## Change management
+
+Before editing managed channels, roles, or AutoMod rules by hand, read
+[ADMIN-CHANGES.md](ADMIN-CHANGES.md): setup reverts most manual edits, and a few
+mistakes (deleting a managed channel, demoting the bot role) break delivery.
 
 For anything that affects members:
 

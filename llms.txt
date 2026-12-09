@@ -39,6 +39,8 @@ map, non-negotiables, and validation commands.
 - [Playbook](docs/PLAYBOOK.md) — launch and weekly rhythm.
 - [Language rooms](docs/LANGUAGES.md) — localized channels without duplicates.
 - [Operations](docs/OPERATIONS.md) — drift, backups, incidents.
+- [Changing a live server](docs/ADMIN-CHANGES.md) — safe manual edits, what
+  `/setup` reverts, and what breaks.
 - [Architecture decisions](docs/DECISIONS.md) — trade-offs not to re-litigate.
 - [Field notes](docs/FIELD-NOTES.md) — live-deployment constraints.
 

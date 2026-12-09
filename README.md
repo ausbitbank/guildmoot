@@ -66,6 +66,7 @@ Guildwright packages the decisions that take a server from "created" to
 | [`docs/PLAYBOOK.md`](docs/PLAYBOOK.md) | Launch and weekly rhythm, invites, metrics |
 | [`docs/LANGUAGES.md`](docs/LANGUAGES.md) | Localized channels without duplicates |
 | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Day-2 runbook, drift, backups, incidents |
+| [`docs/ADMIN-CHANGES.md`](docs/ADMIN-CHANGES.md) | What admins can change by hand, what `/setup` reverts, and what breaks |
 | [`docs/BOT-SPEC.md`](docs/BOT-SPEC.md) | Capability spec for a setup + moderation bot |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architecture decisions and their trade-offs |
 | [`docs/FIELD-NOTES.md`](docs/FIELD-NOTES.md) | Constraints learned from a live deployment |

@@ -24,6 +24,8 @@ Then choose a preset and run it.
 3. [Playbook](PLAYBOOK.md) — launch, weekly rhythm, invites, metrics.
 4. [Language rooms](LANGUAGES.md) — localized channels without duplicates.
 5. [Operations](OPERATIONS.md) — day-2 checks, drift, backups, incidents.
+6. [Changing a live server](ADMIN-CHANGES.md) — safe manual edits, what setup
+   reverts, and what breaks.
 
 ## Build, run, or automate
 
