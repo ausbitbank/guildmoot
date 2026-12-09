@@ -18,4 +18,4 @@ Initial public kit.
   incident, plan a launch.
 - Fill-in templates: server brief, moderation policy, incident note, launch
   brief.
-- Unit tests and CI across Node 20, 22, and 24.
+- Unit tests and CI across Node 22 and 24.
