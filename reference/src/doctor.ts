@@ -1,4 +1,5 @@
 import { ChannelType, PermissionFlagsBits, type Client, type Guild } from 'discord.js'
+import { duplicateAutoModRules, findAutoModRule } from './automod'
 import type { Config } from './config'
 import type { LoadedPreset } from './preset'
 import { compatibleType } from './permissions'
@@ -52,14 +53,22 @@ export async function auditGuild(
   for (const spec of loaded.preset.categories) {
     const id = store.managed('category', spec.key)
     const category = id ? await guild.channels.fetch(id).catch(() => null) : guild.channels.cache.find((item) => item.name === spec.name)
-    add(`Category: ${spec.name}`, Boolean(category && category.type === ChannelType.GuildCategory), category ? 'present' : 'missing')
+    if (!category) {
+      add(`Category: ${spec.name}`, false, id ? 'stored category is missing; run setup' : 'missing; run setup')
+      continue
+    }
+    add(
+      `Category: ${spec.name}`,
+      category.type === ChannelType.GuildCategory,
+      category.type === ChannelType.GuildCategory ? 'present' : `type ${category.type}, wanted category`,
+    )
   }
 
   for (const spec of loaded.preset.channels) {
     const id = store.managed('channel', spec.key)
     const channel = id ? await guild.channels.fetch(id).catch(() => null) : guild.channels.cache.find((item) => item.name === spec.name)
     if (!channel) {
-      add(`Channel: #${spec.name}`, false, 'missing; run setup')
+      add(`Channel: #${spec.name}`, false, id ? 'stored channel is missing; run setup' : 'missing; run setup')
       continue
     }
     add(`Channel: #${spec.name}`, compatibleType(channel.type, spec.type), `type ${channel.type}, wanted ${spec.type}`)
@@ -79,11 +88,22 @@ export async function auditGuild(
     if (!rules) {
       add('AutoMod rules', false, 'could not fetch rules')
     } else {
+      const duplicates: string[] = []
       for (const spec of loaded.preset.automod.rules) {
-        const name = `${guild.name} · ${spec.name}`
-        const rule = rules.find((item) => item.name === name)
+        const rule = findAutoModRule(rules, {
+          guildName: guild.name,
+          name: spec.name,
+          storedId: store.managed('automod', spec.key),
+        })
         add(`AutoMod: ${spec.name}`, Boolean(rule?.enabled), rule ? (rule.enabled ? 'enabled' : 'disabled') : 'missing')
+        const copies = duplicateAutoModRules(rules, spec.name)
+        if (copies.length > 1) duplicates.push(`${spec.name} (${copies.length})`)
       }
+      add(
+        'AutoMod duplicates',
+        duplicates.length === 0,
+        duplicates.length === 0 ? 'none' : `remove extras: ${duplicates.join(', ')}`,
+      )
     }
   }
 

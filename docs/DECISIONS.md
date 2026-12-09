@@ -65,11 +65,13 @@ alone.
 **Context.** Discord rules are matched by name. A second bot or a renamed preset
 must not create duplicates.
 
-**Decision.** The reference bot writes `<Guild> · <Rule>` and updates by exact
-name.
+**Decision.** The reference bot writes `<Guild> · <Rule>`, stores the rule ID in
+its `managed` table, and matches by stored ID, exact name, then the
+` · <Rule>` suffix.
 
-**Consequences.** A guild rename produces new rules rather than updating old
-ones. Rename deliberately and remove the old rules once.
+**Consequences.** A guild rename updates rules in place instead of creating
+duplicates. Duplicate names are reported by `doctor` and never deleted
+automatically; a human removes the extra rule.
 
 ## ADR-007 — Join bursts alert, they do not ban
 

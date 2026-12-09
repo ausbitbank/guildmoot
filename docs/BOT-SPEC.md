@@ -225,7 +225,7 @@ setup(guild, preset):
   # 5. AutoMod.
   if moderation enabled and bot has Manage Guild:
     for rule in preset.automod:
-      upsert by exact name
+      upsert by stored rule ID, exact name, then rule-name suffix
     set verification level and explicit-content filter
   else:
     warn("AutoMod skipped: Manage Server missing")

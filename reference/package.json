@@ -1,6 +1,6 @@
 {
   "name": "guildwright-reference",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Reference Guildwright bot: idempotent preset setup, role menus, moderation, and community workflows.",

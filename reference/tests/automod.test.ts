@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { AutoModerationActionType, AutoModerationRuleTriggerType } from 'discord.js'
 import { join, resolve } from 'node:path'
+import { autoModRuleName, duplicateAutoModRules, findAutoModRule } from '../src/automod'
 import { loadPreset } from '../src/preset'
 import { buildAutoModRule } from '../src/setup'
 
@@ -62,5 +63,52 @@ describe('AutoMod rule builder', () => {
     const options = buildAutoModRule({ ...base, canTimeout: false, spec: rule('scam-phrases') })
     expect(options.actions.some((action) => action.type === AutoModerationActionType.Timeout)).toBe(false)
     expect(options.actions.some((action) => action.type === AutoModerationActionType.SendAlertMessage)).toBe(true)
+  })
+})
+
+describe('AutoMod rule matching', () => {
+  const spam = { id: '1', name: 'Old Name · Spam' }
+
+  test('builds the guild-prefixed name', () => {
+    expect(autoModRuleName('Test Guild', 'Spam')).toBe('Test Guild · Spam')
+  })
+
+  test('keeps the rule name when the guild name is long', () => {
+    const name = autoModRuleName('G'.repeat(120), 'Security vocabulary')
+    expect(name.length).toBeLessThanOrEqual(100)
+    expect(name.endsWith(' · Security vocabulary')).toBe(true)
+  })
+
+  test('finds a rule by exact name', () => {
+    const found = findAutoModRule([{ id: '1', name: 'Test Guild · Spam' }], { guildName: 'Test Guild', name: 'Spam' })
+    expect(found?.id).toBe('1')
+  })
+
+  test('finds the managed rule after a guild rename instead of duplicating it', () => {
+    const found = findAutoModRule([spam], { guildName: 'New Name', name: 'Spam' })
+    expect(found?.id).toBe('1')
+  })
+
+  test('prefers the stored rule ID over a same-named duplicate', () => {
+    const rules = [
+      { id: 'old', name: 'Old Name · Spam' },
+      { id: 'stored', name: 'Test Guild · Spam' },
+    ]
+    const found = findAutoModRule(rules, { guildName: 'Test Guild', name: 'Spam', storedId: 'stored' })
+    expect(found?.id).toBe('stored')
+  })
+
+  test('ignores a different rule whose name merely ends the same', () => {
+    const rules = [{ id: '2', name: 'Test Guild · Mention Spam' }]
+    expect(findAutoModRule(rules, { guildName: 'Test Guild', name: 'Spam' })).toBeUndefined()
+  })
+
+  test('returns every copy of a managed rule', () => {
+    const rules = [
+      { id: '1', name: 'Old Name · Spam' },
+      { id: '2', name: 'New Name · Spam' },
+      { id: '3', name: 'New Name · Mention Spam' },
+    ]
+    expect(duplicateAutoModRules(rules, 'Spam').map((rule) => rule.id)).toEqual(['1', '2'])
   })
 })

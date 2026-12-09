@@ -250,7 +250,8 @@ Rules:
   cosmetic interest roles.
 - Channel topics: one sentence on purpose plus one on boundaries.
 - AutoMod rule names: `<Server> · <Rule>` so reruns update instead of
-  duplicating.
+  duplicating. Match by stored rule ID, then exact name, then the rule-name
+  suffix.
 
 ## Drift
 

@@ -198,7 +198,9 @@ docker build -f reference/Dockerfile -t guildwright .
   scopes, duration parsing, storage.
 - `reference/src/setup.ts` must stay idempotent. Match by configured ID, stored
   ID, then name and compatible type. Report created, reused, and warnings.
-- AutoMod rules use `<Guild> · <Rule>` names and update by exact name.
+- AutoMod rules use `<Guild> · <Rule>` names and are matched by stored rule ID,
+  then exact name, then the ` · <Rule>` suffix so a guild rename updates instead
+  of duplicating. See `reference/src/automod.ts`.
 - `/lockdown`, `/unlock`, and `/slowmode` are authorised with Moderate Members
   but applied with the bot's Manage Channels permission.
 - Run `bun run check` after every change. Add a test for behaviour, not
@@ -237,6 +239,7 @@ to apply changes.
 | Add a table/column | `reference/src/store.ts` schema + additive migration |
 | Add a prompt | `prompts/` + `docs/AGENT-PROMPTS.md` table + README |
 | Add a preset | new folder, `preset.json`, copy, both preset tables |
+| Change a live server by hand | `docs/ADMIN-CHANGES.md`; prefer the preset and `/setup` |
 
 ## Definition of done
 

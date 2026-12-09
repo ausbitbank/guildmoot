@@ -23,6 +23,7 @@ import {
   type TextChannel,
   type WelcomeChannelData,
 } from 'discord.js'
+import { autoModRuleName, duplicateAutoModRules, findAutoModRule } from './automod'
 import type { Config } from './config'
 import type { Logger } from './logger'
 import { permissionBits, channelOverwrites, staffOverwrites, colorToInt, CHANNEL_TYPES, compatibleType } from './permissions'
@@ -119,7 +120,7 @@ export function buildAutoModRule(input: {
   const exemptRoles = [...new Set([...input.staffRoleIds, ...input.adminRoleIds, ...input.exemptRoleIds])].filter(Boolean)
 
   return {
-    name: truncate(`${input.guildName} · ${spec.name}`, 100),
+    name: autoModRuleName(input.guildName, spec.name),
     eventType:
       spec.trigger === 'member-profile' ? AutoModerationRuleEventType.MemberUpdate : AutoModerationRuleEventType.MessageSend,
     triggerType: triggerMap[spec.trigger],
@@ -646,12 +647,24 @@ export class SetupService {
         continue
       }
       try {
-        const existing = existingRules?.find((rule) => rule.name === options.name)
+        const existing = findAutoModRule(existingRules, {
+          guildName: guild.name,
+          name: spec.name,
+          storedId: this.store.managed('automod', spec.key),
+        })
         if (existing) {
+          const copies = duplicateAutoModRules(existingRules, spec.name)
+          if (copies.length > 1) {
+            warnings.push(
+              `${copies.length} AutoMod rules match "${spec.name}"; updating "${existing.name}" and leaving the rest. Remove the extra rules manually.`,
+            )
+          }
           await existing.edit(options as any)
+          this.store.setManaged('automod', spec.key, existing.id)
           results.push(`updated:${options.name}`)
         } else {
-          await guild.autoModerationRules.create(options as any)
+          const created = await guild.autoModerationRules.create(options as any)
+          if (created?.id) this.store.setManaged('automod', spec.key, created.id)
           results.push(`created:${options.name}`)
         }
       } catch (error) {
