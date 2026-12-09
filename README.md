@@ -11,6 +11,12 @@ or audit a server through the Discord API.
 The kit is deliberately tool-agnostic. Use it with an AI agent that has Discord
 tools, with your own setup bot, or as a manual checklist in the Discord UI.
 
+> **New to Discord bots?** Follow the
+> [step-by-step getting started guide](docs/GETTING-STARTED.md). It covers
+> creating the server, logging into the Developer Portal, creating the bot,
+> copying the Application ID and token, inviting it with the right permissions,
+> finding the server ID, enabling Community, and the first run.
+
 ## Point your agent at it
 
 [`AGENTS.md`](AGENTS.md) is the agent entry point. [`llms.txt`](llms.txt) is a
@@ -49,6 +55,7 @@ Guildwright packages the decisions that take a server from "created" to
 
 | Path | What it gives you |
 | --- | --- |
+| [`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md) | Fresh Discord account → developer app → invited bot → running server |
 | [`AGENTS.md`](AGENTS.md) / [`llms.txt`](llms.txt) | Agent entry point and compact repository index |
 | [`presets/`](presets/) | Five server archetypes as machine-readable JSON, each with starter copy |
 | [`schema/preset.schema.json`](schema/preset.schema.json) | The preset contract, so tools and agents agree on the shape |
@@ -80,6 +87,10 @@ onboarding, commands, and a weekly cadence. Copy lives next to the preset so a
 single folder is self-contained.
 
 ## Quick start
+
+First time? Do the [getting started guide](docs/GETTING-STARTED.md) first; it
+creates the Discord application and invites the bot. The steps below assume you
+already have the repository and a bot token.
 
 ### 1. Validate the kit
 

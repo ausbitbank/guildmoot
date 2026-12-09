@@ -31,6 +31,10 @@ bun run start             # moderation and community bot
 Do not ask the human to paste a token into chat. Ask them to put it in
 `reference/.env` (or a secret manager) and keep it there.
 
+If the human has never made a Discord bot, point them at
+[`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md) for the Developer Portal,
+token, invite permissions, server ID, Community, and role-hierarchy steps.
+
 ## Setup workflow
 
 When a human asks you to set up a server, get these facts first, in one batch:

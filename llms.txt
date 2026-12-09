@@ -8,6 +8,9 @@ map, non-negotiables, and validation commands.
 
 ## Setup a server
 
+- [Getting started](docs/GETTING-STARTED.md) — fresh Discord account, Developer
+  Portal login, application ID, token, invite permissions, server ID, Community,
+  first run, troubleshooting.
 - [Bootstrap agent prompt](prompts/bootstrap-agent.md) — short entry point;
   follow AGENTS.md for the workflow.
 - [Install prompt](prompts/install-server.md) — Discord-tool install with an

@@ -33,6 +33,10 @@ tickets, music, economy, or leveling. Those are separate concerns.
 
 ## 1. Create the Discord application
 
+For the full human walkthrough, including the Developer Portal login, token,
+invite URL, server ID, Community, and role hierarchy, see
+[`docs/GETTING-STARTED.md`](../docs/GETTING-STARTED.md).
+
 1. Create an application at <https://discord.com/developers/applications>.
 2. Add a bot and copy the token.
 3. Enable **Server Members Intent** only if you set `JOIN_ALERTS_ENABLED=true`

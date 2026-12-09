@@ -1,6 +1,10 @@
 # Documentation
 
-Start with the idea, then pick a preset, then run it.
+Start here if you have never made a Discord bot:
+[Getting started](GETTING-STARTED.md) walks from a fresh account to a running,
+moderated server.
+
+Then choose a preset and run it.
 
 ## Understand the model
 
