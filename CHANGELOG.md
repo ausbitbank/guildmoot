@@ -21,6 +21,8 @@ Reference implementation.
 - Added `automod.honeypotChannel` to the preset schema and public presets.
 - Added an architecture-decisions record covering the choices that are
   expensive to reverse.
+- Added an agent-first entry point: `AGENTS.md`, `llms.txt`, a bootstrap prompt,
+  a prompts index, and Claude/Copilot pointer files.
 - CI now typechecks and tests the reference implementation with Bun.
 
 ## 0.1.0 — 2026-12-09

@@ -1,0 +1,56 @@
+# Guildwright
+
+> Project-independent Discord server presets, moderation policy, anti-spam
+> playbooks, and a working Bun + discord.js reference bot.
+
+Start here: [AGENTS.md](AGENTS.md). It contains the operating rules, repository
+map, non-negotiables, and validation commands.
+
+## Setup a server
+
+- [Bootstrap agent prompt](prompts/bootstrap-agent.md) — interview, choose a
+  preset, customise, install, verify.
+- [Install prompt](prompts/install-server.md) — Discord-tool install with an
+  approval gate.
+- [Audit prompt](prompts/audit-server.md) — read-only server review.
+- [Reference bot](reference/README.md) — requirements, commands, config, Docker,
+  systemd.
+- [Preset reference](docs/PRESET-REFERENCE.md) — every field in `preset.json`.
+
+## Presets
+
+- [Open-source project](presets/oss-project/preset.json)
+- [Creator community](presets/creator-community/preset.json)
+- [Gaming community](presets/gaming-community/preset.json)
+- [Token community](presets/token-community/preset.json)
+- [Small team](presets/small-team/preset.json)
+
+## Design and policy
+
+- [Philosophy](docs/PHILOSOPHY.md) — the principles behind the presets.
+- [Server model](docs/SERVER-MODEL.md) — access levels and permission matrix.
+- [Moderation](docs/MODERATION.md) — escalation, reports, appeals, raids.
+- [Anti-spam](docs/ANTI-SPAM.md) — AutoMod constraints and keyword safety.
+- [Playbook](docs/PLAYBOOK.md) — launch and weekly rhythm.
+- [Operations](docs/OPERATIONS.md) — drift, backups, incidents.
+- [Architecture decisions](docs/DECISIONS.md) — trade-offs not to re-litigate.
+
+## Build
+
+- [Bot specification](docs/BOT-SPEC.md) — capability contract.
+- [Prompt guide](docs/AGENT-PROMPTS.md) — how to run prompts safely.
+- [Contributing](CONTRIBUTING.md) — adding presets and improving the bot.
+- [Security](SECURITY.md) — reporting and design guarantees.
+
+## Checks
+
+```bash
+npm run check
+cd reference && bun install --frozen-lockfile && bun run check
+```
+
+## Invariants
+
+No Administrator. No Message Content or Presence. No destructive setup. No
+blocking security vocabulary. No real IDs, invites, tokens, or private project
+data. Single guild. Presets are data; copy uses placeholders.

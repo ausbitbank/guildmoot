@@ -6,8 +6,13 @@ checklist when it cannot).
 
 ## The prompts
 
+Start with [`bootstrap-agent.md`](../prompts/bootstrap-agent.md) for a new
+server. It asks the human for the project facts, picks a preset, edits the copy,
+runs the audit/setup/verify loop, and reports what remains manual.
+
 | Prompt | Use it for | Changes the server? |
 | --- | --- | --- |
+| [`bootstrap-agent.md`](../prompts/bootstrap-agent.md) | Interview, choose, customise, install, verify | Yes, with approval |
 | [`install-server.md`](../prompts/install-server.md) | Reconcile a preset into a guild | Yes, after approval |
 | [`audit-server.md`](../prompts/audit-server.md) | Read-only health and safety review | No |
 | [`generate-copy.md`](../prompts/generate-copy.md) | Write welcome, rules, topics, role copy | No |

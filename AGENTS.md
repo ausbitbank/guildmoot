@@ -1,0 +1,185 @@
+# AGENTS.md
+
+Instructions for AI coding agents working in this repository. Read this first.
+For a compact map, see [`llms.txt`](llms.txt). For a copy-paste task prompt, see
+[`prompts/bootstrap-agent.md`](prompts/bootstrap-agent.md).
+
+## Mission
+
+Guildwright is a **project-independent** kit for setting up a useful Discord
+server: presets, permissions, moderation policy, anti-spam, starter copy, agent
+prompts, and a working reference bot.
+
+Your job is usually one of these:
+
+1. Help a human choose and customise a preset, then install it.
+2. Improve the preset schema, validator, docs, or prompt library.
+3. Work on the reference bot in `reference/`.
+
+## Fast path for setting up a server
+
+```bash
+cd reference
+bun install
+cp .env.example .env      # human fills DISCORD_TOKEN and DISCORD_GUILD_ID
+bun run doctor            # read-only audit
+bun run setup             # idempotent reconcile
+bun run doctor            # verify
+bun run start             # moderation and community bot
+```
+
+Do not ask the human to paste a token into chat. Ask them to put it in
+`reference/.env` (or a secret manager) and keep it there.
+
+## Repository map
+
+| Path | What it is |
+| --- | --- |
+| `presets/<id>/preset.json` | Server shape: categories, roles, channels, AutoMod, onboarding |
+| `presets/<id>/copy/*.md` | Starter copy referenced by the preset |
+| `schema/preset.schema.json` | Preset contract |
+| `scripts/validate-presets.mjs` | Structural and policy validation |
+| `scripts/privacy-check.mjs` | Rejects IDs, invites, tokens, keys, secret files |
+| `docs/` | Philosophy, server model, moderation, anti-spam, playbook, ops, bot spec, decisions |
+| `prompts/` | Install, audit, copy, AutoMod review, incident, launch, bootstrap |
+| `reference/` | Bun + TypeScript + discord.js implementation |
+| `reference/src/setup.ts` | Idempotent reconciler and AutoMod builder |
+| `reference/src/moderation.ts` | Warnings, reports, appeals, lockdown, honeypot |
+| `reference/src/community.ts` | Help threads, nudges, suggestions, stats |
+| `reference/src/store.ts` | SQLite state and workflow records |
+| `templates/` | Fill-in briefs, moderation policy, incident note |
+
+## Non-negotiable constraints
+
+- **No private material.** Never add real Discord IDs, invite links, webhooks,
+  tokens, private project copy, customer data, or personal information.
+  `scripts/privacy-check.mjs` enforces this.
+- **No Administrator.** Never grant it to the bot or recommend it for a role.
+  Request only the permissions listed in `reference/README.md`.
+- **No Message Content or Presence intents.** Use slash commands, AutoMod,
+  thread events, and message metadata only.
+- **Security vocabulary stays alert-only.** Do not change `seed phrase`,
+  `private key`, or similar rules to block or timeout. The community must be
+  able to warn people.
+- **Setup is non-destructive.** Never delete, rename, move, or purge in setup or
+  in a repair path. Those actions need explicit human approval.
+- **Single guild.** Do not add multi-tenant architecture to the reference bot.
+- **No feed ingestion in the core.** GitHub/RSS/blog/Hive/YouTube integrations
+  belong in a separate service.
+- **Do not weaken checks.** If a validator or privacy rule blocks you, fix the
+  content, not the check. A check change needs a documented reason.
+- **Keep copy real.** Use `[PLACEHOLDERS]` instead of inventing links, prices,
+  dates, or policies. Never add fake engagement.
+
+## Choosing a preset
+
+| Situation | Preset |
+| --- | --- |
+| Public app, library, developer tool | `oss-project` |
+| Writer, streamer, artist, podcaster | `creator-community` |
+| Game server, clan, modding group | `gaming-community` |
+| Token, protocol, on-chain project | `token-community` |
+| Private product or company team | `small-team` |
+
+When two fit, choose the lower-risk preset and add controls. Do not invent a
+sixth preset unless it is genuinely different.
+
+## Customising a preset
+
+Change in this order:
+
+1. Project facts: `id` (match the folder), `name`, `description`, `useWhen`,
+   `avoidWhen`, `risk`.
+2. Copy: `copy/welcome.md`, `copy/rules.md`, support and suggestion guidance.
+3. Channel names and topics. Keep `key` stable; rename `name`.
+4. Roles. Remove unused roles rather than leaving noise.
+5. AutoMod. Start with the preset policy; tune from real alerts.
+6. Cadence. Reduce it until the team can keep it for eight weeks.
+
+Do not change `access` levels, the staff/mod-log split, or the
+security-vocabulary policy without a design reason.
+
+## Validation
+
+Run the kit checks:
+
+```bash
+npm run check
+```
+
+This runs:
+
+- root unit tests (`node --test tests/*.test.mjs`)
+- preset validation (`node scripts/validate-presets.mjs`)
+- privacy scan (`node scripts/privacy-check.mjs`)
+
+If you changed the reference bot:
+
+```bash
+cd reference
+bun install --frozen-lockfile
+bun run check
+```
+
+If you changed Docker files:
+
+```bash
+docker build -f reference/Dockerfile -t guildwright .
+```
+
+## Working on the reference bot
+
+- The bot reads a preset at startup and on `/setup`.
+- Keep pure logic testable: permission profiles, AutoMod rule building, lockdown
+  scopes, duration parsing, storage.
+- `reference/src/setup.ts` must stay idempotent. Match by configured ID, stored
+  ID, then name and compatible type. Report created, reused, and warnings.
+- AutoMod rules use `<Guild> · <Rule>` names and update by exact name.
+- `/lockdown`, `/unlock`, and `/slowmode` are authorised with Moderate Members
+  but applied with the bot's Manage Channels permission.
+- Run `bun run check` after every change. Add a test for behaviour, not
+  framework metadata.
+- Do not live-test against a community you do not own. Use a test guild.
+
+## If you have Discord tools
+
+Do not improvise permissions or destructive changes. Use
+[`prompts/install-server.md`](prompts/install-server.md) or
+[`prompts/bootstrap-agent.md`](prompts/bootstrap-agent.md):
+
+1. Audit the guild.
+2. Show a diff table: entity, current state, desired state, action, risk.
+3. Wait for approval.
+4. Apply only approved actions.
+5. Verify with a non-staff account where possible.
+6. Report created, reused, warnings, and anything skipped.
+
+If you only have read access, produce a manual checklist instead of pretending
+to apply changes.
+
+## Common tasks
+
+| Task | Files |
+| --- | --- |
+| Add a channel | `preset.json` channels + `copy/topics.md`; run validator |
+| Add a role | `preset.json` roles; set `selfServe` for ping/interest |
+| Add a forum tag | channel `forumTags`; use a stable lowercase name |
+| Add an AutoMod rule | `preset.json` automod; respect Discord trigger/action limits |
+| Change rules copy | `copy/rules.md`; keep it under one screen |
+| Add a starter post | add copy file, reference it in `copy`, add to channel `starters` |
+| Add a command | `reference/src/commands.ts` + `interactions.ts` + README table |
+| Add a table/column | `reference/src/store.ts` schema + additive migration |
+| Add a prompt | `prompts/` + `docs/AGENT-PROMPTS.md` table + README |
+| Add a preset | new folder, `preset.json`, copy, both preset tables |
+
+## Definition of done
+
+- [ ] `npm run check` passes.
+- [ ] `cd reference && bun run check` passes when the bot changed.
+- [ ] No real IDs, invite links, tokens, or private copy.
+- [ ] Preset tables and docs match the code.
+- [ ] Setup remains idempotent and non-destructive.
+- [ ] Security-vocabulary rules remain alert-only.
+- [ ] New behaviour has a test or a documented reason it cannot be tested.
+- [ ] The final report states what changed, what was verified, and what is still
+  unknown.

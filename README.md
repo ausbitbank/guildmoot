@@ -11,6 +11,23 @@ or audit a server through the Discord API.
 The kit is deliberately tool-agnostic. Use it with an AI agent that has Discord
 tools, with your own setup bot, or as a manual checklist in the Discord UI.
 
+## Point your agent at it
+
+[`AGENTS.md`](AGENTS.md) is the agent entry point. [`llms.txt`](llms.txt) is a
+compact index. Copy this prompt into your agent:
+
+```text
+Read AGENTS.md, llms.txt, and prompts/bootstrap-agent.md. Set up a Discord
+server for [PROJECT]. Interview me for the missing facts, choose the closest
+preset, customise the copy, then install and verify it with the reference bot.
+Never print my token, never commit .env, and ask before any destructive change.
+```
+
+The agent should ask for your project facts, show its plan, install the preset,
+run the verification checks, and leave you a list of placeholders and manual
+steps. If it only has Discord tools and no shell, it will use
+[`prompts/install-server.md`](prompts/install-server.md) instead.
+
 ---
 
 ## The problem
@@ -32,6 +49,7 @@ Guildwright packages the decisions that take a server from "created" to
 
 | Path | What it gives you |
 | --- | --- |
+| [`AGENTS.md`](AGENTS.md) / [`llms.txt`](llms.txt) | Agent entry point and compact repository index |
 | [`presets/`](presets/) | Five server archetypes as machine-readable JSON, each with starter copy |
 | [`schema/preset.schema.json`](schema/preset.schema.json) | The preset contract, so tools and agents agree on the shape |
 | [`docs/PHILOSOPHY.md`](docs/PHILOSOPHY.md) | The design principles behind every preset |
