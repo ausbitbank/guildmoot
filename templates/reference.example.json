@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "name": "Example reference",
+  "homeUrl": "https://example.com/wiki/",
+  "entries": [
+    {
+      "id": "bakery",
+      "title": "Bakery",
+      "category": "Building",
+      "group": "Processing",
+      "summary": "Bakes bread from flour and supplies houses from level 2.",
+      "facts": [
+        { "label": "Cost", "value": "150 denarii" },
+        { "label": "Workers", "value": "6" },
+        { "label": "Size", "value": "2 × 2 tiles" }
+      ],
+      "url": "https://example.com/wiki/bakery/",
+      "image": "https://example.com/wiki/bakery.png",
+      "aliases": ["bakeries"]
+    },
+    {
+      "id": "bread",
+      "title": "Bread",
+      "category": "Good",
+      "group": "Staple food",
+      "summary": "The first food your houses ask for beyond the bare minimum.",
+      "facts": [
+        { "label": "Base price", "value": "8 denarii" },
+        { "label": "Tradable", "value": "yes" }
+      ],
+      "url": "https://example.com/wiki/bread/",
+      "aliases": ["loaf", "loaves"]
+    },
+    {
+      "id": "bread-production-chain",
+      "title": "Bread production chain",
+      "category": "Production chain",
+      "summary": "Grain farm, mill, bakery: the first chain you build.",
+      "url": "https://example.com/wiki/bread-production-chain/"
+    }
+  ]
+}

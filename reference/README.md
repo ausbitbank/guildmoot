@@ -124,7 +124,7 @@ Commands are registered in the configured guild on startup
 | `/announce` | Manage Server | Post an announcement, release, event, or digest now |
 | `/help` | Everyone | Where to read, ask, and report |
 | `/rules` | Everyone | Show the rules copy |
-| `/report` | Everyone | Private report with claim/resolve buttons |
+| `/lookup` | Everyone | Look up an entry in the preset’s reference dataset || `/report` | Everyone | Private report with claim/resolve buttons |
 | `/appeal` | Everyone | Request a moderation review |
 | `/solved` | Thread owner / staff | Close a help thread |
 | `/suggestion` | Manage Threads | Move a suggestion through statuses |
@@ -140,6 +140,49 @@ Commands are registered in the configured guild on startup
 Lockdown, unlock, and slowmode are authorised with **Moderate Members** but
 applied with the bot's **Manage Channels** permission. Moderators do not need
 channel administration to stop a raid.
+
+## Reference lookups
+
+A preset can ship a static reference dataset — a game wiki, a product catalogue,
+a glossary, an FAQ index — and the bot exposes it as `/lookup` with
+autocomplete. `/lookup` is only registered when the dataset exists.
+
+```json
+{
+  "reference": "reference.json"
+}
+```
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "Example reference",
+  "homeUrl": "https://example.com/wiki/",
+  "entries": [
+    {
+      "id": "bakery",
+      "title": "Bakery",
+      "category": "Building",
+      "group": "Processing",
+      "summary": "Bakes bread from flour.",
+      "facts": [{ "label": "Cost", "value": "150 denarii" }],
+      "url": "https://example.com/wiki/bakery/",
+      "image": "https://example.com/wiki/bakery.png",
+      "aliases": ["bakeries"]
+    }
+  ]
+}
+```
+
+The path is preset-relative and may not escape the preset folder. Matching
+prefers an exact id, then an exact title, then an alias, then a prefix, then a
+category name. A confident single hit returns a card with facts, link, and
+image; a broad or ambiguous term returns a short list. The dataset is loaded
+once at startup, so update it with a deploy rather than at runtime.
+
+See [the preset reference](../docs/PRESET-REFERENCE.md#reference-dataset) for
+the full field list and [`templates/reference.example.json`](../templates/reference.example.json)
+for a copyable starting point.
 
 ## HTTP API
 

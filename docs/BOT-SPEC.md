@@ -266,6 +266,7 @@ setup(guild, preset):
 | `/help` | Links to rules, support, docs, and the role menu |
 | `/rules` | Short rules summary with a link to the full policy |
 | `/faq` | Short answers from a local content file |
+| `/lookup` | Reference lookup with autocomplete, when the preset ships a dataset |
 | `/report` | Modal → private report to staff |
 | `/appeal` | Modal → review request |
 | `/stats` | Public weekly activity summary |

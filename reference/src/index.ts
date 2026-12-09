@@ -43,10 +43,11 @@ async function main(): Promise<void> {
     }
 
     if (config.registerCommands) {
-      await guild.commands.set(commandData()).catch((error: unknown) => {
+      const data = commandData({ reference: Boolean(loaded.reference) })
+      await guild.commands.set(data).catch((error: unknown) => {
         log.error('Could not register slash commands', error)
       })
-      log.info(`Registered ${commandData().length} guild command(s)`)
+      log.info(`Registered ${data.length} guild command(s)`)
     }
 
     void moderation

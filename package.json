@@ -1,6 +1,6 @@
 {
   "name": "guildmoot",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Opinionated, portable Discord server presets with moderation and anti-spam playbooks.",
   "type": "module",
   "license": "MIT",

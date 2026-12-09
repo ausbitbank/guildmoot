@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ausbitbank/guildmoot/main/schema/reference.schema.json",
+  "title": "Guildmoot reference dataset",
+  "description": "Static lookup content for /lookup: a wiki, catalogue, glossary, or FAQ index shipped beside a preset.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "entries"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "homeUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "category"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+          "description": "Stable identifier and autocomplete value."
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "group": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "facts": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "value"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1, "maxLength": 256 },
+              "value": { "type": "string", "minLength": 1, "maxLength": 1024 }
+            }
+          }
+        },
+        "url": { "type": "string", "format": "uri", "pattern": "^https?://" },
+        "image": { "type": "string", "format": "uri", "pattern": "^https?://" },
+        "aliases": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "type": "string", "minLength": 1, "maxLength": 100 }
+        }
+      }
+    }
+  }
+}

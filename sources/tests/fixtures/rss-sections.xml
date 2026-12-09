@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Example: blog and wiki</title>
+    <link>https://example.com/en/</link>
+    <description>A feed that mixes two sections of one site</description>
+    <item>
+      <title>Release notes for this week</title>
+      <link>https://example.com/en/devblog/release-notes/</link>
+      <guid isPermaLink="true">https://example.com/en/devblog/release-notes/</guid>
+      <category>Dev Blog</category>
+      <pubDate>Wed, 09 Dec 2026 14:00:00 GMT</pubDate>
+      <description>What changed in the build.</description>
+      <enclosure url="https://example.com/card-release.png" type="image/png" />
+    </item>
+    <item>
+      <title>The history of the harbour</title>
+      <link>https://example.com/en/history/harbour/</link>
+      <guid isPermaLink="true">https://example.com/en/history/harbour/</guid>
+      <category>Cities and infrastructure</category>
+      <pubDate>Wed, 09 Dec 2026 10:00:00 GMT</pubDate>
+      <description>How the harbour was built.</description>
+      <enclosure url="https://example.com/card-harbour.png" type="image/png" />
+    </item>
+  </channel>
+</rss>

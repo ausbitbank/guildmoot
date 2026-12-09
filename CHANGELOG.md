@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here.
 
+## 0.8.0 — 2026-12-10
+
+Reference lookups, and feeds that can be split by section.
+
+- Added `/lookup`: a preset can ship a static `reference.json` (wiki, catalogue,
+  glossary, FAQ index) and the bot exposes it as a public command with
+  autocomplete, ranked matching, fact cards, and ambiguity handling. `/lookup` is
+  only registered when the dataset exists, and `/help` points at it.
+- Added `reference` to the preset schema, the loader, the validator, the docs,
+  and [`templates/reference.example.json`](templates/reference.example.json).
+  Paths are preset-relative and may not escape the preset folder.
+- Sources `include` / `exclude` now also match the feed category and the absolute
+  item URL, so one mixed feed can be split into several channels with
+  `"include": "/devblog/"`.
+- Sources webhooks accept `native`, inherit it from the source, and validate it,
+  so a POST can post a bare URL and let Discord build the Open Graph card.
+
 ## 0.7.0 — 2026-12-10
 
 Renamed the project to Guildmoot.

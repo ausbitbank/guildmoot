@@ -1,6 +1,6 @@
 import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
 
-export const commandBuilders = [
+export const baseCommandBuilders = [
   new SlashCommandBuilder()
     .setName('setup')
     .setDescription('Reconcile the configured preset into this server')
@@ -55,8 +55,7 @@ export const commandBuilders = [
     .addRoleOption((option) => option.setName('mention').setDescription('Optional role to ping').setRequired(false))
     .addBooleanOption((option) => option.setName('thread').setDescription('Open a discussion thread').setRequired(false)),
   new SlashCommandBuilder().setName('help').setDescription('Where to read, ask, and report'),
-  new SlashCommandBuilder().setName('rules').setDescription('Show the server rules'),
-  new SlashCommandBuilder()
+  new SlashCommandBuilder().setName('rules').setDescription('Show the server rules'),  new SlashCommandBuilder()
     .setName('report')
     .setDescription('Privately report a member or message to the moderators')
     .addUserOption((option) => option.setName('member').setDescription('The member to report').setRequired(true))
@@ -168,6 +167,36 @@ export const commandBuilders = [
   new SlashCommandBuilder().setName('about').setDescription('About Guildmoot and this server’s preset'),
 ]
 
-export function commandData() {
-  return commandBuilders.map((command) => command.toJSON())
+export interface CommandOptions {
+  /** Register `/lookup` when the preset provides a reference dataset. */
+  reference?: boolean
 }
+
+function lookupCommand() {
+  return new SlashCommandBuilder()
+    .setName('lookup')
+    .setDescription('Look up an entry in this server’s reference')
+    .addStringOption((option) =>
+      option
+        .setName('term')
+        .setDescription('Name, alias, or category to look up')
+        .setRequired(true)
+        .setAutocomplete(true)
+        .setMinLength(1)
+        .setMaxLength(100),
+    )
+}
+
+export function commandBuilders(options: CommandOptions = {}) {
+  const commands = [...baseCommandBuilders]
+  if (options.reference) {
+    const index = commands.findIndex((command) => command.name === 'rules')
+    commands.splice(index + 1, 0, lookupCommand())
+  }
+  return commands
+}
+
+export function commandData(options: CommandOptions = {}) {
+  return commandBuilders(options).map((command) => command.toJSON())
+}
+

@@ -150,7 +150,12 @@ export function parseRss(xml: string, source: RssSource, base?: string): Announc
     const title = stripHtml(text(item.title)).trim()
     if (!id || !title) continue
     const summary = summaryOf(item, title)
-    const haystack = `${title}\n${summary}`
+    // Filters run over everything a feed exposes, so includes can target a
+    // category or a URL section, not just words in the title.
+    const categories = asArray(item.category as unknown)
+      .map((value) => text(value))
+      .join(' ')
+    const haystack = [title, summary, categories, link ?? ''].join('\n')
     if (include && !include.test(haystack)) continue
     if (exclude && exclude.test(haystack)) continue
     out.push({

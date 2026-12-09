@@ -71,6 +71,30 @@ export interface AutoModRuleSpec {
   falsePositiveRisk?: Risk
 }
 
+export interface ReferenceFact {
+  label: string
+  value: string
+}
+
+export interface ReferenceEntry {
+  id: string
+  title: string
+  category: string
+  group?: string
+  summary?: string
+  facts?: ReferenceFact[]
+  url?: string
+  image?: string
+  aliases?: string[]
+}
+
+export interface ReferenceDataset {
+  schemaVersion?: 1
+  name: string
+  homeUrl?: string
+  entries: ReferenceEntry[]
+}
+
 export interface Preset {
   $schema?: string
   schemaVersion: 1
@@ -134,5 +158,6 @@ export interface Preset {
   }[]
   cadence?: { when: string; action: string; owner?: string }[]
   copy: Record<string, string>
+  reference?: string
   notes?: string[]
 }

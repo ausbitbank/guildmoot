@@ -108,7 +108,9 @@ Environment overrides: `GUILDMOOT_URL`, `ANNOUNCE_TOKEN`, `GITHUB_TOKEN`,
   link preview. This is required for playable YouTube videos and X cards,
   because a custom rich embed suppresses Discord's native player.
 - `include` / `exclude` are case-insensitive regular expressions matched against
-  title and summary.
+  the title, summary, feed category, and absolute item URL. Filtering on the URL
+  is the reliable way to split one mixed feed: `"include": "/devblog/"` keeps the
+  blog posts and `"exclude": "/devblog/"` keeps everything else, in any language.
 - The item id is `guid`, Atom `id`, or the link.
 - HTML is stripped for the summary.
 - Media thumbnails and image enclosures become the embed image when present.
@@ -194,8 +196,12 @@ curl -X POST http://127.0.0.1:8791/hooks/deploys \
 ```
 
 Fields: `title`, `summary`, required; `url`, `image`, `kind`, `channelKey`,
-`thread`, `roleKey`, `externalId`, optional. If `externalId` is omitted, the
+`thread`, `roleKey`, `native`, `externalId`, optional. If `externalId` is omitted, the
 `Idempotency-Key` header or a hash of the body is used.
+
+Set `native: true` on the source (or per request) to post the URL bare so
+Discord builds its own link preview, for example when the sender already
+produces an Open Graph card. A request may override the source default.
 
 This is the escape hatch for CI, deploy pipelines, RSS bridges, Discord
 webhooks, and anything that can send a POST.

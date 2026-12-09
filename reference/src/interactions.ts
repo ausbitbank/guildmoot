@@ -3,6 +3,7 @@ import {
   EmbedBuilder,
   MessageFlags,
   PermissionFlagsBits,
+  type AutocompleteInteraction,
   type ButtonInteraction,
   type ChatInputCommandInteraction,
   type Guild,
@@ -17,6 +18,8 @@ import type { AnnouncementKind, AnnouncementService } from './announce'
 import type { Config } from './config'
 import type { CommunityService } from './community'
 import type { Logger } from './logger'
+import { entryLabel, lookupChoices, resolveLookup } from './lookup'
+import { entryEmbed, listEmbed, missEmbed } from './lookup-view'
 import type { ModerationService } from './moderation'
 import type { LoadedPreset } from './preset'
 import type { SetupService } from './setup'
@@ -63,14 +66,14 @@ function channelMentions(ctx: AppContext): Map<string, string> {
   return map
 }
 
-async function respond(interaction: Interaction, content: string, embeds: EmbedBuilder[] = []): Promise<void> {
+async function respond(interaction: Interaction, content: string, embeds: EmbedBuilder[] = [], ephemeral = true): Promise<void> {
   if (!interaction.isRepliable()) return
   const state = interaction as Interaction & { deferred?: boolean; replied?: boolean }
   const payload = { content, embeds }
   if (state.deferred || state.replied) {
     await interaction.editReply(payload).catch(() => null)
   } else {
-    await interaction.reply({ ...payload, flags: MessageFlags.Ephemeral }).catch(() => null)
+    await interaction.reply({ ...payload, flags: ephemeral ? MessageFlags.Ephemeral : undefined }).catch(() => null)
   }
 }
 
@@ -87,6 +90,7 @@ function helpText(ctx: AppContext): string {
     rules ? `Read the rules in <#${rules}>.` : 'Read the rules first.',
     help ? `Ask a question in <#${help}>.` : 'Ask a question in the support channel.',
     suggestions ? `Suggest a change in <#${suggestions}>.` : '',
+    ctx.loaded.reference ? 'Look up a building, good, or rule with `/lookup`.' : '',
     'Use `/report` for a private report to the moderators.',
   ].filter(Boolean)
   return parts.join('\n')
@@ -95,6 +99,23 @@ function helpText(ctx: AppContext): string {
 async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppContext): Promise<void> {
   const guild = requireGuild(interaction)
   const name = interaction.commandName
+
+  if (name === 'lookup') {
+    const dataset = ctx.loaded.reference
+    if (!dataset) throw new Error('This server has no reference dataset configured.')
+    const term = interaction.options.getString('term', true)
+    const result = resolveLookup(dataset.entries, term)
+    if (result.kind === 'entry') {
+      await respond(interaction, '', [entryEmbed(result.entry, dataset)], false)
+      return
+    }
+    if (result.kind === 'list') {
+      await respond(interaction, '', [listEmbed(term, result.entries, dataset)], false)
+      return
+    }
+    await respond(interaction, '', [missEmbed(term, dataset)], false)
+    return
+  }
 
   if (name === 'setup') {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral })
@@ -361,8 +382,25 @@ async function handleRoleMenu(interaction: StringSelectMenuInteraction, ctx: App
   await respond(interaction, parts.length > 0 ? parts.join('\n') : 'No role changes.')
 }
 
-async function handleReportButton(interaction: ButtonInteraction, ctx: AppContext): Promise<void> {
-  const guild = requireGuild(interaction)
+async function handleAutocomplete(interaction: AutocompleteInteraction, ctx: AppContext): Promise<void> {
+  const dataset = ctx.loaded.reference
+  if (!dataset) {
+    await interaction.respond([]).catch(() => null)
+    return
+  }
+  const focused = interaction.options.getFocused(true)
+  if (focused.name !== 'term') {
+    await interaction.respond([]).catch(() => null)
+    return
+  }
+  const choices = lookupChoices(dataset.entries, String(focused.value ?? '')).map((entry) => ({
+    name: truncate(entryLabel(entry) ? `${entry.title} — ${entryLabel(entry)}` : entry.title, 100),
+    value: truncate(entry.id, 100),
+  }))
+  await interaction.respond(choices).catch(() => null)
+}
+
+async function handleReportButton(interaction: ButtonInteraction, ctx: AppContext): Promise<void> {  const guild = requireGuild(interaction)
   if (!canModerate(interaction)) throw new Error('You need Moderate Members to manage reports.')
   const [, , action, idRaw] = interaction.customId.split(':')
   const id = Number.parseInt(idRaw ?? '', 10)
@@ -404,6 +442,10 @@ async function handleAppealButton(interaction: ButtonInteraction, ctx: AppContex
 
 export async function handleInteraction(interaction: Interaction, ctx: AppContext): Promise<void> {
   try {
+    if (interaction.isAutocomplete()) {
+      await handleAutocomplete(interaction, ctx)
+      return
+    }
     if (interaction.isChatInputCommand()) {
       await handleCommand(interaction, ctx)
       return

@@ -7,6 +7,7 @@ import type { RssSource } from '../src/types'
 const rss = readFileSync(join(import.meta.dir, 'fixtures', 'rss.xml'), 'utf8')
 const atom = readFileSync(join(import.meta.dir, 'fixtures', 'atom.xml'), 'utf8')
 const youtube = readFileSync(join(import.meta.dir, 'fixtures', 'youtube.xml'), 'utf8')
+const sections = readFileSync(join(import.meta.dir, 'fixtures', 'rss-sections.xml'), 'utf8')
 
 const source: RssSource = {
   id: 'blog',
@@ -41,6 +42,20 @@ describe('RSS adapter', () => {
     expect(included.map((item) => item.externalId)).toEqual(['post-2'])
     const excluded = parseRss(rss, { ...source, exclude: 'sponsored' }, 'https://example.com/feed.xml')
     expect(excluded.map((item) => item.externalId)).toEqual(['post-1', 'post-2'])
+  })
+
+  test('filters on the item category', () => {
+    const items = parseRss(sections, source, 'https://example.com/en/rss.xml')
+    const devblog = parseRss(sections, { ...source, include: 'Dev Blog' }, 'https://example.com/en/rss.xml')
+    expect(devblog.map((item) => item.externalId)).toEqual(['https://example.com/en/devblog/release-notes/'])
+    expect(items).toHaveLength(2)
+  })
+
+  test('filters on the absolute item url, which works for any language', () => {
+    const devblog = parseRss(sections, { ...source, include: '/devblog/' }, 'https://example.com/en/rss.xml')
+    const history = parseRss(sections, { ...source, exclude: '/devblog/' }, 'https://example.com/en/rss.xml')
+    expect(devblog.map((item) => item.externalId)).toEqual(['https://example.com/en/devblog/release-notes/'])
+    expect(history.map((item) => item.externalId)).toEqual(['https://example.com/en/history/harbour/'])
   })
 
   test('parses Atom entries', () => {

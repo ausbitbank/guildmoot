@@ -85,6 +85,9 @@ export function startHttp(ctx: HttpContext) {
       if (body.roleKey !== undefined && (typeof body.roleKey !== 'string' || !/^[a-z0-9-]+$/.test(body.roleKey))) {
         return json(400, { error: 'invalid roleKey' })
       }
+      if (body.native !== undefined && typeof body.native !== 'boolean') {
+        return json(400, { error: 'native must be a boolean' })
+      }
       for (const field of ['url', 'image'] as const) {
         if (body[field] === undefined) continue
         if (typeof body[field] !== 'string' || !/^https?:\/\//.test(body[field] as string)) {
@@ -108,6 +111,7 @@ export function startHttp(ctx: HttpContext) {
         channelKey: typeof body.channelKey === 'string' ? body.channelKey : source.channelKey,
         thread: typeof body.thread === 'boolean' ? body.thread : source.thread,
         roleKey: typeof body.roleKey === 'string' ? body.roleKey : source.roleKey,
+        native: typeof body.native === 'boolean' ? body.native : source.native,
         publishedAt: new Date().toISOString(),
       }
 

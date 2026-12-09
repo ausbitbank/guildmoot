@@ -321,6 +321,11 @@
         "pattern": "^copy/[a-z0-9-]+\\.md$"
       }
     },
+    "reference": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+\\.json$",
+      "description": "Preset-relative reference dataset used by /lookup."
+    },
     "notes": {
       "type": "array",
       "items": { "type": "string", "maxLength": 500 },

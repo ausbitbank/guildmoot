@@ -25,6 +25,7 @@ intent.
 | `commands` | array | Expected bot surface |
 | `cadence` | array | Weekly rhythm |
 | `copy` | object | Key → `copy/*.md` path |
+| `reference` | string | Optional `reference.json` dataset for `/lookup` |
 | `notes` | string[] | Install-time guidance |
 
 ## Category
@@ -191,3 +192,54 @@ to the preset folder.
 `topics.md` and `roles.md` are reference documents: they are not posted
 automatically, but they keep the channel topics and role descriptions in one
 place.
+
+## Reference dataset
+
+`reference` points at a JSON file beside `preset.json`, for example
+`"reference": "reference.json"`. When it is present the bot registers `/lookup`
+with autocomplete; without it, `/lookup` does not exist. The file is loaded once
+at startup and may not escape the preset folder.
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "Example reference",
+  "homeUrl": "https://example.com/wiki/",
+  "entries": []
+}
+```
+
+The authoritative shape is
+[`schema/reference.schema.json`](../schema/reference.schema.json); add
+`"$schema": "../../schema/reference.schema.json"` to the dataset for editor
+completion.
+
+| Field | Notes |
+| --- | --- |
+| `name` | Shown in the embed footer and in miss messages |
+| `homeUrl` | Optional absolute link used by list and miss replies |
+| `entries` | At least one entry |
+
+Each entry:
+
+| Field | Notes |
+| --- | --- |
+| `id` | Unique, kebab-case; also the autocomplete value |
+| `title` | Display name |
+| `category` | Grouping such as `Building`, `Good`, `Rule` |
+| `group` | Optional second-level group, shown after the category |
+| `summary` | One or two sentences |
+| `facts` | Optional `{ label, value }` pairs, shown as inline fields (max 8) |
+| `url` | Optional canonical link |
+| `image` | Optional thumbnail |
+| `aliases` | Optional alternative names people actually type |
+
+Matching order: exact `id`, exact `title`, exact alias, title prefix, id prefix,
+alias prefix, title substring, category name, summary substring. A single
+confident hit returns a card; several hits at the same strength, or a weak hit,
+returns a list of up to eight entries.
+
+Keep the dataset close to the source of truth. A wiki export or a generator
+script committed alongside the preset is easier to refresh than hand edits.
+Start from [`templates/reference.example.json`](../templates/reference.example.json).
+
