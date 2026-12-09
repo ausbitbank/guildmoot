@@ -57,7 +57,7 @@ Key or Client Secret for this bot.
 
 ## 3. Get the bot token
 
-1. In the left sidebar, open **Bot**.
+1. In the left sidebar, open **Bot**. If you see **Add Bot**, click it first.
 2. Under **Token**, click **Reset Token** if you do not see a token.
 3. Copy the token immediately. Discord shows it once.
 4. Store it in a password manager or directly in `reference/.env` later.
@@ -185,6 +185,9 @@ cd guildwright/reference
 bun install
 cp .env.example .env
 ```
+
+If you do not have Git, download the repository ZIP from GitHub and open a
+terminal in its `reference/` folder instead.
 
 On Windows, use `copy .env.example .env` instead of `cp`.
 
