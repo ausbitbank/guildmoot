@@ -1,9 +1,9 @@
 {
-  "name": "guildwright-sources",
+  "name": "guildmoot-sources",
   "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Dynamic content bridge for Guildwright: RSS/Atom, GitHub, and webhooks with dedupe and queueing.",
+  "description": "Dynamic content bridge for Guildmoot: RSS/Atom, GitHub, and webhooks with dedupe and queueing.",
   "license": "MIT",
   "engines": {
     "bun": ">=1.4.0"

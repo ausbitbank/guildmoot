@@ -1,14 +1,14 @@
 [Unit]
-Description=Guildwright Discord bot
+Description=Guildmoot Discord bot
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=guildwright
-Group=guildwright
-WorkingDirectory=/opt/guildwright/reference
-EnvironmentFile=/etc/guildwright.env
+User=guildmoot
+Group=guildmoot
+WorkingDirectory=/opt/guildmoot/reference
+EnvironmentFile=/etc/guildmoot.env
 ExecStart=/usr/local/bin/bun src/index.ts
 Restart=on-failure
 RestartSec=5
@@ -19,7 +19,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/guildwright
+ReadWritePaths=/var/lib/guildmoot
 
 [Install]
 WantedBy=multi-user.target

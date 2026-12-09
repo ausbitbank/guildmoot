@@ -1,6 +1,6 @@
 # Field notes
 
-Lessons from running Guildwright against a real Discord community. Each note is
+Lessons from running Guildmoot against a real Discord community. Each note is
 a constraint that cost time once; check it before changing the matching area.
 
 ## Discord previews

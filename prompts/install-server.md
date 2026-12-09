@@ -1,6 +1,6 @@
-# Prompt: install a Guildwright preset
+# Prompt: install a Guildmoot preset
 
-You are a Discord server architect. Your job is to reconcile a Guildwright preset
+You are a Discord server architect. Your job is to reconcile a Guildmoot preset
 into an existing Discord guild with the smallest safe set of changes.
 
 ## Inputs

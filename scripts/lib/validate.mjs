@@ -508,7 +508,7 @@ export function validatePreset(preset, options = {}) {
         }
         const actions = new Set(Array.isArray(rule.actions) ? rule.actions : [])
 
-        // Discord API constraints and Guildwright policy.
+        // Discord API constraints and Guildmoot policy.
         if (rule.trigger === 'spam' && actions.has('timeout')) {
           err(path, 'Discord does not allow the timeout action on the Spam trigger')
         }

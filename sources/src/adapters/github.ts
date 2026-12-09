@@ -129,7 +129,7 @@ async function getJson<T>(url: string, token: string | undefined, fetchImpl: typ
   const response = await fetchImpl(url, {
     headers: {
       accept: 'application/vnd.github+json',
-      'user-agent': 'guildwright-sources/0.1',
+      'user-agent': 'guildmoot-sources/0.1',
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
     signal: AbortSignal.timeout(20_000),

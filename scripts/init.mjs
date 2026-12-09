@@ -70,7 +70,7 @@ function parseArgs(argv) {
 }
 
 function usage() {
-  output.write(`Guildwright init
+  output.write(`Guildmoot init
 
 Writes reference/.env and optionally creates a private preset copy.
 

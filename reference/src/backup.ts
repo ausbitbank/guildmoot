@@ -3,13 +3,13 @@ import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync
 import { join, resolve } from 'node:path'
 
 export function backupFileName(now = new Date()): string {
-  return `guildwright-${now.toISOString().replace(/[:.]/g, '-')}.sqlite`
+  return `guildmoot-${now.toISOString().replace(/[:.]/g, '-')}.sqlite`
 }
 
 export function pruneBackups(dir: string, keep: number): string[] {
   if (keep < 1) return []
   const files = readdirSync(dir)
-    .filter((name) => name.startsWith('guildwright-') && name.endsWith('.sqlite'))
+    .filter((name) => name.startsWith('guildmoot-') && name.endsWith('.sqlite'))
     .map((name) => ({ name, at: statSync(join(dir, name)).mtimeMs }))
     .sort((a, b) => b.at - a.at)
   const removed: string[] = []
@@ -39,7 +39,7 @@ if (import.meta.main) {
   const source =
     args.find((value) => value.startsWith('--source='))?.slice('--source='.length) ??
     process.env.DATABASE_PATH ??
-    './data/guildwright.sqlite'
+    './data/guildmoot.sqlite'
   const outDir = args.find((value) => value.startsWith('--out='))?.slice('--out='.length) ?? './backups'
   const keep = Number.parseInt(
     args.find((value) => value.startsWith('--keep='))?.slice('--keep='.length) ?? '14',

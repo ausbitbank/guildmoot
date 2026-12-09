@@ -1,6 +1,6 @@
-# Guildwright reference bot
+# Guildmoot reference bot
 
-A working Bun + TypeScript implementation of the Guildwright model. It reads a
+A working Bun + TypeScript implementation of the Guildmoot model. It reads a
 preset and reconciles a Discord server into that shape, then runs the moderation
 and community workflows.
 
@@ -182,7 +182,7 @@ and authenticated webhooks.
 | `DISCORD_GUILD_ID` | — | Required |
 | `DISCORD_CLIENT_ID` | — | Optional, for tooling |
 | `PRESET_PATH` | `../presets/oss-project/preset.json` | Preset to reconcile |
-| `DATABASE_PATH` | `./data/guildwright.sqlite` | SQLite state |
+| `DATABASE_PATH` | `./data/guildmoot.sqlite` | SQLite state |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `REGISTER_COMMANDS` | `true` | Register guild commands on ready |
 | `MODERATION_ENABLED` | `true` | Provision AutoMod and safety settings |
@@ -235,8 +235,8 @@ exercised by `bun run doctor` and `bun run setup` against a test server.
 From the repository root:
 
 ```bash
-docker build -f reference/Dockerfile -t guildwright .
-docker run --env-file reference/.env -v "$PWD/reference/data:/app/data" guildwright
+docker build -f reference/Dockerfile -t guildmoot .
+docker run --env-file reference/.env -v "$PWD/reference/data:/app/data" guildmoot
 ```
 
 Or:
@@ -262,11 +262,11 @@ warnings, reports, appeals, help threads, suggestions, and announcements.
 ```bash
 bun run backup
 # or:
-bun run backup --source=/var/lib/guildwright/guildwright.sqlite --out=/var/backups/guildwright --keep=14
+bun run backup --source=/var/lib/guildmoot/guildmoot.sqlite --out=/var/backups/guildmoot --keep=14
 ```
 
 The command uses SQLite's serializer to take a consistent copy while the bot is
-running, writes `guildwright-<timestamp>.sqlite`, and prunes older copies. Test a
+running, writes `guildmoot-<timestamp>.sqlite`, and prunes older copies. Test a
 restore into a scratch directory before you need it.
 
 ## Security notes

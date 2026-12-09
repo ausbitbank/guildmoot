@@ -1,6 +1,6 @@
 {
-  "name": "guildwright",
-  "version": "0.6.0",
+  "name": "guildmoot",
+  "version": "0.7.0",
   "description": "Opinionated, portable Discord server presets with moderation and anti-spam playbooks.",
   "type": "module",
   "license": "MIT",

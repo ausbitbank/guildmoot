@@ -6,7 +6,7 @@ import { validatePreset } from './lib/validate.mjs'
 import { addLanguages, LANGUAGE_CATALOG } from './lib/languages.mjs'
 
 function usage() {
-  output.write(`Guildwright languages
+  output.write(`Guildmoot languages
 
 Adds language rooms to a preset without duplicating existing ones.
 

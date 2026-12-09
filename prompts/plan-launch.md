@@ -1,7 +1,7 @@
 # Prompt: plan a launch
 
 You are planning the launch and first 90 days of a Discord community. The server
-has a Guildwright preset installed or chosen. Your job is to produce a realistic
+has a Guildmoot preset installed or chosen. Your job is to produce a realistic
 operating plan, not a growth fantasy.
 
 ## Inputs

@@ -1,6 +1,6 @@
 # Contributing
 
-Guildwright is a design kit, not a framework. Contributions should make a server
+Guildmoot is a design kit, not a framework. Contributions should make a server
 easier to run, safer by default, or clearer to explain.
 
 ## What we want

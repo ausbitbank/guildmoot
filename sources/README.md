@@ -1,6 +1,6 @@
-# Guildwright sources
+# Guildmoot sources
 
-Dynamic content bridge for Guildwright. It polls RSS/Atom feeds and GitHub,
+Dynamic content bridge for Guildmoot. It polls RSS/Atom feeds and GitHub,
 accepts authenticated webhooks, deduplicates items, queues them, and posts to the
 reference bot's `POST /announce` endpoint.
 
@@ -36,7 +36,7 @@ cp sources.example.json sources.json
 Edit `.env`:
 
 ```dotenv
-GUILDWRIGHT_URL=http://127.0.0.1:8790
+GUILDMOOT_URL=http://127.0.0.1:8790
 ANNOUNCE_TOKEN=
 WEBHOOK_TOKEN=
 GITHUB_TOKEN=
@@ -82,7 +82,7 @@ Discord for you.
 | `sources` | Array of sources |
 | `digests` | Optional scheduled summaries of recently sent items |
 
-Environment overrides: `GUILDWRIGHT_URL`, `ANNOUNCE_TOKEN`, `GITHUB_TOKEN`,
+Environment overrides: `GUILDMOOT_URL`, `ANNOUNCE_TOKEN`, `GITHUB_TOKEN`,
 `SOURCES_CONFIG`, `SOURCES_DATABASE`, `LOG_LEVEL`.
 
 ## Source types
@@ -270,7 +270,7 @@ The bot returns an error if the key does not exist. Run the bot's `/setup` first
 ## Deployment
 
 ```bash
-docker build -f sources/Dockerfile -t guildwright-sources .
+docker build -f sources/Dockerfile -t guildmoot-sources .
 ```
 
 Or, from `sources/`:
@@ -291,13 +291,13 @@ the same schedule as the bot database.
 ```bash
 bun run backup
 # or:
-bun run backup --source=/var/lib/guildwright/sources.sqlite --out=/var/backups/guildwright --keep=14
+bun run backup --source=/var/lib/guildmoot/sources.sqlite --out=/var/backups/guildmoot --keep=14
 ```
 
 The command takes a consistent SQLite snapshot while the service is running,
 writes `sources-<timestamp>.sqlite`, and prunes older `sources-*` copies. It
 defaults to `SOURCES_DATABASE`, `./backups`, and 14 copies. Bot backups
-(`guildwright-*`) in the same directory are left alone.
+(`guildmoot-*`) in the same directory are left alone.
 
 Restore:
 

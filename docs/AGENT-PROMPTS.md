@@ -1,6 +1,6 @@
 # Using the agent prompts
 
-Guildwright ships prompts, not an agent runtime. They are written to work with
+Guildmoot ships prompts, not an agent runtime. They are written to work with
 any assistant that can read files and call Discord tools (or produce a manual
 checklist when it cannot).
 

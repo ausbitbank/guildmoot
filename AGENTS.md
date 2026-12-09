@@ -6,7 +6,7 @@ For a compact map, see [`llms.txt`](llms.txt). For a copy-paste task prompt, see
 
 ## Mission
 
-Guildwright is a **project-independent** kit for setting up a useful Discord
+Guildmoot is a **project-independent** kit for setting up a useful Discord
 server: presets, permissions, moderation policy, anti-spam, starter copy, agent
 prompts, a working reference bot, and an optional dynamic-content bridge.
 
@@ -188,7 +188,7 @@ bun run check
 If you changed Docker files:
 
 ```bash
-docker build -f reference/Dockerfile -t guildwright .
+docker build -f reference/Dockerfile -t guildmoot .
 ```
 
 ## Working on the reference bot

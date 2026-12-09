@@ -30,7 +30,7 @@ export async function deliver(item: QueuedItem, options: DeliveryOptions): Promi
       headers: {
         authorization: `Bearer ${options.token}`,
         'content-type': 'application/json',
-        'user-agent': 'guildwright-sources/0.1',
+        'user-agent': 'guildmoot-sources/0.1',
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),

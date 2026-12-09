@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented here.
 
+## 0.7.0 — 2026-12-10
+
+Renamed the project to Guildmoot.
+
+The previous name shared a page with three unrelated companies, a GitHub
+organisation, and an existing Discord access product, and the `-wright`
+construction is already used for the same community-building idea elsewhere.
+Guildmoot keeps Discord's own vocabulary — a guild is a server — and names what
+the kit actually provides: an assembly and the rules it settles. See
+[ADR-013](docs/DECISIONS.md).
+
+Breaking for existing deployments:
+
+- `GUILDWRIGHT_URL` is now `GUILDMOOT_URL` in `sources/` and `compose.yml`.
+- The default database file is `data/guildmoot.sqlite`. Rename the existing file
+  before upgrading, or the bot starts with empty state.
+- The systemd unit is `guildmoot.service`, running as `guildmoot`.
+- Package names are `guildmoot`, `guildmoot-reference`, and `guildmoot-sources`.
+
 ## 0.6.0 — 2026-12-10
 
 Operating a live server: admin change guidance, stable AutoMod matching, and

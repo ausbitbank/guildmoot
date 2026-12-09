@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "guildwright-sources",
+      "name": "guildmoot-sources",
       "dependencies": {
         "fast-xml-parser": "^5.12.1",
       },

@@ -70,7 +70,7 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
   if (data.schemaVersion !== 1) problems.push('schemaVersion must be 1')
 
   const bot = isObject(data.bot) ? data.bot : {}
-  assertUrl(problems, 'bot.url', bot.url ?? env.GUILDWRIGHT_URL ?? 'http://127.0.0.1:8790')
+  assertUrl(problems, 'bot.url', bot.url ?? env.GUILDMOOT_URL ?? 'http://127.0.0.1:8790')
   const tokenEnv = typeof bot.tokenEnv === 'string' ? bot.tokenEnv : undefined
   const token = (tokenEnv ? env[tokenEnv] : undefined) ?? (typeof bot.token === 'string' ? bot.token : '') ?? ''
   if (!token) problems.push('bot.token is required (use ${ANNOUNCE_TOKEN} or bot.tokenEnv)')
@@ -226,7 +226,7 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
   const config: SourcesConfig = {
     schemaVersion: 1,
     bot: {
-      url: String(bot.url ?? env.GUILDWRIGHT_URL ?? 'http://127.0.0.1:8790'),
+      url: String(bot.url ?? env.GUILDMOOT_URL ?? 'http://127.0.0.1:8790'),
       token,
       defaultChannelKey: typeof bot.defaultChannelKey === 'string' ? bot.defaultChannelKey : 'announcements',
       defaultKind: KINDS.has(bot.defaultKind as AnnouncementKind) ? (bot.defaultKind as AnnouncementKind) : 'announcement',

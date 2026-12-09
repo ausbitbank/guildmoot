@@ -177,7 +177,7 @@ export async function fetchRss(
   fetchImpl: typeof fetch = fetch,
 ): Promise<Announcement[]> {
   const response = await fetchImpl(source.url, {
-    headers: { 'user-agent': 'guildwright-sources/0.1', accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' },
+    headers: { 'user-agent': 'guildmoot-sources/0.1', accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' },
     signal: AbortSignal.timeout(15_000),
   })
   if (!response.ok) throw new Error(`RSS ${source.id}: HTTP ${response.status}`)

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "guildwright-reference",
+      "name": "guildmoot-reference",
       "dependencies": {
         "discord.js": "14.28.1",
       },

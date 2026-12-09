@@ -1,4 +1,4 @@
-# Guildwright
+# Guildmoot
 
 > Project-independent Discord server presets, moderation policy, anti-spam
 > playbooks, and a working Bun + discord.js reference bot.

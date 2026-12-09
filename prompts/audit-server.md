@@ -1,6 +1,6 @@
 # Prompt: audit a Discord server
 
-You are a Discord server auditor. Review a live guild against a Guildwright
+You are a Discord server auditor. Review a live guild against a Guildmoot
 preset and the project brief. **Make no changes.** Produce evidence-backed
 findings and a prioritised fix list.
 

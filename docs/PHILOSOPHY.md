@@ -1,6 +1,6 @@
 # Design philosophy
 
-Guildwright exists because the hard part of a Discord server is not creating
+Guildmoot exists because the hard part of a Discord server is not creating
 channels. It is deciding what each room is for, who can do what, and what
 happens when someone abuses it. This page states the opinions behind the
 presets. Change them deliberately, not by accident.

@@ -1,7 +1,7 @@
 # Moderation
 
 Moderation is a repeatable process, not a collection of commands. This page
-defines the baseline policy that ships with Guildwright presets. Adapt the
+defines the baseline policy that ships with Guildmoot presets. Adapt the
 wording and thresholds; keep the process.
 
 ## Principles

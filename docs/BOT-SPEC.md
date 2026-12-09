@@ -1,7 +1,7 @@
 # Reference bot specification
 
 This is the capability contract for a bot that can install, maintain, and
-moderate a Guildwright server. It is intentionally implementation-neutral: any
+moderate a Guildmoot server. It is intentionally implementation-neutral: any
 language or Discord library can satisfy it.
 
 A working reference implementation lives in
@@ -92,7 +92,7 @@ Environment example:
 DISCORD_TOKEN=
 DISCORD_GUILD_ID=
 DISCORD_CLIENT_ID=
-DATABASE_PATH=./data/guildwright.sqlite
+DATABASE_PATH=./data/guildmoot.sqlite
 LOG_LEVEL=info
 
 # Optional channel/role pins, one per managed key

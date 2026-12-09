@@ -1,5 +1,5 @@
 # Build from the repository root:
-#   docker build -f sources/Dockerfile -t guildwright-sources .
+#   docker build -f sources/Dockerfile -t guildmoot-sources .
 FROM oven/bun:1.4.4
 
 WORKDIR /app

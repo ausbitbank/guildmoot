@@ -7,7 +7,7 @@ services:
       - reference/.env
     environment:
       PRESET_PATH: /app/presets/oss-project/preset.json
-      DATABASE_PATH: /app/data/guildwright.sqlite
+      DATABASE_PATH: /app/data/guildmoot.sqlite
       HTTP_HOST: 0.0.0.0
       HTTP_PORT: 8790
     volumes:
@@ -24,7 +24,7 @@ services:
     env_file:
       - sources/.env
     environment:
-      GUILDWRIGHT_URL: http://bot:8790
+      GUILDMOOT_URL: http://bot:8790
       SOURCES_CONFIG: /app/sources.json
       SOURCES_DATABASE: /app/data/sources.sqlite
     volumes:

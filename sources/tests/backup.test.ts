@@ -8,7 +8,7 @@ import { backupDatabase, backupFileName, pruneBackups } from '../src/backup'
 const dirs: string[] = []
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'guildwright-sources-backup-'))
+  const dir = mkdtempSync(join(tmpdir(), 'guildmoot-sources-backup-'))
   dirs.push(dir)
   return dir
 }
@@ -52,7 +52,7 @@ describe('sources backup', () => {
       ['sources-old.sqlite', 4],
       ['sources-mid.sqlite', 3],
       ['sources-new.sqlite', 2],
-      ['guildwright-bot.sqlite', 1],
+      ['guildmoot-bot.sqlite', 1],
       ['notes.txt', 0],
     ] as const) {
       const path = join(dir, name)
@@ -60,7 +60,7 @@ describe('sources backup', () => {
       utimesSync(path, new Date(now - offset * 1000), new Date(now - offset * 1000))
     }
     expect(pruneBackups(dir, 2)).toEqual(['sources-old.sqlite'])
-    expect(existsSync(join(dir, 'guildwright-bot.sqlite'))).toBe(true)
+    expect(existsSync(join(dir, 'guildmoot-bot.sqlite'))).toBe(true)
     expect(existsSync(join(dir, 'notes.txt'))).toBe(true)
   })
 

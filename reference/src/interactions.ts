@@ -123,7 +123,7 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
     const uptime = Math.floor((Date.now() - ctx.startedAt) / 1000)
     const lockdown = ctx.store.get('moderation.lockdown')
     const embed = new EmbedBuilder()
-      .setTitle('Guildwright status')
+      .setTitle('Guildmoot status')
       .addFields(
         { name: 'Preset', value: `${ctx.loaded.preset.name} (\`${ctx.loaded.preset.id}\`)` },
         { name: 'Uptime', value: `${Math.floor(uptime / 3600)}h ${Math.floor((uptime % 3600) / 60)}m`, inline: true },
@@ -314,8 +314,8 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
 
   if (name === 'about') {
     const lines = [
-      `This server is running **Guildwright** with the **${ctx.loaded.preset.name}** preset.`,
-      'Guildwright is an open design kit for Discord communities: presets, moderation policy, and agent prompts.',
+      `This server is running **Guildmoot** with the **${ctx.loaded.preset.name}** preset.`,
+      'Guildmoot is an open design kit for Discord communities: presets, moderation policy, and agent prompts.',
     ]
     if (ctx.config.sourceUrl) lines.push(`Source: ${ctx.config.sourceUrl}`)
     await respond(interaction, lines.join('\n'))

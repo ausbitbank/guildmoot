@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://guildwright.dev/schema/preset.schema.json",
-  "title": "Guildwright server preset",
+  "$id": "https://raw.githubusercontent.com/ausbitbank/guildmoot/main/schema/preset.schema.json",
+  "title": "Guildmoot server preset",
   "description": "A portable description of a Discord server's structure, roles, safety policy, onboarding, and starter copy.",
   "type": "object",
   "additionalProperties": false,

@@ -101,7 +101,7 @@ export function loadConfig(env: Env = process.env): Config {
     guildId: required('DISCORD_GUILD_ID'),
     clientId: snowflake('DISCORD_CLIENT_ID', read('DISCORD_CLIENT_ID')),
     presetPath: read('PRESET_PATH') ?? defaultPresetPath(),
-    databasePath: read('DATABASE_PATH') ?? './data/guildwright.sqlite',
+    databasePath: read('DATABASE_PATH') ?? './data/guildmoot.sqlite',
     logLevel: (isLogLevel(logLevel) ? logLevel : 'info') as LogLevel,
     registerCommands: bool('REGISTER_COMMANDS', true),
     moderationEnabled: bool('MODERATION_ENABLED', true),

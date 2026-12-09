@@ -72,7 +72,7 @@ Still on the **Bot** page, find **Privileged Gateway Intents**.
 | Intent | Setting | Why |
 | --- | --- | --- |
 | **Server Members Intent** | On only if you set `JOIN_ALERTS_ENABLED=true` or the preset has `onboarding.welcomeDm: true` | Join alerts and welcome DMs |
-| **Message Content Intent** | **Off** | Guildwright does not read message content |
+| **Message Content Intent** | **Off** | Guildmoot does not read message content |
 | **Presence Intent** | **Off** | Not used |
 
 If you enable Server Members Intent, save the page. If Discord says your app
@@ -161,7 +161,7 @@ owner** can enable it.
 2. Open **Community** and click **Enable Community**.
 3. Follow the prompts. Choose a text channel you are happy to use for Discord
    system notices (you can change it later).
-4. Rules screening is optional. Guildwright posts its own rules.
+4. Rules screening is optional. Guildmoot posts its own rules.
 
 Do this **before** running setup if you can. If Community is off, the bot creates
 text channels instead of forums and announcement channels, and warns you. If you
@@ -181,8 +181,8 @@ at the bottom, the role menu will appear to work but assignments will fail.
 ## 9. Configure the bot
 
 ```bash
-git clone https://github.com/ausbitbank/guildwright.git
-cd guildwright/reference
+git clone https://github.com/ausbitbank/guildmoot.git
+cd guildmoot/reference
 bun install
 cp .env.example .env
 ```
@@ -300,7 +300,7 @@ likely cause.
 - Turn on 2FA for your Discord account and your server.
 - Keep the bot role above managed roles, below human admins.
 - Review the bot's permissions monthly.
-- Back up `reference/data/guildwright.sqlite` if you use the reference bot.
+- Back up `reference/data/guildmoot.sqlite` if you use the reference bot.
 - If the token leaks, reset it in the Developer Portal immediately.
 
 ## What you should have now
@@ -318,7 +318,7 @@ likely cause.
 If you want an agent to do the repository work, copy this into it:
 
 ```text
-Read the repository at https://github.com/ausbitbank/guildwright and follow its
+Read the repository at https://github.com/ausbitbank/guildmoot and follow its
 agent instructions. Set up a Discord server for [PROJECT]. Interview me for the
 missing facts, then install and verify it. Never print my token, never commit
 .env, and ask before any destructive change.

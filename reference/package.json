@@ -1,9 +1,9 @@
 {
-  "name": "guildwright-reference",
+  "name": "guildmoot-reference",
   "version": "0.2.1",
   "private": true,
   "type": "module",
-  "description": "Reference Guildwright bot: idempotent preset setup, role menus, moderation, and community workflows.",
+  "description": "Reference Guildmoot bot: idempotent preset setup, role menus, moderation, and community workflows.",
   "license": "MIT",
   "engines": {
     "bun": ">=1.4.0"

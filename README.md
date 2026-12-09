@@ -1,9 +1,9 @@
-# Guildwright
+# Guildmoot
 
 **Opinionated, portable presets for launching a Discord server that is actually
 usable — and a matching moderation and anti-spam playbook.**
 
-Guildwright is not a bot you install and forget. It is a design system for
+Guildmoot is not a bot you install and forget. It is a design system for
 community servers: a channel and permission model, a set of ready-to-use
 archetypes, moderation policy, starter copy, and agent prompts that can install
 or audit a server through the Discord API.
@@ -23,7 +23,7 @@ tools, with your own setup bot, or as a manual checklist in the Discord UI.
 compact index. Copy this prompt into your agent:
 
 ```text
-Read the repository at https://github.com/ausbitbank/guildwright and follow its
+Read the repository at https://github.com/ausbitbank/guildmoot and follow its
 agent instructions. Set up a Discord server for [PROJECT]. Interview me for the
 missing facts, then install and verify it. Never print my token, never commit
 .env, and ask before any destructive change.
@@ -48,7 +48,7 @@ Most new Discord servers fail the same way:
 - Announcements, support, and chat are mixed into one room.
 - The bot asks for every privileged intent because it was easier.
 
-Guildwright packages the decisions that take a server from "created" to
+Guildmoot packages the decisions that take a server from "created" to
 "coherent" — and the operating habits that keep it alive.
 
 ## What is in the box
@@ -206,7 +206,7 @@ Setup is a one-time event. [`docs/PLAYBOOK.md`](docs/PLAYBOOK.md) and
 10. **Automate the rhythm, not the personality.** The bot should handle
     reminders, routing, and safety — humans should do the talking.
 
-## What Guildwright deliberately does not do
+## What Guildmoot deliberately does not do
 
 - No tickets, music, economy, leveling, or engagement-farming features.
 - No raids on privacy: the design does not read message content.

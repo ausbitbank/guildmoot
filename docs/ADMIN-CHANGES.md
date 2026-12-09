@@ -1,7 +1,7 @@
 # Changing a live server
 
 What an operator may safely change in Discord by hand, what `/setup` will put
-back, and what will break. Read this before editing a server that Guildwright
+back, and what will break. Read this before editing a server that Guildmoot
 already manages.
 
 The short version: **the preset is the source of truth for managed entities.**

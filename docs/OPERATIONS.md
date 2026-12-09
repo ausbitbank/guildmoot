@@ -1,6 +1,6 @@
 # Operations
 
-Day-2 care for a Guildwright server. Setup is a moment; operations is the rest.
+Day-2 care for a Guildmoot server. Setup is a moment; operations is the rest.
 
 ## Ownership
 
@@ -79,11 +79,11 @@ services have the same command:
 cd reference && bun run backup
 cd sources   && bun run backup
 # or, with explicit paths:
-bun run backup --source=/var/lib/guildwright/guildwright.sqlite --out=/var/backups/guildwright --keep=14
-bun run backup --source=/var/lib/guildwright/sources.sqlite --out=/var/backups/guildwright --keep=14
+bun run backup --source=/var/lib/guildmoot/guildmoot.sqlite --out=/var/backups/guildmoot --keep=14
+bun run backup --source=/var/lib/guildmoot/sources.sqlite --out=/var/backups/guildmoot --keep=14
 ```
 
-Each run writes a timestamped copy (`guildwright-<timestamp>.sqlite` or
+Each run writes a timestamped copy (`guildmoot-<timestamp>.sqlite` or
 `sources-<timestamp>.sqlite`) and prunes older copies of its own prefix. The two
 prefixes are separate, so both services can share one backup directory. Both
 default to 14 copies and work while the service is running. Retain at least 14
@@ -100,7 +100,7 @@ Restore a sources copy:
 4. Start the service and check `/health` for queue counts.
 
 Restoring the bot database is the same pattern with `DATABASE_PATH` and
-`guildwright.sqlite*`.
+`guildmoot.sqlite*`.
 
 A restore drill:
 

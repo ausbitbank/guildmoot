@@ -15,7 +15,7 @@ Copy-paste prompts for agents. Use one at a time and keep the approval gate.
 ## The shortest useful prompt
 
 ```text
-Read the repository at https://github.com/ausbitbank/guildwright and follow its
+Read the repository at https://github.com/ausbitbank/guildmoot and follow its
 agent instructions. Set up a Discord server for [PROJECT]. Interview me for the
 missing facts, then install and verify it. Never print my token, never commit
 .env, and ask before any destructive change.

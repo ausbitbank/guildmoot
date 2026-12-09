@@ -128,7 +128,7 @@ export function buildAutoModRule(input: {
     actions,
     exemptRoles,
     enabled: spec.enabled !== false,
-    reason: 'Guildwright moderation policy',
+    reason: 'Guildmoot moderation policy',
   } as Parameters<Guild['autoModerationRules']['create']>[0]
 }
 
@@ -196,19 +196,19 @@ export class SetupService {
       if (spec.updatePermissions && allowed.length > 0) {
         const wanted = permissionBits(allowed)
         if (role.permissions.bitfield !== wanted) {
-          await role.setPermissions(wanted, 'Guildwright setup').catch((error: unknown) => {
+          await role.setPermissions(wanted, 'Guildmoot setup').catch((error: unknown) => {
             warnings.push(`Could not update permissions on "${spec.name}": ${String(error)}`)
           })
         }
       }
       if (role.color !== colorToInt(spec.color)) {
-        await role.setColor(colorToInt(spec.color), 'Guildwright setup').catch(() => null)
+        await role.setColor(colorToInt(spec.color), 'Guildmoot setup').catch(() => null)
       }
       if (role.mentionable !== (spec.mentionable ?? false)) {
-        await role.setMentionable(spec.mentionable ?? false, 'Guildwright setup').catch(() => null)
+        await role.setMentionable(spec.mentionable ?? false, 'Guildmoot setup').catch(() => null)
       }
       if (role.hoist !== (spec.hoist ?? false)) {
-        await role.setHoist(spec.hoist ?? false, 'Guildwright setup').catch(() => null)
+        await role.setHoist(spec.hoist ?? false, 'Guildmoot setup').catch(() => null)
       }
       this.store.setManaged('role', spec.key, role.id)
       reused.push(`role:${spec.name}`)
@@ -222,7 +222,7 @@ export class SetupService {
       permissions: bits,
       mentionable: spec.mentionable ?? false,
       hoist: spec.hoist ?? false,
-      reason: 'Guildwright setup',
+      reason: 'Guildmoot setup',
     })
     this.store.setManaged('role', spec.key, role.id)
     created.push(`role:${spec.name}`)
@@ -238,7 +238,7 @@ export class SetupService {
     for (const spec of this.preset.roles.filter((role) => role.kind === 'staff')) {
       const role = guild.roles.cache.get(this.store.managed('role', spec.key) ?? '')
       if (role && role.position < target) {
-        await role.setPosition(target, { reason: 'Guildwright setup' }).catch((error: unknown) => {
+        await role.setPosition(target, { reason: 'Guildmoot setup' }).catch((error: unknown) => {
           warnings.push(`Could not move "${spec.name}" above the ping roles: ${String(error)}`)
         })
       }
@@ -272,7 +272,7 @@ export class SetupService {
       if (existing.type !== ChannelType.GuildCategory) {
         warnings.push(`"${spec.name}" exists but is not a category; creating a new category.`)
       } else {
-        if (existing.name !== spec.name) await existing.setName(spec.name, 'Guildwright setup').catch(() => null)
+        if (existing.name !== spec.name) await existing.setName(spec.name, 'Guildmoot setup').catch(() => null)
         if (spec.staffOnly) {
           const staffRoleIds = await this.staffRoleIds()
           await existing.permissionOverwrites
@@ -282,7 +282,7 @@ export class SetupService {
                 botId: this.client.user!.id,
                 staffRoleIds,
               }),
-              'Guildwright setup',
+              'Guildmoot setup',
             )
             .catch(() => null)
         }
@@ -299,7 +299,7 @@ export class SetupService {
       permissionOverwrites: spec.staffOnly
         ? staffOverwrites({ everyoneId: guild.roles.everyone.id, botId: this.client.user!.id, staffRoleIds })
         : undefined,
-      reason: 'Guildwright setup',
+      reason: 'Guildmoot setup',
     })
     this.store.setManaged('category', spec.key, category.id)
     created.push(`category:${spec.name}`)
@@ -350,21 +350,21 @@ export class SetupService {
     if (existing) {
       const anyChannel = existing as any
       if (!envId && existing.name !== spec.name && typeof anyChannel.setName === 'function') {
-        await anyChannel.setName(spec.name, 'Guildwright setup').catch(() => null)
+        await anyChannel.setName(spec.name, 'Guildmoot setup').catch(() => null)
       }
       if (typeof anyChannel.setParent === 'function') {
         await anyChannel.setParent(categoryId, { lockPermissions: false }).catch(() => null)
       }
       if (typeof anyChannel.permissionOverwrites?.set === 'function') {
         await anyChannel.permissionOverwrites
-          .set(await this.channelOverwritesFor(guild, spec), 'Guildwright setup')
+          .set(await this.channelOverwritesFor(guild, spec), 'Guildmoot setup')
           .catch((error: unknown) => warnings.push(`Could not update permissions on #${spec.name}: ${String(error)}`))
       }
       if (spec.topic && typeof anyChannel.setTopic === 'function' && spec.type !== 'voice') {
-        await anyChannel.setTopic(spec.topic, 'Guildwright setup').catch(() => null)
+        await anyChannel.setTopic(spec.topic, 'Guildmoot setup').catch(() => null)
       }
       if (spec.slowmodeSeconds !== undefined && typeof anyChannel.setRateLimitPerUser === 'function') {
-        await anyChannel.setRateLimitPerUser(spec.slowmodeSeconds, 'Guildwright setup').catch(() => null)
+        await anyChannel.setRateLimitPerUser(spec.slowmodeSeconds, 'Guildmoot setup').catch(() => null)
       }
       if (spec.type === 'announcement' && existing.type === ChannelType.GuildText) {
         warnings.push(`#${spec.name} is a text channel. Enable Community and convert it to an announcement channel for crossposts.`)
@@ -384,7 +384,7 @@ export class SetupService {
       name: spec.name,
       parent: categoryId,
       permissionOverwrites: await this.channelOverwritesFor(guild, spec),
-      reason: 'Guildwright setup',
+      reason: 'Guildmoot setup',
       type: CHANNEL_TYPES[wantedType],
     }
     if (spec.topic && wantedType !== 'voice') options.topic = spec.topic
@@ -460,7 +460,7 @@ export class SetupService {
       const thread = await channel.threads.create({
         name: titleFromMarkdown(content, copyKey),
         message: { content: body },
-        reason: 'Guildwright starter content',
+        reason: 'Guildmoot starter content',
       })
       this.store.setManaged('starter', storeKey, thread.id)
       return
@@ -489,7 +489,7 @@ export class SetupService {
       if (category && category.type === ChannelType.GuildCategory) {
         const categoryChannel = category as CategoryChannel
         if (categoryChannel.position === index) continue
-        await categoryChannel.setPosition(index, { reason: 'Guildwright layout' }).catch((error: unknown) => {
+        await categoryChannel.setPosition(index, { reason: 'Guildmoot layout' }).catch((error: unknown) => {
           warnings.push(`Could not order category ${spec.name}: ${String(error)}`)
         })
       }
@@ -505,7 +505,7 @@ export class SetupService {
         if (channel && 'setPosition' in channel) {
           const guildChannel = channel as GuildChannel
           if (guildChannel.position === index) continue
-          await guildChannel.setPosition(index, { reason: 'Guildwright layout' }).catch((error: unknown) => {
+          await guildChannel.setPosition(index, { reason: 'Guildmoot layout' }).catch((error: unknown) => {
             warnings.push(`Could not order #${spec.name}: ${String(error)}`)
           })
         }
@@ -685,10 +685,10 @@ export class SetupService {
       all_members: GuildExplicitContentFilter.AllMembers,
     }[this.preset.server?.explicitContentFilter ?? 'all_members']
 
-    await guild.setVerificationLevel(verification, 'Guildwright moderation policy').catch((error: unknown) => {
+    await guild.setVerificationLevel(verification, 'Guildmoot moderation policy').catch((error: unknown) => {
       warnings.push(`Could not set verification level: ${String(error)}`)
     })
-    await guild.setExplicitContentFilter(explicit, 'Guildwright moderation policy').catch((error: unknown) => {
+    await guild.setExplicitContentFilter(explicit, 'Guildmoot moderation policy').catch((error: unknown) => {
       warnings.push(`Could not set explicit-content filter: ${String(error)}`)
     })
     results.push(`verification:${this.preset.server?.verificationLevel ?? 'medium'}`)

@@ -140,3 +140,19 @@ names to real mentions and warns about remaining `[PLACEHOLDERS]`.
 **Consequences.** Editing copy is a file edit, not a code change. Every preset
 must keep its copy in sync with its channel keys; the validator checks starters,
 and copy references are checked for stale names.
+
+## ADR-013 — The project is named Guildmoot
+
+**Context.** The previous name collided with three unrelated companies, a GitHub
+organisation, and an existing Discord access product. The `-wright` construction
+is also already used for the same community-building idea by another studio, and
+`Guild*` names compete with Guilded and GuildWard in this market.
+
+**Decision.** Guildmoot: *guild* is Discord's own word for a server, and a
+*moot* is an assembly that settles the rules. The name describes governance
+rather than decoration, which is what the kit actually sells.
+
+**Consequences.** The wordmark is one word, capital G. Derived identifiers are
+`guildmoot`, `GUILDMOOT_URL`, `guildmoot.sqlite`, and `guildmoot.service`. Do not
+abbreviate to initials. The `-wright` construction is retired: a future rename
+needs the same collision check, not a synonym swap.

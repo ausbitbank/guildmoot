@@ -165,7 +165,7 @@ export const commandBuilders = [
         ),
     ),
   new SlashCommandBuilder().setName('stats').setDescription('Show this week’s community activity'),
-  new SlashCommandBuilder().setName('about').setDescription('About Guildwright and this server’s preset'),
+  new SlashCommandBuilder().setName('about').setDescription('About Guildmoot and this server’s preset'),
 ]
 
 export function commandData() {

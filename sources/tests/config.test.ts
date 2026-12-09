@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { loadSourcesConfig } from '../src/config'
 
 function configFile(value: unknown): { path: string; dir: string } {
-  const dir = mkdtempSync(join(tmpdir(), 'guildwright-sources-'))
+  const dir = mkdtempSync(join(tmpdir(), 'guildmoot-sources-'))
   const path = join(dir, 'sources.json')
   writeFileSync(path, JSON.stringify(value))
   return { path, dir }

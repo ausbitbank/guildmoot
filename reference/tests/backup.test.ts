@@ -8,7 +8,7 @@ import { backupDatabase, backupFileName, pruneBackups } from '../src/backup'
 const dirs: string[] = []
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'guildwright-backup-'))
+  const dir = mkdtempSync(join(tmpdir(), 'guildmoot-backup-'))
   dirs.push(dir)
   return dir
 }
@@ -20,7 +20,7 @@ afterEach(() => {
 
 describe('backup', () => {
   test('names backups with a timestamp', () => {
-    expect(backupFileName(new Date('2026-12-09T10:11:12.000Z'))).toBe('guildwright-2026-12-09T10-11-12-000Z.sqlite')
+    expect(backupFileName(new Date('2026-12-09T10:11:12.000Z'))).toBe('guildmoot-2026-12-09T10-11-12-000Z.sqlite')
   })
 
   test('serializes a live database to a file', () => {
@@ -45,9 +45,9 @@ describe('backup', () => {
     const dir = tempDir()
     const now = Date.now()
     for (const [name, offset] of [
-      ['guildwright-old.sqlite', 3],
-      ['guildwright-mid.sqlite', 2],
-      ['guildwright-new.sqlite', 1],
+      ['guildmoot-old.sqlite', 3],
+      ['guildmoot-mid.sqlite', 2],
+      ['guildmoot-new.sqlite', 1],
       ['notes.txt', 0],
     ] as const) {
       const path = join(dir, name)
@@ -55,7 +55,7 @@ describe('backup', () => {
       utimesSync(path, new Date(now - offset * 1000), new Date(now - offset * 1000))
     }
     const removed = pruneBackups(dir, 2)
-    expect(removed).toEqual(['guildwright-old.sqlite'])
+    expect(removed).toEqual(['guildmoot-old.sqlite'])
     expect(existsSync(join(dir, 'notes.txt'))).toBe(true)
   })
 })

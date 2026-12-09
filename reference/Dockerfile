@@ -1,5 +1,5 @@
 # Build from the repository root so the preset folder is available:
-#   docker build -f reference/Dockerfile -t guildwright .
+#   docker build -f reference/Dockerfile -t guildmoot .
 FROM oven/bun:1.4.4
 
 WORKDIR /app
@@ -13,7 +13,7 @@ COPY presets ./presets
 WORKDIR /app/reference
 
 ENV PRESET_PATH=../presets/oss-project/preset.json
-ENV DATABASE_PATH=/app/data/guildwright.sqlite
+ENV DATABASE_PATH=/app/data/guildmoot.sqlite
 
 RUN mkdir -p /app/data
 
