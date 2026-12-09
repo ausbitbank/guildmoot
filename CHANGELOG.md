@@ -23,6 +23,9 @@ Onboarding and live-server polish.
 - RSS now understands nested `media:group` thumbnails and descriptions, used by
   YouTube feeds, and no longer repeats a title as the description.
 - Announcement embeds omit a description when it would only repeat the title.
+- The X adapter retries transient 404/429/5xx responses.
+- Added [field notes](docs/FIELD-NOTES.md) covering Discord previews, feed
+  parsing, moderation constraints, and migration checks.
 
 ## 0.3.1 — 2026-12-09
 

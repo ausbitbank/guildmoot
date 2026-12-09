@@ -14,6 +14,7 @@ Then choose a preset and run it.
 3. [Presets](../presets/) — five archetypes and how to customise them.
 4. [Preset reference](PRESET-REFERENCE.md) — every field in `preset.json`.
 5. [Architecture decisions](DECISIONS.md) — why the kit works this way.
+6. [Field notes](FIELD-NOTES.md) — hard-won constraints from a live server.
 
 ## Run the community
 
@@ -30,10 +31,10 @@ Then choose a preset and run it.
    and queue into the bot.
 3. [Bot specification](BOT-SPEC.md) — intents, permissions, data model, setup
    algorithm, commands, acceptance tests.
-3. [Agent prompts](AGENT-PROMPTS.md) — how to run the prompts safely.
-4. [Prompts](../prompts/) — install, audit, copy, AutoMod review, incident,
+4. [Agent prompts](AGENT-PROMPTS.md) — how to run the prompts safely.
+5. [Prompts](../prompts/) — install, audit, copy, AutoMod review, incident,
    launch.
-5. [Templates](../templates/) — server brief, moderation policy, incident note,
+6. [Templates](../templates/) — server brief, moderation policy, incident note,
    launch brief.
 
 ## Typical sequences

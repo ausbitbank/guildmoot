@@ -86,6 +86,18 @@ describe('X adapter', () => {
   test('fetchXProfile reports API errors', async () => {
     const failing = (async () =>
       new Response(JSON.stringify({ code: 404, message: 'Not found' }), { status: 200 })) as unknown as typeof fetch
-    await expect(fetchXProfile(source, failing)).rejects.toThrow('Not found')
+    await expect(fetchXProfile(source, failing, 0)).rejects.toThrow('Not found')
+  })
+
+  test('retries a transient 404', async () => {
+    let calls = 0
+    const flaky = (async () => {
+      calls += 1
+      if (calls === 1) return new Response('nope', { status: 404 })
+      return new Response(JSON.stringify(payload), { status: 200 })
+    }) as unknown as typeof fetch
+    const items = await fetchXProfile(source, flaky, 0)
+    expect(calls).toBe(2)
+    expect(items).toHaveLength(2)
   })
 })

@@ -116,15 +116,35 @@ export function parseXProfile(payload: unknown, source: XSource): Announcement[]
 export async function fetchXProfile(
   source: XSource,
   fetchImpl: typeof fetch = fetch,
+  retryDelayMs = 500,
 ): Promise<Announcement[]> {
-  const response = await fetchImpl(endpointFor(source), {
-    headers: { 'user-agent': 'guildwright-sources/0.2', accept: 'application/json' },
-    signal: AbortSignal.timeout(15_000),
-  })
-  if (!response.ok) throw new Error(`X ${source.id}: HTTP ${response.status}`)
-  const payload = (await response.json()) as XProfileResponse
-  if (typeof payload.code === 'number' && payload.code !== 200) {
-    throw new Error(`X ${source.id}: ${payload.message ?? `code ${payload.code}`}`)
+  const endpoint = endpointFor(source)
+  let lastError: Error | undefined
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetchImpl(endpoint, {
+        headers: { 'user-agent': 'guildwright-sources/0.2', accept: 'application/json' },
+        signal: AbortSignal.timeout(15_000),
+      })
+      // FxTwitter occasionally returns a transient 404 for a profile that
+      // resolves on the next request. Retry the statuses it hands back.
+      if (response.status === 404 || response.status === 429 || response.status >= 500) {
+        lastError = new Error(`X ${source.id}: HTTP ${response.status}`)
+      } else if (!response.ok) {
+        throw new Error(`X ${source.id}: HTTP ${response.status}`)
+      } else {
+        const payload = (await response.json()) as XProfileResponse
+        if (typeof payload.code === 'number' && payload.code !== 200) {
+          throw new Error(`X ${source.id}: ${payload.message ?? `code ${payload.code}`}`)
+        }
+        return parseXProfile(payload, source)
+      }
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error))
+    }
+    if (attempt < 2 && retryDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs * 2 ** attempt))
+    }
   }
-  return parseXProfile(payload, source)
+  throw lastError ?? new Error(`X ${source.id}: request failed`)
 }
