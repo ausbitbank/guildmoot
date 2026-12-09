@@ -1,0 +1,269 @@
+{
+  "$schema": "../../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "id": "small-team",
+  "name": "Small team",
+  "description": "A private or semi-private server for a product team. Lightweight onboarding, clear working channels, an incident surface, and moderation that stays out of the way.",
+  "risk": "low",
+  "useWhen": [
+    "The server is primarily for a team, not a public audience",
+    "You need channels for build, design, releases, and incidents",
+    "You want safety defaults without a heavy verification gate"
+  ],
+  "avoidWhen": [
+    "The server is public and high-traffic",
+    "You need community support forums at scale"
+  ],
+  "server": {
+    "communityRecommended": false,
+    "welcomeScreen": false,
+    "verificationLevel": "low",
+    "explicitContentFilter": "members_without_roles",
+    "description": "A small product team: build, design, releases, and incidents."
+  },
+  "categories": [
+    { "key": "team", "name": "🏠 Team", "purpose": "Start here, general chat, and social." },
+    { "key": "product", "name": "🛠 Product", "purpose": "Build, design, roadmap, and releases." },
+    { "key": "ops", "name": "⚙️ Operations", "purpose": "Alerts, incidents, and bot commands." },
+    { "key": "staff", "name": "🔒 Leadership", "purpose": "Private planning and moderation.", "staffOnly": true }
+  ],
+  "roles": [
+    {
+      "key": "admin",
+      "name": "Admin",
+      "kind": "staff",
+      "color": "#cf222e",
+      "description": "Server administration",
+      "permissions": ["ManageGuild", "ManageChannels", "ManageRoles", "ManageMessages", "ModerateMembers", "ManageThreads", "ViewAuditLog", "PinMessages"],
+      "updatePermissions": true,
+      "staff": true
+    },
+    {
+      "key": "oncall",
+      "name": "On-call",
+      "kind": "ping",
+      "color": "#d29922",
+      "description": "Incident and deploy alerts",
+      "mentionable": true,
+      "selfServe": { "menu": "ping", "emoji": "📟", "description": "Incident and deploy alerts" }
+    },
+    {
+      "key": "engineer",
+      "name": "Engineer",
+      "kind": "interest",
+      "color": "#2f81f7",
+      "description": "Builds and ships the product",
+      "selfServe": { "menu": "interest", "emoji": "🧑‍💻", "description": "Builds and ships the product" }
+    },
+    {
+      "key": "designer",
+      "name": "Designer",
+      "kind": "interest",
+      "color": "#bf3989",
+      "description": "Product and visual design",
+      "selfServe": { "menu": "interest", "emoji": "🎨", "description": "Product and visual design" }
+    },
+    {
+      "key": "contractor",
+      "name": "Contractor",
+      "kind": "member",
+      "color": "#0b7285",
+      "description": "Scoped access to product rooms"
+    }
+  ],
+  "channels": [
+    {
+      "key": "welcome",
+      "name": "start-here",
+      "type": "text",
+      "category": "team",
+      "access": "read-only",
+      "topic": "Start here: how we work, where things live, and how to pick roles.",
+      "starters": ["welcome", "rules"]
+    },
+    {
+      "key": "general",
+      "name": "general",
+      "type": "text",
+      "category": "team",
+      "access": "open",
+      "topic": "Team chat. Keep decisions in the relevant project channel so they are findable."
+    },
+    {
+      "key": "watercooler",
+      "name": "watercooler",
+      "type": "text",
+      "category": "team",
+      "access": "open",
+      "topic": "Non-work chat: music, food, weekend plans, and the occasional pet photo."
+    },
+    {
+      "key": "dev",
+      "name": "dev",
+      "type": "text",
+      "category": "product",
+      "access": "open",
+      "topic": "Implementation talk: architecture, reviews, testing, and blockers."
+    },
+    {
+      "key": "design",
+      "name": "design",
+      "type": "text",
+      "category": "product",
+      "access": "open",
+      "topic": "Product and visual design: flows, mocks, copy, and critique."
+    },
+    {
+      "key": "roadmap",
+      "name": "roadmap",
+      "type": "text",
+      "category": "product",
+      "access": "read-only",
+      "topic": "What we are building next and why. Updated weekly."
+    },
+    {
+      "key": "releases",
+      "name": "releases",
+      "type": "text",
+      "category": "product",
+      "access": "read-only",
+      "topic": "What shipped, with links to the change and the owner."
+    },
+    {
+      "key": "contractors",
+      "name": "contractors",
+      "type": "text",
+      "category": "product",
+      "access": "member",
+      "memberRole": "contractor",
+      "topic": "Scoped work and handoffs for contractors."
+    },
+    {
+      "key": "alerts",
+      "name": "alerts",
+      "type": "text",
+      "category": "ops",
+      "access": "read-only",
+      "topic": "Deploy, CI, and uptime alerts. One line per event; investigate in #incidents."
+    },
+    {
+      "key": "incidents",
+      "name": "incidents",
+      "type": "text",
+      "category": "ops",
+      "access": "staff",
+      "topic": "Active incidents, timelines, and follow-ups. Staff only."
+    },
+    {
+      "key": "bot",
+      "name": "bot",
+      "type": "text",
+      "category": "ops",
+      "access": "read-only",
+      "topic": "Bot commands and role preferences."
+    },
+    {
+      "key": "leadership",
+      "name": "leadership",
+      "type": "text",
+      "category": "staff",
+      "access": "staff",
+      "topic": "Hiring, planning, and sensitive decisions. Staff only."
+    },
+    {
+      "key": "modlog",
+      "name": "mod-log",
+      "type": "text",
+      "category": "staff",
+      "access": "staff",
+      "topic": "Moderation actions and join alerts. Staff only."
+    }
+  ],
+  "onboarding": {
+    "welcomeChannel": "welcome",
+    "rulesChannel": "welcome",
+    "roleMenuChannel": "welcome",
+    "pingMenu": true,
+    "interestMenu": true,
+    "welcomeDm": false,
+    "rulesScreening": false
+  },
+  "automod": {
+    "enabled": true,
+    "modlogChannel": "modlog",
+    "rules": [
+      {
+        "key": "spam",
+        "name": "Spam",
+        "trigger": "spam",
+        "actions": ["block", "alert"],
+        "customMessage": "That looks like spam. If this is a mistake, ask an admin.",
+        "rationale": "Protects a private server if an invite leaks.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "mention-spam",
+        "name": "Mention spam",
+        "trigger": "mention-spam",
+        "actions": ["block", "timeout", "alert"],
+        "mentionLimit": 8,
+        "raidProtection": true,
+        "timeoutSeconds": 600,
+        "customMessage": "Too many mentions in one message. Ping only the people who need it.",
+        "rationale": "A loose limit for normal team coordination.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "invite-links",
+        "name": "Invite links",
+        "trigger": "keyword",
+        "actions": ["block", "alert"],
+        "keywords": ["discord.gg/", "discord.com/invite/"],
+        "regexes": ["(?i)(discord\\.gg|discord\\.com/invite)/\\S+"],
+        "customMessage": "Invite links are blocked here. Ask an admin if you need to share one.",
+        "rationale": "Stops leaked-invite spam.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "slurs",
+        "name": "Slurs and sexual content",
+        "trigger": "keyword-preset",
+        "presets": ["slurs", "sexual-content"],
+        "actions": ["block", "alert"],
+        "customMessage": "That message contains content we do not allow here.",
+        "rationale": "Baseline safety even in a private team.",
+        "falsePositiveRisk": "low"
+      }
+    ]
+  },
+  "commands": [
+    { "name": "setup", "audience": "staff", "permission": "ManageGuild", "description": "Reconcile the preset into the server" },
+    { "name": "status", "audience": "staff", "permission": "ManageGuild", "description": "Show bot health and queue depth" },
+    { "name": "roles", "audience": "staff", "permission": "ManageGuild", "description": "Repost the role menu" },
+    { "name": "help", "audience": "everyone", "description": "Where things live and how to get access" },
+    { "name": "rules", "audience": "everyone", "description": "Show the team agreements" },
+    { "name": "report", "audience": "everyone", "description": "Privately report a problem to admins" },
+    { "name": "warn", "audience": "staff", "permission": "ModerateMembers", "description": "Warn a member and log it" },
+    { "name": "timeout", "audience": "staff", "permission": "ModerateMembers", "description": "Time out a member" },
+    { "name": "purge", "audience": "staff", "permission": "ManageMessages", "description": "Delete recent messages" },
+    { "name": "lockdown", "audience": "staff", "permission": "ManageChannels", "description": "Pause posting in an emergency" },
+    { "name": "unlock", "audience": "staff", "permission": "ManageChannels", "description": "Restore posting" },
+    { "name": "about", "audience": "everyone", "description": "What the bot does" }
+  ],
+  "cadence": [
+    { "when": "Monday", "action": "Update #roadmap with the week's priorities." },
+    { "when": "Friday", "action": "Post what shipped in #releases." },
+    { "when": "Anytime", "action": "Open an incident note in #incidents when alerts fire." }
+  ],
+  "copy": {
+    "welcome": "copy/welcome.md",
+    "rules": "copy/rules.md",
+    "help": "copy/help.md",
+    "roles": "copy/roles.md",
+    "topics": "copy/topics.md"
+  },
+  "notes": [
+    "This preset keeps onboarding light; do not add verification unless the invite leaks.",
+    "Contractors get a member role and scoped channels, not staff access."
+  ]
+}

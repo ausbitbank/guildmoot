@@ -1,0 +1,23 @@
+# Secrets and local state
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+data/
+.privacy-denylist
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+.next/
+.turbo/
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

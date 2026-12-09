@@ -1,0 +1,362 @@
+{
+  "$schema": "../../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "id": "token-community",
+  "name": "Token community",
+  "description": "A public server for a token, protocol, or on-chain project. Designed for a high scam and raid pressure: strong safety defaults, a security education surface, and alert-only handling of legitimate security vocabulary.",
+  "risk": "high",
+  "useWhen": [
+    "The community discusses wallets, keys, or transactions",
+    "Impersonation and phishing are likely from day one",
+    "You need a credible, calm security channel"
+  ],
+  "avoidWhen": [
+    "You cannot staff reports and scam alerts during most timezones",
+    "The project has no real product or documentation to point to"
+  ],
+  "server": {
+    "communityRecommended": true,
+    "welcomeScreen": true,
+    "verificationLevel": "highest",
+    "explicitContentFilter": "all_members",
+    "description": "A token project community with strong scam defence and clear security guidance."
+  },
+  "categories": [
+    { "key": "updates", "name": "📣 Updates", "purpose": "Announcements, releases, and events." },
+    { "key": "community", "name": "💬 Community", "purpose": "Conversation and member work." },
+    { "key": "support", "name": "🛟 Support", "purpose": "Product help and suggestions." },
+    { "key": "security", "name": "🛡️ Security", "purpose": "Scam education and verified alerts." },
+    { "key": "staff", "name": "🔒 Staff", "purpose": "Reports, moderation, and incidents.", "staffOnly": true }
+  ],
+  "roles": [
+    {
+      "key": "moderator",
+      "name": "Moderator",
+      "kind": "staff",
+      "color": "#1f883d",
+      "description": "Staff access and moderation tools",
+      "permissions": ["ManageMessages", "ModerateMembers", "ManageThreads", "ViewAuditLog", "PinMessages"],
+      "updatePermissions": true,
+      "staff": true
+    },
+    {
+      "key": "announcements",
+      "name": "Announcements",
+      "kind": "ping",
+      "color": "#2f81f7",
+      "description": "Official announcements only",
+      "mentionable": true,
+      "selfServe": { "menu": "ping", "emoji": "📣", "description": "Official announcements only" }
+    },
+    {
+      "key": "events",
+      "name": "Events",
+      "kind": "ping",
+      "color": "#d29922",
+      "description": "AMAs, governance calls, and launches",
+      "mentionable": true,
+      "selfServe": { "menu": "ping", "emoji": "📅", "description": "AMAs and governance calls" }
+    },
+    {
+      "key": "holder",
+      "name": "Holder",
+      "kind": "member",
+      "color": "#0b7285",
+      "description": "Access to holder-only rooms"
+    },
+    {
+      "key": "builder",
+      "name": "Builder",
+      "kind": "interest",
+      "color": "#6f42c1",
+      "description": "Developers and integrators",
+      "selfServe": { "menu": "interest", "emoji": "🧑‍💻", "description": "Developers and integrators" }
+    },
+    {
+      "key": "trader",
+      "name": "Trader",
+      "kind": "interest",
+      "color": "#d29922",
+      "description": "Markets and liquidity",
+      "selfServe": { "menu": "interest", "emoji": "📈", "description": "Markets and liquidity" }
+    },
+    {
+      "key": "researcher",
+      "name": "Researcher",
+      "kind": "interest",
+      "color": "#0b7285",
+      "description": "Governance and protocol research",
+      "selfServe": { "menu": "interest", "emoji": "🔬", "description": "Governance and research" }
+    }
+  ],
+  "channels": [
+    {
+      "key": "announcements",
+      "name": "announcements",
+      "type": "announcement",
+      "category": "updates",
+      "access": "read-only",
+      "topic": "Official announcements only. Follow this channel to crosspost. Never trust a DM claiming to be staff."
+    },
+    {
+      "key": "changelog",
+      "name": "changelog",
+      "type": "text",
+      "category": "updates",
+      "access": "read-only",
+      "topic": "Product releases and protocol changes with links to canonical notes."
+    },
+    {
+      "key": "events",
+      "name": "events",
+      "type": "text",
+      "category": "updates",
+      "access": "read-only",
+      "topic": "AMAs, governance calls, and launches. Times are UTC unless stated."
+    },
+    {
+      "key": "welcome",
+      "name": "welcome",
+      "type": "text",
+      "category": "community",
+      "access": "read-only",
+      "topic": "Start here: official links, safety rules, and role selection.",
+      "starters": ["welcome"]
+    },
+    {
+      "key": "rules",
+      "name": "rules",
+      "type": "text",
+      "category": "community",
+      "access": "read-only",
+      "topic": "The short version: be decent, verify links, never share secrets, no price shilling.",
+      "starters": ["rules"]
+    },
+    {
+      "key": "introductions",
+      "name": "introductions",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "Introduce yourself: what you build, research, or want to learn. Never post wallet details."
+    },
+    {
+      "key": "general",
+      "name": "general",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "General chat. No price shilling, referral links, or unsolicited DMs.",
+      "slowmodeSeconds": 10
+    },
+    {
+      "key": "showcase",
+      "name": "showcase",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "Share what you built with the protocol. One link and context; no referral codes."
+    },
+    {
+      "key": "help",
+      "name": "help",
+      "type": "forum",
+      "category": "support",
+      "access": "open",
+      "topic": "Ask a product question. Never post a seed phrase, private key, or wallet export.",
+      "forumTags": ["question", "solved", "bug", "wallet", "transaction"],
+      "starters": ["help"]
+    },
+    {
+      "key": "suggestions",
+      "name": "suggestions",
+      "type": "forum",
+      "category": "support",
+      "access": "open",
+      "topic": "Suggest a product or governance improvement. Describe the problem first.",
+      "forumTags": ["idea", "planned", "shipped", "declined"],
+      "starters": ["suggestions"]
+    },
+    {
+      "key": "security",
+      "name": "security",
+      "type": "text",
+      "category": "security",
+      "access": "read-only",
+      "topic": "How to verify official links and avoid scams. Staff will never DM first or ask for keys.",
+      "starters": ["security"]
+    },
+    {
+      "key": "scam-watch",
+      "name": "scam-watch",
+      "type": "text",
+      "category": "security",
+      "access": "read-only",
+      "topic": "Verified scam alerts from staff. Report sightings with /report; do not post suspicious links here."
+    },
+    {
+      "key": "modlog",
+      "name": "mod-log",
+      "type": "text",
+      "category": "staff",
+      "access": "staff",
+      "topic": "AutoMod alerts, scam reports, and moderator actions. Staff only."
+    },
+    {
+      "key": "staffchat",
+      "name": "staff-chat",
+      "type": "text",
+      "category": "staff",
+      "access": "staff",
+      "topic": "Reports, appeals, incidents, and official-link changes. Staff only."
+    }
+  ],
+  "onboarding": {
+    "welcomeChannel": "welcome",
+    "rulesChannel": "rules",
+    "roleMenuChannel": "welcome",
+    "pingMenu": true,
+    "interestMenu": true,
+    "welcomeDm": false,
+    "rulesScreening": true
+  },
+  "automod": {
+    "enabled": true,
+    "modlogChannel": "modlog",
+    "rules": [
+      {
+        "key": "spam",
+        "name": "Spam",
+        "trigger": "spam",
+        "actions": ["block", "alert"],
+        "customMessage": "That looks like spam. Slow down; if you need help, post in #help.",
+        "rationale": "Discord duplicate and rate detection.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "mention-spam",
+        "name": "Mention spam",
+        "trigger": "mention-spam",
+        "actions": ["block", "timeout", "alert"],
+        "mentionLimit": 4,
+        "raidProtection": true,
+        "timeoutSeconds": 900,
+        "customMessage": "Too many mentions. Ping only the person who needs it.",
+        "rationale": "Mention floods are a common raid tactic in finance communities.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "slurs",
+        "name": "Slurs and sexual content",
+        "trigger": "keyword-preset",
+        "presets": ["slurs", "sexual-content"],
+        "actions": ["block", "alert"],
+        "customMessage": "That message contains content we do not allow here.",
+        "rationale": "Baseline public-server safety.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "invite-links",
+        "name": "Invite links",
+        "trigger": "keyword",
+        "actions": ["block", "alert"],
+        "keywords": ["discord.gg/", "discord.com/invite/"],
+        "regexes": ["(?i)(discord\\.gg|discord\\.com/invite)/\\S+"],
+        "customMessage": "Invite links are not allowed here. Ask a moderator before sharing a community.",
+        "rationale": "Prevents invite spam and impersonation servers.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "scam-phrases",
+        "name": "Wallet and giveaway scams",
+        "trigger": "keyword",
+        "actions": ["block", "timeout", "alert"],
+        "keywords": [
+          "validate your wallet",
+          "wallet validation",
+          "sync your wallet",
+          "connect your wallet to claim",
+          "double your crypto",
+          "guaranteed profit",
+          "free nitro"
+        ],
+        "regexes": [
+          "(?i)validate\\s+(your\\s+)?wallet",
+          "(?i)connect\\s+(your\\s+)?wallet\\s+to\\s+claim"
+        ],
+        "timeoutSeconds": 900,
+        "customMessage": "That looks like a wallet scam. Staff will never ask you to validate, sync, or connect a wallet to claim rewards.",
+        "rationale": "High-confidence phrases used by drainers and fake support accounts.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "security-vocabulary",
+        "name": "Security vocabulary",
+        "trigger": "keyword",
+        "actions": ["alert"],
+        "keywords": ["seed phrase", "private key", "recovery phrase", "secret recovery phrase"],
+        "regexes": ["(?i)seed\\s+phrase", "(?i)private\\s+key", "(?i)recovery\\s+phrase"],
+        "rationale": "The community must be able to warn people. Alert a human; never block or time out.",
+        "falsePositiveRisk": "high"
+      },
+      {
+        "key": "scam-profiles",
+        "name": "Scam profiles",
+        "trigger": "member-profile",
+        "actions": ["block-member-interaction", "alert"],
+        "keywords": ["crypto giveaway", "free nitro", "dm me for", "airdrop claim"],
+        "regexes": ["(?i)crypto\\s+giveaway", "(?i)free\\s+nitro"],
+        "rationale": "Stops advertising bots before they post.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "impersonation-profiles",
+        "name": "Impersonation profiles",
+        "trigger": "member-profile",
+        "actions": ["alert"],
+        "keywords": ["official support", "support team", "admin help", "customer service"],
+        "rationale": "Impersonation is common. Alert staff to review; do not auto-block a legitimate bio.",
+        "falsePositiveRisk": "high"
+      }
+    ]
+  },
+  "commands": [
+    { "name": "setup", "audience": "staff", "permission": "ManageGuild", "description": "Reconcile the preset into the server" },
+    { "name": "status", "audience": "staff", "permission": "ManageGuild", "description": "Show bot health and queue depth" },
+    { "name": "roles", "audience": "staff", "permission": "ManageGuild", "description": "Repost the role menu" },
+    { "name": "help", "audience": "everyone", "description": "Official links and safety guidance" },
+    { "name": "rules", "audience": "everyone", "description": "Show the short rules summary" },
+    { "name": "report", "audience": "everyone", "description": "Privately report a scam or member" },
+    { "name": "appeal", "audience": "everyone", "description": "Ask for a moderation review" },
+    { "name": "solved", "audience": "thread-owner", "description": "Mark a help thread solved" },
+    { "name": "suggestion", "audience": "staff", "permission": "ManageThreads", "description": "Move a suggestion through statuses" },
+    { "name": "warn", "audience": "staff", "permission": "ModerateMembers", "description": "Warn a member and log it" },
+    { "name": "warnings", "audience": "staff", "permission": "ModerateMembers", "description": "Show a member's warnings" },
+    { "name": "timeout", "audience": "staff", "permission": "ModerateMembers", "description": "Time out a member" },
+    { "name": "purge", "audience": "staff", "permission": "ManageMessages", "description": "Delete recent messages" },
+    { "name": "lockdown", "audience": "staff", "permission": "ManageChannels", "description": "Pause posting during a raid" },
+    { "name": "unlock", "audience": "staff", "permission": "ManageChannels", "description": "Restore posting" },
+    { "name": "announce", "audience": "staff", "permission": "ManageGuild", "description": "Post a verified announcement" },
+    { "name": "about", "audience": "everyone", "description": "What the bot does" }
+  ],
+  "cadence": [
+    { "when": "Monday", "action": "Post the weekly update and one security reminder." },
+    { "when": "Release day", "action": "Post the changelog and official links; update #security if links changed." },
+    { "when": "Weekly", "action": "Review #scam-watch and the AutoMod alert queue." },
+    { "when": "Daily", "action": "Answer support threads and check reports." }
+  ],
+  "copy": {
+    "welcome": "copy/welcome.md",
+    "rules": "copy/rules.md",
+    "security": "copy/security.md",
+    "help": "copy/help.md",
+    "suggestions": "copy/suggestions.md",
+    "roles": "copy/roles.md",
+    "topics": "copy/topics.md"
+  },
+  "notes": [
+    "Publish the canonical link list once, pin it, and link to it from every safety post.",
+    "Never publish a wallet address without verifying it against a second source.",
+    "Keep the security vocabulary rule alert-only. Blocking 'seed phrase' breaks the community's ability to warn people."
+  ]
+}

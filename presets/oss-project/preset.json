@@ -1,0 +1,349 @@
+{
+  "$schema": "../../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "id": "oss-project",
+  "name": "Open-source project",
+  "description": "A public server for an open-source app, library, or developer tool. Broadcast releases, keep support findable, and give contributors a room to talk shop.",
+  "risk": "medium",
+  "useWhen": [
+    "You ship code in public and want release notes to reach users",
+    "Support questions are currently lost in chat or issue trackers",
+    "Contributors need a low-friction place to coordinate"
+  ],
+  "avoidWhen": [
+    "The project has no public releases or activity yet",
+    "You cannot staff a support forum"
+  ],
+  "server": {
+    "communityRecommended": true,
+    "welcomeScreen": true,
+    "verificationLevel": "medium",
+    "explicitContentFilter": "all_members",
+    "description": "An open-source project community: releases, support, and contributor chat."
+  },
+  "categories": [
+    { "key": "updates", "name": "📣 Updates", "purpose": "Broadcast only: releases, announcements, changelog." },
+    { "key": "community", "name": "💬 Community", "purpose": "Belonging and conversation." },
+    { "key": "support", "name": "🛟 Support", "purpose": "Questions and feature requests with a resolvable lifecycle." },
+    { "key": "development", "name": "⚙️ Development", "purpose": "Build activity and contributor chat." },
+    { "key": "staff", "name": "🔒 Staff", "purpose": "Moderation, incidents, and planning.", "staffOnly": true }
+  ],
+  "roles": [
+    {
+      "key": "maintainer",
+      "name": "Maintainer",
+      "kind": "staff",
+      "color": "#1f883d",
+      "description": "Staff access and moderation tools",
+      "permissions": ["ManageMessages", "ModerateMembers", "ManageThreads", "ViewAuditLog", "PinMessages"],
+      "updatePermissions": true,
+      "staff": true
+    },
+    {
+      "key": "releases",
+      "name": "Releases",
+      "kind": "ping",
+      "color": "#2f81f7",
+      "description": "New versions and changelogs",
+      "mentionable": true,
+      "selfServe": { "menu": "ping", "emoji": "🚀", "description": "New versions and changelogs" }
+    },
+    {
+      "key": "updates",
+      "name": "Project updates",
+      "kind": "ping",
+      "color": "#6f42c1",
+      "description": "Announcements and roadmap notes",
+      "mentionable": true,
+      "selfServe": { "menu": "ping", "emoji": "📣", "description": "Announcements and roadmap notes" }
+    },
+    {
+      "key": "events",
+      "name": "Events",
+      "kind": "ping",
+      "color": "#d29922",
+      "description": "Demos, office hours, and community calls",
+      "mentionable": true,
+      "selfServe": { "menu": "ping", "emoji": "📅", "description": "Demos and community calls" }
+    },
+    {
+      "key": "developer",
+      "name": "Developer",
+      "kind": "interest",
+      "color": "#2f81f7",
+      "description": "Building with or contributing to the project",
+      "selfServe": { "menu": "interest", "emoji": "🧑‍💻", "description": "Building with or contributing" }
+    },
+    {
+      "key": "designer",
+      "name": "Designer",
+      "kind": "interest",
+      "color": "#bf3989",
+      "description": "Product, UX, and visual design",
+      "selfServe": { "menu": "interest", "emoji": "🎨", "description": "Product and visual design" }
+    },
+    {
+      "key": "contributor",
+      "name": "Contributor",
+      "kind": "member",
+      "color": "#0b7285",
+      "description": "Access to contributor-only rooms"
+    }
+  ],
+  "channels": [
+    {
+      "key": "announcements",
+      "name": "announcements",
+      "type": "announcement",
+      "category": "updates",
+      "access": "read-only",
+      "topic": "Project announcements and important news. Follow this channel to crosspost updates."
+    },
+    {
+      "key": "releases",
+      "name": "releases",
+      "type": "text",
+      "category": "updates",
+      "access": "read-only",
+      "topic": "Version releases and changelogs with links to the canonical notes."
+    },
+    {
+      "key": "welcome",
+      "name": "welcome",
+      "type": "text",
+      "category": "community",
+      "access": "read-only",
+      "topic": "Start here: what this project is, where to read, and how to pick roles.",
+      "starters": ["welcome"]
+    },
+    {
+      "key": "rules",
+      "name": "rules",
+      "type": "text",
+      "category": "community",
+      "access": "read-only",
+      "topic": "The short version: be decent, keep support in #help, never share secrets.",
+      "starters": ["rules"]
+    },
+    {
+      "key": "introductions",
+      "name": "introductions",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "Introduce yourself: what you build, what brought you here, and what you want to learn."
+    },
+    {
+      "key": "general",
+      "name": "general",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "General project chat. Keep support questions in #help so answers stay findable."
+    },
+    {
+      "key": "showcase",
+      "name": "showcase",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "Share what you built with or on the project. Screenshots, links, and context welcome."
+    },
+    {
+      "key": "help",
+      "name": "help",
+      "type": "forum",
+      "category": "support",
+      "access": "open",
+      "topic": "Ask a question and mark the answer. Include what you expected, what happened, and any error text without secrets.",
+      "forumTags": ["question", "solved", "bug", "how-to"],
+      "starters": ["help"]
+    },
+    {
+      "key": "suggestions",
+      "name": "feature-requests",
+      "type": "forum",
+      "category": "support",
+      "access": "open",
+      "topic": "Suggest a feature or vote on one. Describe the problem first, then the change you want.",
+      "forumTags": ["idea", "planned", "shipped", "declined"],
+      "starters": ["suggestions"]
+    },
+    {
+      "key": "devchat",
+      "name": "dev-chat",
+      "type": "text",
+      "category": "development",
+      "access": "open",
+      "topic": "Implementation talk: architecture, APIs, testing, and the next workstream."
+    },
+    {
+      "key": "github",
+      "name": "repository-activity",
+      "type": "text",
+      "category": "development",
+      "access": "read-only",
+      "topic": "Commits, pull requests, and issues from the project repository."
+    },
+    {
+      "key": "bot",
+      "name": "bot",
+      "type": "text",
+      "category": "development",
+      "access": "read-only",
+      "topic": "Bot commands, status, and role preferences. The pinned menu is the only thing you need here."
+    },
+    {
+      "key": "beta",
+      "name": "beta",
+      "type": "text",
+      "category": "development",
+      "access": "member",
+      "memberRole": "contributor",
+      "topic": "Early builds and contributor coordination. Ask a maintainer for access."
+    },
+    {
+      "key": "modlog",
+      "name": "mod-log",
+      "type": "text",
+      "category": "staff",
+      "access": "staff",
+      "topic": "AutoMod alerts and moderator actions. Staff only."
+    },
+    {
+      "key": "staffchat",
+      "name": "staff-chat",
+      "type": "text",
+      "category": "staff",
+      "access": "staff",
+      "topic": "Planning, reports, appeals, and decisions. Staff only."
+    }
+  ],
+  "onboarding": {
+    "welcomeChannel": "welcome",
+    "rulesChannel": "rules",
+    "roleMenuChannel": "bot",
+    "pingMenu": true,
+    "interestMenu": true,
+    "welcomeDm": false,
+    "rulesScreening": false
+  },
+  "automod": {
+    "enabled": true,
+    "modlogChannel": "modlog",
+    "rules": [
+      {
+        "key": "spam",
+        "name": "Spam",
+        "trigger": "spam",
+        "actions": ["block", "alert"],
+        "customMessage": "That looks like spam. Please slow down; if you need help, post in #help.",
+        "rationale": "Discord's own duplicate and rate detection. No timeout on this trigger.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "mention-spam",
+        "name": "Mention spam",
+        "trigger": "mention-spam",
+        "actions": ["block", "timeout", "alert"],
+        "mentionLimit": 5,
+        "raidProtection": true,
+        "timeoutSeconds": 600,
+        "customMessage": "Too many mentions in one message. Ping only the people who need it.",
+        "rationale": "Prevents mention floods and slows coordinated raids.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "slurs",
+        "name": "Slurs and sexual content",
+        "trigger": "keyword-preset",
+        "presets": ["slurs", "sexual-content"],
+        "actions": ["block", "alert"],
+        "customMessage": "That message contains content we do not allow here.",
+        "rationale": "Baseline public-server safety.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "invite-links",
+        "name": "Invite links",
+        "trigger": "keyword",
+        "actions": ["block", "alert"],
+        "keywords": ["discord.gg/", "discord.com/invite/"],
+        "regexes": ["(?i)(discord\\.gg|discord\\.com/invite)/\\S+"],
+        "customMessage": "Invite links are not allowed here. Ask a maintainer if you have a community to share.",
+        "rationale": "Stops the most common low-effort spam without touching normal links.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "scam-phrases",
+        "name": "Scam phrases",
+        "trigger": "keyword",
+        "actions": ["block", "timeout", "alert"],
+        "keywords": ["free nitro", "nitro giveaway", "steam gift", "double your crypto", "guaranteed profit"],
+        "regexes": ["(?i)free\\s+nitro", "(?i)nitro\\s+giveaway"],
+        "timeoutSeconds": 600,
+        "customMessage": "That looks like a scam. Never share account details or payment information.",
+        "rationale": "High-confidence phrases that almost never appear in legitimate chat.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "security-vocabulary",
+        "name": "Security vocabulary",
+        "trigger": "keyword",
+        "actions": ["alert"],
+        "keywords": ["seed phrase", "private key", "recovery phrase"],
+        "regexes": ["(?i)seed\\s+phrase", "(?i)private\\s+key"],
+        "rationale": "Legitimate in a security conversation. Alert a human; never block or time out.",
+        "falsePositiveRisk": "high"
+      },
+      {
+        "key": "scam-profiles",
+        "name": "Scam profiles",
+        "trigger": "member-profile",
+        "actions": ["block-member-interaction", "alert"],
+        "keywords": ["free nitro", "crypto giveaway", "dm me for"],
+        "regexes": ["(?i)free\\s+nitro", "(?i)crypto\\s+giveaway"],
+        "rationale": "Stops bots advertising in their profile before they post.",
+        "falsePositiveRisk": "low"
+      }
+    ]
+  },
+  "commands": [
+    { "name": "setup", "audience": "staff", "permission": "ManageGuild", "description": "Reconcile the preset into the server" },
+    { "name": "status", "audience": "staff", "permission": "ManageGuild", "description": "Show bot health, jobs, and queue depth" },
+    { "name": "roles", "audience": "staff", "permission": "ManageGuild", "description": "Repost the role menu" },
+    { "name": "help", "audience": "everyone", "description": "Links to support, docs, and safety guidance" },
+    { "name": "rules", "audience": "everyone", "description": "Show the short rules summary" },
+    { "name": "faq", "audience": "everyone", "description": "Short answers to common questions" },
+    { "name": "report", "audience": "everyone", "description": "Privately report a member or message" },
+    { "name": "solved", "audience": "thread-owner", "description": "Mark a help thread solved" },
+    { "name": "suggestion", "audience": "staff", "permission": "ManageThreads", "description": "Move a suggestion through statuses" },
+    { "name": "warn", "audience": "staff", "permission": "ModerateMembers", "description": "Warn a member and log it" },
+    { "name": "warnings", "audience": "staff", "permission": "ModerateMembers", "description": "Show a member's warning history" },
+    { "name": "timeout", "audience": "staff", "permission": "ModerateMembers", "description": "Time out a member" },
+    { "name": "purge", "audience": "staff", "permission": "ManageMessages", "description": "Delete recent messages" },
+    { "name": "lockdown", "audience": "staff", "permission": "ManageChannels", "description": "Pause posting during a raid" },
+    { "name": "unlock", "audience": "staff", "permission": "ManageChannels", "description": "Restore posting" },
+    { "name": "announce", "audience": "staff", "permission": "ManageGuild", "description": "Post a typed announcement" },
+    { "name": "about", "audience": "everyone", "description": "What the bot does and where the code lives" }
+  ],
+  "cadence": [
+    { "when": "Monday", "action": "Post the weekly project digest or roadmap note." },
+    { "when": "Release day", "action": "Post release notes and open a discussion thread." },
+    { "when": "Daily", "action": "Answer new support threads." },
+    { "when": "Friday", "action": "Prompt #showcase: what did you ship or learn this week?" }
+  ],
+  "copy": {
+    "welcome": "copy/welcome.md",
+    "rules": "copy/rules.md",
+    "help": "copy/help.md",
+    "suggestions": "copy/suggestions.md",
+    "roles": "copy/roles.md",
+    "topics": "copy/topics.md"
+  },
+  "notes": [
+    "Prefix AutoMod rule names with the server name at install time so re-runs update instead of duplicate.",
+    "Forums and announcement channels require Community; only the server owner can enable it.",
+    "Run the help and suggestion starters as forum threads when Community is enabled."
+  ]
+}

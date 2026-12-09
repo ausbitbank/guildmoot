@@ -1,0 +1,349 @@
+{
+  "$schema": "../../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "id": "gaming-community",
+  "name": "Gaming community",
+  "description": "A server for a game server, clan, modding group, or streamer audience. Organise LFG, voice, clips, and events without letting raids or invite spam take over.",
+  "risk": "high",
+  "useWhen": [
+    "People need to find a squad or schedule a session",
+    "The community is public and attracts bots or raids",
+    "Voice and clips are part of the experience"
+  ],
+  "avoidWhen": [
+    "The group is small and private; verification will add friction",
+    "You cannot staff a public server during peak hours"
+  ],
+  "server": {
+    "communityRecommended": true,
+    "welcomeScreen": true,
+    "verificationLevel": "high",
+    "explicitContentFilter": "all_members",
+    "description": "A gaming community for LFG, clips, events, and voice."
+  },
+  "categories": [
+    { "key": "info", "name": "📌 Info", "purpose": "Rules, announcements, and start-here." },
+    { "key": "community", "name": "💬 Community", "purpose": "General chat, introductions, and clips." },
+    { "key": "play", "name": "🎮 Play", "purpose": "LFG, voice, and scheduled sessions." },
+    { "key": "support", "name": "🛟 Support", "purpose": "Help with the game, server, or mods." },
+    { "key": "staff", "name": "🔒 Staff", "purpose": "Moderation and incidents.", "staffOnly": true }
+  ],
+  "roles": [
+    {
+      "key": "moderator",
+      "name": "Moderator",
+      "kind": "staff",
+      "color": "#1f883d",
+      "description": "Staff access and moderation tools",
+      "permissions": ["ManageMessages", "ModerateMembers", "ManageThreads", "ViewAuditLog", "PinMessages"],
+      "updatePermissions": true,
+      "staff": true
+    },
+    {
+      "key": "announcements",
+      "name": "Announcements",
+      "kind": "ping",
+      "color": "#2f81f7",
+      "description": "Server news and rule changes",
+      "mentionable": true,
+      "selfServe": { "menu": "ping", "emoji": "📣", "description": "Server news and rule changes" }
+    },
+    {
+      "key": "events",
+      "name": "Events",
+      "kind": "ping",
+      "color": "#d29922",
+      "description": "Game nights, tournaments, and sessions",
+      "mentionable": true,
+      "selfServe": { "menu": "ping", "emoji": "📅", "description": "Game nights and tournaments" }
+    },
+    {
+      "key": "lfg",
+      "name": "LFG",
+      "kind": "ping",
+      "color": "#6f42c1",
+      "description": "Looking for group right now",
+      "mentionable": true,
+      "selfServe": { "menu": "ping", "emoji": "🎯", "description": "Looking for group right now" }
+    },
+    {
+      "key": "pc",
+      "name": "PC",
+      "kind": "interest",
+      "color": "#2f81f7",
+      "description": "PC players",
+      "selfServe": { "menu": "interest", "emoji": "🖥️", "description": "PC players" }
+    },
+    {
+      "key": "console",
+      "name": "Console",
+      "kind": "interest",
+      "color": "#1f883d",
+      "description": "Console players",
+      "selfServe": { "menu": "interest", "emoji": "🎮", "description": "Console players" }
+    },
+    {
+      "key": "tabletop",
+      "name": "Tabletop",
+      "kind": "interest",
+      "color": "#bf3989",
+      "description": "Board games and TTRPGs",
+      "selfServe": { "menu": "interest", "emoji": "🎲", "description": "Board games and TTRPGs" }
+    },
+    {
+      "key": "verified",
+      "name": "Verified",
+      "kind": "member",
+      "color": "#0b7285",
+      "description": "Access to voice and member rooms"
+    }
+  ],
+  "channels": [
+    {
+      "key": "announcements",
+      "name": "announcements",
+      "type": "announcement",
+      "category": "info",
+      "access": "read-only",
+      "topic": "Server news, events, and rule changes. Follow this channel to crosspost."
+    },
+    {
+      "key": "rules",
+      "name": "rules",
+      "type": "text",
+      "category": "info",
+      "access": "read-only",
+      "topic": "The short version: play fair, keep it clean, no doxxing, no spam.",
+      "starters": ["rules"]
+    },
+    {
+      "key": "welcome",
+      "name": "welcome",
+      "type": "text",
+      "category": "info",
+      "access": "read-only",
+      "topic": "Start here: read the rules, pick roles, and find a squad.",
+      "starters": ["welcome"]
+    },
+    {
+      "key": "general",
+      "name": "general",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "General chat. Keep LFG in #lfg and clips in #clips.",
+      "slowmodeSeconds": 5
+    },
+    {
+      "key": "introductions",
+      "name": "introductions",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "Say hello: what you play, your timezone, and whether you use voice."
+    },
+    {
+      "key": "clips",
+      "name": "clips",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "Clips, screenshots, and highlights. Keep it to your own captures and credit collaborators.",
+      "slowmodeSeconds": 10
+    },
+    {
+      "key": "offtopic",
+      "name": "off-topic",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "Everything else: music, food, hardware, and the eternal backlog."
+    },
+    {
+      "key": "lfg",
+      "name": "lfg",
+      "type": "forum",
+      "category": "play",
+      "access": "open",
+      "topic": "Find a group. Include the game, platform, region, and start time, then tag your post.",
+      "forumTags": ["pc", "console", "tabletop", "squad", "closed"],
+      "starters": ["lfg"]
+    },
+    {
+      "key": "events",
+      "name": "events",
+      "type": "text",
+      "category": "play",
+      "access": "read-only",
+      "topic": "Scheduled game nights, tournaments, and community sessions. Times are [TIMEZONE]."
+    },
+    {
+      "key": "voice-general",
+      "name": "general-voice",
+      "type": "voice",
+      "category": "play",
+      "access": "open",
+      "topic": "Open voice for general chat and pickup games."
+    },
+    {
+      "key": "voice-squad",
+      "name": "squad-voice",
+      "type": "voice",
+      "category": "play",
+      "access": "member",
+      "memberRole": "verified",
+      "topic": "Voice for organised squads. Verify to join."
+    },
+    {
+      "key": "help",
+      "name": "help",
+      "type": "forum",
+      "category": "support",
+      "access": "open",
+      "topic": "Help with the game, the server, or a mod. Include platform, version, and what you tried.",
+      "forumTags": ["question", "solved", "technical", "mods"],
+      "starters": ["help"]
+    },
+    {
+      "key": "modlog",
+      "name": "mod-log",
+      "type": "text",
+      "category": "staff",
+      "access": "staff",
+      "topic": "AutoMod alerts, raids, and moderator actions. Staff only."
+    },
+    {
+      "key": "staffchat",
+      "name": "staff-chat",
+      "type": "text",
+      "category": "staff",
+      "access": "staff",
+      "topic": "Reports, appeals, and incident notes. Staff only."
+    }
+  ],
+  "onboarding": {
+    "welcomeChannel": "welcome",
+    "rulesChannel": "rules",
+    "roleMenuChannel": "welcome",
+    "pingMenu": true,
+    "interestMenu": true,
+    "welcomeDm": false,
+    "rulesScreening": false
+  },
+  "automod": {
+    "enabled": true,
+    "modlogChannel": "modlog",
+    "rules": [
+      {
+        "key": "spam",
+        "name": "Spam",
+        "trigger": "spam",
+        "actions": ["block", "alert"],
+        "customMessage": "That looks like spam. Slow down; if you need a group, post in #lfg.",
+        "rationale": "Discord duplicate and rate detection.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "mention-spam",
+        "name": "Mention spam",
+        "trigger": "mention-spam",
+        "actions": ["block", "timeout", "alert"],
+        "mentionLimit": 4,
+        "raidProtection": true,
+        "timeoutSeconds": 600,
+        "customMessage": "Too many mentions. Ping only the people in your group.",
+        "rationale": "Gaming servers are a common raid target; tight mention limits help.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "slurs",
+        "name": "Slurs and sexual content",
+        "trigger": "keyword-preset",
+        "presets": ["slurs", "sexual-content"],
+        "actions": ["block", "alert"],
+        "customMessage": "That message contains content we do not allow here.",
+        "rationale": "Baseline public-server safety.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "invite-links",
+        "name": "Invite links",
+        "trigger": "keyword",
+        "actions": ["block", "alert"],
+        "keywords": ["discord.gg/", "discord.com/invite/"],
+        "regexes": ["(?i)(discord\\.gg|discord\\.com/invite)/\\S+"],
+        "customMessage": "Invite links are not allowed here. Ask a moderator first.",
+        "rationale": "Stops invite spam and poaching.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "scam-phrases",
+        "name": "Scam phrases",
+        "trigger": "keyword",
+        "actions": ["block", "timeout", "alert"],
+        "keywords": ["free nitro", "nitro giveaway", "steam gift", "free skins", "double your"],
+        "regexes": ["(?i)free\\s+nitro", "(?i)free\\s+skins"],
+        "timeoutSeconds": 600,
+        "customMessage": "That looks like a scam. Never share login details or payment information.",
+        "rationale": "Gaming scams often impersonate free currency or skins.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "scam-profiles",
+        "name": "Scam profiles",
+        "trigger": "member-profile",
+        "actions": ["block-member-interaction", "alert"],
+        "keywords": ["free nitro", "free skins", "dm me for"],
+        "regexes": ["(?i)free\\s+nitro", "(?i)free\\s+skins"],
+        "rationale": "Catches advertising bots before they post.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "security-vocabulary",
+        "name": "Account security",
+        "trigger": "keyword",
+        "actions": ["alert"],
+        "keywords": ["password", "recovery code", "two-factor", "account hacked"],
+        "regexes": ["(?i)recovery\\s+code"],
+        "rationale": "Legitimate in an account-help conversation. Alert staff; never block.",
+        "falsePositiveRisk": "high"
+      }
+    ]
+  },
+  "commands": [
+    { "name": "setup", "audience": "staff", "permission": "ManageGuild", "description": "Reconcile the preset into the server" },
+    { "name": "status", "audience": "staff", "permission": "ManageGuild", "description": "Show bot health and queue depth" },
+    { "name": "roles", "audience": "staff", "permission": "ManageGuild", "description": "Repost the role menu" },
+    { "name": "help", "audience": "everyone", "description": "Links to support and safety guidance" },
+    { "name": "rules", "audience": "everyone", "description": "Show the short rules summary" },
+    { "name": "report", "audience": "everyone", "description": "Privately report a member or message" },
+    { "name": "solved", "audience": "thread-owner", "description": "Mark a help thread solved" },
+    { "name": "warn", "audience": "staff", "permission": "ModerateMembers", "description": "Warn a member and log it" },
+    { "name": "warnings", "audience": "staff", "permission": "ModerateMembers", "description": "Show a member's warnings" },
+    { "name": "timeout", "audience": "staff", "permission": "ModerateMembers", "description": "Time out a member" },
+    { "name": "purge", "audience": "staff", "permission": "ManageMessages", "description": "Delete recent messages" },
+    { "name": "lockdown", "audience": "staff", "permission": "ManageChannels", "description": "Pause posting during a raid" },
+    { "name": "unlock", "audience": "staff", "permission": "ManageChannels", "description": "Restore posting" },
+    { "name": "slowmode", "audience": "staff", "permission": "ManageChannels", "description": "Set slowmode for this channel" },
+    { "name": "about", "audience": "everyone", "description": "What the bot does" }
+  ],
+  "cadence": [
+    { "when": "Weekly", "action": "Post the event schedule and one open LFG prompt." },
+    { "when": "Game night", "action": "Ping the Events role 30 minutes before start." },
+    { "when": "Friday", "action": "Prompt #clips for the week's best moments." },
+    { "when": "Daily", "action": "Check reports and new LFG posts during peak hours." }
+  ],
+  "copy": {
+    "welcome": "copy/welcome.md",
+    "rules": "copy/rules.md",
+    "help": "copy/help.md",
+    "lfg": "copy/lfg.md",
+    "roles": "copy/roles.md",
+    "topics": "copy/topics.md"
+  },
+  "notes": [
+    "If the audience includes minors, review safety and reporting copy with a second adult.",
+    "Do not require a phone number for verification; Discord's verification levels are enough to start.",
+    "Keep the LFG forum open; gate voice, not text support."
+  ]
+}

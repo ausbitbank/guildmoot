@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://guildwright.dev/schema/preset.schema.json",
+  "title": "Guildwright server preset",
+  "description": "A portable description of a Discord server's structure, roles, safety policy, onboarding, and starter copy.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "description",
+    "risk",
+    "categories",
+    "roles",
+    "channels",
+    "onboarding",
+    "automod",
+    "copy"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,40}$",
+      "description": "Stable identifier, used for filenames and telemetry."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 400
+    },
+    "risk": {
+      "enum": ["low", "medium", "high"],
+      "description": "Expected abuse pressure. High-risk presets enable stricter defaults."
+    },
+    "useWhen": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 3, "maxLength": 200 },
+      "maxItems": 8
+    },
+    "avoidWhen": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 3, "maxLength": 200 },
+      "maxItems": 8
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verificationLevel", "explicitContentFilter"],
+      "properties": {
+        "communityRecommended": { "type": "boolean" },
+        "welcomeScreen": { "type": "boolean" },
+        "verificationLevel": {
+          "enum": ["none", "low", "medium", "high", "highest"]
+        },
+        "explicitContentFilter": {
+          "enum": ["disabled", "members_without_roles", "all_members"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "name", "purpose"],
+        "properties": {
+          "key": { "$ref": "#/$defs/key" },
+          "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+          "purpose": { "type": "string", "minLength": 5, "maxLength": 200 },
+          "staffOnly": { "type": "boolean" },
+          "aliases": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "maxItems": 4
+          }
+        }
+      }
+    },
+    "roles": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 25,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "name", "kind", "color"],
+        "properties": {
+          "key": { "$ref": "#/$defs/key" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "kind": {
+            "enum": ["staff", "ping", "interest", "member", "bot"]
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "description": { "type": "string", "maxLength": 120 },
+          "permissions": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/permission" },
+            "uniqueItems": true,
+            "maxItems": 30
+          },
+          "mentionable": { "type": "boolean" },
+          "hoist": { "type": "boolean" },
+          "staff": { "type": "boolean" },
+          "updatePermissions": { "type": "boolean" },
+          "selfServe": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["menu", "emoji"],
+            "properties": {
+              "menu": { "enum": ["ping", "interest"] },
+              "emoji": { "type": "string", "minLength": 1, "maxLength": 16 },
+              "description": { "type": "string", "maxLength": 100 }
+            }
+          }
+        }
+      }
+    },
+    "channels": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "name", "type", "category", "access", "topic"],
+        "properties": {
+          "key": { "$ref": "#/$defs/key" },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+          },
+          "type": { "enum": ["text", "announcement", "forum", "voice"] },
+          "category": { "$ref": "#/$defs/key" },
+          "access": { "enum": ["read-only", "open", "staff", "member"] },
+          "memberRole": { "$ref": "#/$defs/key" },
+          "topic": { "type": "string", "maxLength": 1024 },
+          "slowmodeSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 21600
+          },
+          "forumTags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,19}$"
+            },
+            "maxItems": 20,
+            "uniqueItems": true
+          },
+          "starters": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 4,
+            "uniqueItems": true,
+            "description": "Keys in the top-level copy object to post and pin here."
+          },
+          "aliases": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 4
+          }
+        }
+      }
+    },
+    "onboarding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["welcomeChannel", "rulesChannel", "roleMenuChannel"],
+      "properties": {
+        "welcomeChannel": { "$ref": "#/$defs/key" },
+        "rulesChannel": { "$ref": "#/$defs/key" },
+        "roleMenuChannel": { "$ref": "#/$defs/key" },
+        "pingMenu": { "type": "boolean" },
+        "interestMenu": { "type": "boolean" },
+        "welcomeDm": { "type": "boolean" },
+        "rulesScreening": { "type": "boolean" }
+      }
+    },
+    "automod": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "rules"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "modlogChannel": { "$ref": "#/$defs/key" },
+        "rules": {
+          "type": "array",
+          "maxItems": 15,
+          "items": { "$ref": "#/$defs/automodRule" }
+        }
+      }
+    },
+    "commands": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "audience", "description"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "audience": {
+            "enum": ["everyone", "thread-owner", "staff"]
+          },
+          "permission": { "$ref": "#/$defs/permission" },
+          "description": { "type": "string", "minLength": 5, "maxLength": 100 }
+        }
+      }
+    },
+    "cadence": {
+      "type": "array",
+      "maxItems": 15,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["when", "action"],
+        "properties": {
+          "when": { "type": "string", "minLength": 2, "maxLength": 60 },
+          "action": { "type": "string", "minLength": 5, "maxLength": 200 },
+          "owner": { "type": "string", "maxLength": 60 }
+        }
+      }
+    },
+    "copy": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^copy/[a-z0-9-]+\\.md$"
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 500 },
+      "maxItems": 10
+    }
+  },
+  "$defs": {
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "permission": {
+      "enum": [
+        "ViewChannel",
+        "SendMessages",
+        "SendMessagesInThreads",
+        "CreatePublicThreads",
+        "CreatePrivateThreads",
+        "ManageMessages",
+        "ManageThreads",
+        "ManageChannels",
+        "ManageRoles",
+        "ManageGuild",
+        "ManageWebhooks",
+        "ReadMessageHistory",
+        "AddReactions",
+        "EmbedLinks",
+        "AttachFiles",
+        "MentionEveryone",
+        "UseExternalEmojis",
+        "PinMessages",
+        "ModerateMembers",
+        "KickMembers",
+        "BanMembers",
+        "ViewAuditLog",
+        "Connect",
+        "Speak",
+        "Stream",
+        "UseVAD",
+        "PrioritySpeaker",
+        "MoveMembers",
+        "MuteMembers",
+        "DeafenMembers"
+      ]
+    },
+    "automodRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "name", "trigger", "actions", "rationale"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "name": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "trigger": {
+          "enum": ["spam", "mention-spam", "keyword-preset", "keyword", "member-profile"]
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["block", "timeout", "alert", "block-member-interaction"]
+          }
+        },
+        "keywords": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 2, "maxLength": 100 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "regexes": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 260 },
+          "maxItems": 10,
+          "uniqueItems": true
+        },
+        "presets": {
+          "type": "array",
+          "items": { "enum": ["profanity", "sexual-content", "slurs"] },
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "mentionLimit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "raidProtection": { "type": "boolean" },
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 2419200
+        },
+        "customMessage": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "exemptRoles": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/key" },
+          "maxItems": 10,
+          "uniqueItems": true
+        },
+        "enabled": { "type": "boolean" },
+        "rationale": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500
+        },
+        "falsePositiveRisk": {
+          "enum": ["low", "medium", "high"]
+        }
+      }
+    }
+  }
+}

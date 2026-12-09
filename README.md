@@ -1,0 +1,149 @@
+# Guildwright
+
+**Opinionated, portable presets for launching a Discord server that is actually
+usable — and a matching moderation and anti-spam playbook.**
+
+Guildwright is not a bot you install and forget. It is a design system for
+community servers: a channel and permission model, a set of ready-to-use
+archetypes, moderation policy, starter copy, and agent prompts that can install
+or audit a server through the Discord API.
+
+The kit is deliberately tool-agnostic. Use it with an AI agent that has Discord
+tools, with your own setup bot, or as a manual checklist in the Discord UI.
+
+---
+
+## The problem
+
+Most new Discord servers fail the same way:
+
+- A wall of empty channels with no stated purpose.
+- `@everyone` can post everywhere, or everything is locked down and dead.
+- Rules are a 2,000-word essay nobody reads.
+- Moderation is one person with Administrator and no process.
+- Anti-spam is either absent or blocks legitimate conversation.
+- Announcements, support, and chat are mixed into one room.
+- The bot asks for every privileged intent because it was easier.
+
+Guildwright packages the decisions that take a server from "created" to
+"coherent" — and the operating habits that keep it alive.
+
+## What is in the box
+
+| Path | What it gives you |
+| --- | --- |
+| [`presets/`](presets/) | Five server archetypes as machine-readable JSON, each with starter copy |
+| [`schema/preset.schema.json`](schema/preset.schema.json) | The preset contract, so tools and agents agree on the shape |
+| [`docs/PHILOSOPHY.md`](docs/PHILOSOPHY.md) | The design principles behind every preset |
+| [`docs/SERVER-MODEL.md`](docs/SERVER-MODEL.md) | Categories, access levels, permission matrix, role classes |
+| [`docs/MODERATION.md`](docs/MODERATION.md) | Escalation, reports, appeals, raids, logging |
+| [`docs/ANTI-SPAM.md`](docs/ANTI-SPAM.md) | AutoMod design, keyword safety, honeypots, false positives |
+| [`docs/PLAYBOOK.md`](docs/PLAYBOOK.md) | Launch and weekly rhythm, invites, metrics |
+| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Day-2 runbook, drift, backups, incidents |
+| [`docs/BOT-SPEC.md`](docs/BOT-SPEC.md) | Capability spec for a reference setup + moderation bot |
+| [`prompts/`](prompts/) | Agent prompts for install, audit, copywriting, and incident response |
+| [`templates/`](templates/) | Fill-in server briefs, moderation policy, and incident note |
+| [`scripts/`](scripts/) | Dependency-free preset validator and privacy check |
+
+## Presets
+
+| Preset | Best for | Emphasis |
+| --- | --- | --- |
+| [`oss-project`](presets/oss-project/) | Open-source apps, developer tools, protocols | Releases, devlog, support forum, contributor roles |
+| [`creator-community`](presets/creator-community/) | Writers, streamers, artists, podcasters | New-content pings, showcase, clips, low-friction chat |
+| [`gaming-community`](presets/gaming-community/) | Game servers, clans, modding groups | LFG, voice, clips, raid resistance, join gating |
+| [`token-community`](presets/token-community/) | Crypto/DeFi/token projects | Scam defence, security education, alert-only vocabulary |
+| [`small-team`](presets/small-team/) | Private product or company teams | Internal channels, incident surface, minimal public area |
+
+Each preset defines categories, channels, access levels, roles, AutoMod policy,
+onboarding, commands, and a weekly cadence. Copy lives next to the preset so a
+single folder is self-contained.
+
+## Quick start
+
+### 1. Validate the kit
+
+```bash
+node --test
+node scripts/validate-presets.mjs
+node scripts/privacy-check.mjs
+```
+
+No dependencies, no build step. Node 20+ is enough for the checker. The prompts
+and presets themselves are plain files.
+
+### 2. Choose a preset
+
+Read the two or three that might fit. Pick one, then edit `id`, channel names,
+role names, and copy. Do not fork the whole model on day one; start from a
+preset and make the smallest useful changes.
+
+### 3. Install it
+
+Use the install prompt with an agent that has Discord tools:
+
+```text
+Read prompts/install-server.md and presets/oss-project/preset.json.
+Audit the existing server first. Show me the planned diff and wait for approval
+before creating, moving, renaming, or deleting anything.
+```
+
+Or follow [`docs/SERVER-MODEL.md`](docs/SERVER-MODEL.md) manually and use the
+preset JSON as your checklist.
+
+### 4. Run the rhythm
+
+Setup is a one-time event. [`docs/PLAYBOOK.md`](docs/PLAYBOOK.md) and
+[`docs/MODERATION.md`](docs/MODERATION.md) are what you use every week.
+
+## Design principles
+
+1. **A server is a product surface.** Every channel should answer "why would
+   someone post here?" If it does not, delete it.
+2. **Permissions are the design.** Channel names and categories are cosmetic;
+   access rules decide whether the room works.
+3. **Block only what you are confident about.** Alert on ambiguity. A false
+   positive in a security conversation is worse than a missed keyword.
+4. **Setup must be idempotent.** Re-running should repair, not duplicate. Every
+   run reports created, reused, and warnings.
+5. **Moderation is a workflow.** Report → claim → resolve, warning history,
+   appeals, and an audit trail. Commands alone are not a process.
+6. **Least privilege by default.** No Message Content intent. No Administrator
+   for the bot. Staff roles sit above managed roles and below the bot.
+7. **Fewer, clearer rooms.** Five categories is usually enough. Empty channels
+   make a server look abandoned.
+8. **Retention beats acquisition.** Discord is a support and belonging surface,
+   not a discovery channel. Design for the second visit.
+9. **Copy is part of the system.** Pinned posts, topics, and rules are
+   infrastructure, not decoration.
+10. **Automate the rhythm, not the personality.** The bot should handle
+    reminders, routing, and safety — humans should do the talking.
+
+## What Guildwright deliberately does not do
+
+- No tickets, music, economy, leveling, or engagement-farming features.
+- No raids on privacy: the design does not read message content.
+- No one-click "delete everything" path. Destructive actions require explicit
+  confirmation and a dry run.
+- No vendor lock-in. Presets are JSON; prompts are Markdown; nothing imports a
+  specific bot framework.
+- No claim that a preset replaces a moderator. Tools buy time; people make
+  judgement calls.
+
+## Privacy
+
+This repository is project-independent. It contains no real server IDs, invite
+links, tokens, customer data, or private project copy. `scripts/privacy-check.mjs`
+fails on Discord snowflakes, invite URLs, and a configurable denylist so that
+case-specific material cannot be committed by accident.
+
+## Status
+
+Early but complete as a design kit. The presets and validator are usable today.
+The bot spec is implementation-ready; it is not a shipped bot. See
+[`CONTRIBUTING.md`](CONTRIBUTING.md) if you want to add a preset or a reference
+implementation.
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).

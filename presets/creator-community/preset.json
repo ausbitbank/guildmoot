@@ -1,0 +1,337 @@
+{
+  "$schema": "../../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "id": "creator-community",
+  "name": "Creator community",
+  "description": "A server for a writer, streamer, artist, podcaster, or small media project. Announce new work, share clips and fan creations, and keep conversation low-friction.",
+  "risk": "medium",
+  "useWhen": [
+    "You publish content on a predictable cadence",
+    "The audience already gathers somewhere else and needs a home",
+    "You want a showcase space without turning chat into a link dump"
+  ],
+  "avoidWhen": [
+    "There is no content cadence yet",
+    "You cannot moderate a public chat with minors present"
+  ],
+  "server": {
+    "communityRecommended": true,
+    "welcomeScreen": true,
+    "verificationLevel": "medium",
+    "explicitContentFilter": "all_members",
+    "description": "A creator community for new work, clips, and conversation."
+  },
+  "categories": [
+    { "key": "updates", "name": "📣 Updates", "purpose": "New work, schedules, and announcements." },
+    { "key": "community", "name": "💬 Community", "purpose": "Conversation, introductions, and member creations." },
+    { "key": "support", "name": "🛟 Support", "purpose": "Questions and ideas with a resolvable lifecycle." },
+    { "key": "staff", "name": "🔒 Staff", "purpose": "Moderation and planning.", "staffOnly": true }
+  ],
+  "roles": [
+    {
+      "key": "moderator",
+      "name": "Moderator",
+      "kind": "staff",
+      "color": "#1f883d",
+      "description": "Staff access and moderation tools",
+      "permissions": ["ManageMessages", "ModerateMembers", "ManageThreads", "ViewAuditLog", "PinMessages"],
+      "updatePermissions": true,
+      "staff": true
+    },
+    {
+      "key": "newcontent",
+      "name": "New content",
+      "kind": "ping",
+      "color": "#bf3989",
+      "description": "Every new post, video, or episode",
+      "mentionable": true,
+      "selfServe": { "menu": "ping", "emoji": "🎬", "description": "Every new post or episode" }
+    },
+    {
+      "key": "live",
+      "name": "Live",
+      "kind": "ping",
+      "color": "#cf222e",
+      "description": "Going live or hosting a watch party",
+      "mentionable": true,
+      "selfServe": { "menu": "ping", "emoji": "🔴", "description": "Live streams and watch parties" }
+    },
+    {
+      "key": "events",
+      "name": "Events",
+      "kind": "ping",
+      "color": "#d29922",
+      "description": "Q&As, challenges, and community events",
+      "mentionable": true,
+      "selfServe": { "menu": "ping", "emoji": "📅", "description": "Q&As and community events" }
+    },
+    {
+      "key": "writer",
+      "name": "Writer",
+      "kind": "interest",
+      "color": "#6f42c1",
+      "description": "Fiction, essays, and newsletters",
+      "selfServe": { "menu": "interest", "emoji": "✍️", "description": "Fiction, essays, newsletters" }
+    },
+    {
+      "key": "artist",
+      "name": "Artist",
+      "kind": "interest",
+      "color": "#bf3989",
+      "description": "Illustration, design, and visual art",
+      "selfServe": { "menu": "interest", "emoji": "🎨", "description": "Illustration and visual art" }
+    },
+    {
+      "key": "editor",
+      "name": "Editor",
+      "kind": "interest",
+      "color": "#0b7285",
+      "description": "Video, audio, and post-production",
+      "selfServe": { "menu": "interest", "emoji": "🎧", "description": "Video, audio, and editing" }
+    },
+    {
+      "key": "supporter",
+      "name": "Supporter",
+      "kind": "member",
+      "color": "#d29922",
+      "description": "Access to the backstage room"
+    }
+  ],
+  "channels": [
+    {
+      "key": "announcements",
+      "name": "announcements",
+      "type": "announcement",
+      "category": "updates",
+      "access": "read-only",
+      "topic": "New work, schedule changes, and important news. Follow this channel to crosspost updates."
+    },
+    {
+      "key": "newcontent",
+      "name": "new-content",
+      "type": "text",
+      "category": "updates",
+      "access": "read-only",
+      "topic": "Every new post, video, episode, or piece as soon as it is live."
+    },
+    {
+      "key": "schedule",
+      "name": "schedule",
+      "type": "text",
+      "category": "updates",
+      "access": "read-only",
+      "topic": "What is coming next and when. Times are [TIMEZONE]."
+    },
+    {
+      "key": "welcome",
+      "name": "welcome",
+      "type": "text",
+      "category": "community",
+      "access": "read-only",
+      "topic": "Start here: what this place is, what to read first, and how to pick roles.",
+      "starters": ["welcome"]
+    },
+    {
+      "key": "rules",
+      "name": "rules",
+      "type": "text",
+      "category": "community",
+      "access": "read-only",
+      "topic": "The short version: be kind, credit creators, no spam, and keep spoilers tagged.",
+      "starters": ["rules"]
+    },
+    {
+      "key": "introductions",
+      "name": "introductions",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "Say hello: what you make, what you read or watch, and what brought you here."
+    },
+    {
+      "key": "general",
+      "name": "general",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "General chat. Keep self-promotion in #showcase and questions in #questions."
+    },
+    {
+      "key": "showcase",
+      "name": "showcase",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "Share your own work. One link, a sentence of context, and credit collaborators."
+    },
+    {
+      "key": "clips",
+      "name": "clips",
+      "type": "text",
+      "category": "community",
+      "access": "open",
+      "topic": "Favourite moments, clips, and screenshots. Spoilers tagged.",
+      "slowmodeSeconds": 10
+    },
+    {
+      "key": "backstage",
+      "name": "backstage",
+      "type": "text",
+      "category": "community",
+      "access": "member",
+      "memberRole": "supporter",
+      "topic": "Behind-the-scenes notes and early previews for supporters."
+    },
+    {
+      "key": "questions",
+      "name": "questions",
+      "type": "forum",
+      "category": "support",
+      "access": "open",
+      "topic": "Ask about the work, the tools, or where to start. Mark the answer when you are done.",
+      "forumTags": ["question", "solved", "spoilers"],
+      "starters": ["questions"]
+    },
+    {
+      "key": "suggestions",
+      "name": "ideas",
+      "type": "forum",
+      "category": "support",
+      "access": "open",
+      "topic": "Suggest a topic, format, or community event. Describe what you want to see and why.",
+      "forumTags": ["idea", "planned", "done", "declined"],
+      "starters": ["suggestions"]
+    },
+    {
+      "key": "modlog",
+      "name": "mod-log",
+      "type": "text",
+      "category": "staff",
+      "access": "staff",
+      "topic": "AutoMod alerts and moderator actions. Staff only."
+    },
+    {
+      "key": "staffchat",
+      "name": "staff-chat",
+      "type": "text",
+      "category": "staff",
+      "access": "staff",
+      "topic": "Reports, appeals, and planning. Staff only."
+    }
+  ],
+  "onboarding": {
+    "welcomeChannel": "welcome",
+    "rulesChannel": "rules",
+    "roleMenuChannel": "welcome",
+    "pingMenu": true,
+    "interestMenu": true,
+    "welcomeDm": false,
+    "rulesScreening": false
+  },
+  "automod": {
+    "enabled": true,
+    "modlogChannel": "modlog",
+    "rules": [
+      {
+        "key": "spam",
+        "name": "Spam",
+        "trigger": "spam",
+        "actions": ["block", "alert"],
+        "customMessage": "That looks like spam. Please slow down and keep it human.",
+        "rationale": "Discord duplicate and rate detection.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "mention-spam",
+        "name": "Mention spam",
+        "trigger": "mention-spam",
+        "actions": ["block", "timeout", "alert"],
+        "mentionLimit": 5,
+        "raidProtection": true,
+        "timeoutSeconds": 600,
+        "customMessage": "Too many mentions in one message. Ping only the people who need it.",
+        "rationale": "Protects members from mention floods.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "slurs",
+        "name": "Slurs and sexual content",
+        "trigger": "keyword-preset",
+        "presets": ["slurs", "sexual-content"],
+        "actions": ["block", "alert"],
+        "customMessage": "That message contains content we do not allow here.",
+        "rationale": "Baseline public-server safety.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "invite-links",
+        "name": "Invite links",
+        "trigger": "keyword",
+        "actions": ["block", "alert"],
+        "keywords": ["discord.gg/", "discord.com/invite/"],
+        "regexes": ["(?i)(discord\\.gg|discord\\.com/invite)/\\S+"],
+        "customMessage": "Invite links are not allowed here. Ask a moderator first.",
+        "rationale": "Prevents low-effort server advertising.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "scam-phrases",
+        "name": "Scam phrases",
+        "trigger": "keyword",
+        "actions": ["block", "timeout", "alert"],
+        "keywords": ["free nitro", "nitro giveaway", "steam gift", "crypto giveaway"],
+        "regexes": ["(?i)free\\s+nitro", "(?i)nitro\\s+giveaway"],
+        "timeoutSeconds": 600,
+        "customMessage": "That looks like a scam. Never share account details.",
+        "rationale": "High-confidence giveaway and phishing phrases.",
+        "falsePositiveRisk": "low"
+      },
+      {
+        "key": "security-vocabulary",
+        "name": "Security vocabulary",
+        "trigger": "keyword",
+        "actions": ["alert"],
+        "keywords": ["password", "recovery code", "two-factor"],
+        "regexes": ["(?i)recovery\\s+code"],
+        "rationale": "Legitimate in an account-help conversation. Alert staff; never block.",
+        "falsePositiveRisk": "high"
+      }
+    ]
+  },
+  "commands": [
+    { "name": "setup", "audience": "staff", "permission": "ManageGuild", "description": "Reconcile the preset into the server" },
+    { "name": "status", "audience": "staff", "permission": "ManageGuild", "description": "Show bot health and queue depth" },
+    { "name": "roles", "audience": "staff", "permission": "ManageGuild", "description": "Repost the role menu" },
+    { "name": "help", "audience": "everyone", "description": "Links to support and safety guidance" },
+    { "name": "rules", "audience": "everyone", "description": "Show the short rules summary" },
+    { "name": "report", "audience": "everyone", "description": "Privately report a member or message" },
+    { "name": "solved", "audience": "thread-owner", "description": "Mark a question thread solved" },
+    { "name": "suggestion", "audience": "staff", "permission": "ManageThreads", "description": "Move an idea through statuses" },
+    { "name": "warn", "audience": "staff", "permission": "ModerateMembers", "description": "Warn a member and log it" },
+    { "name": "warnings", "audience": "staff", "permission": "ModerateMembers", "description": "Show a member's warnings" },
+    { "name": "timeout", "audience": "staff", "permission": "ModerateMembers", "description": "Time out a member" },
+    { "name": "purge", "audience": "staff", "permission": "ManageMessages", "description": "Delete recent messages" },
+    { "name": "lockdown", "audience": "staff", "permission": "ManageChannels", "description": "Pause posting during a raid" },
+    { "name": "unlock", "audience": "staff", "permission": "ManageChannels", "description": "Restore posting" },
+    { "name": "announce", "audience": "staff", "permission": "ManageGuild", "description": "Post a typed announcement" },
+    { "name": "about", "audience": "everyone", "description": "What the bot does" }
+  ],
+  "cadence": [
+    { "when": "Publish day", "action": "Post the new work and open a discussion thread." },
+    { "when": "Weekly", "action": "Post the schedule and one behind-the-scenes note." },
+    { "when": "Friday", "action": "Prompt #showcase: share what you made this week." },
+    { "when": "Daily", "action": "Check #questions and reply." }
+  ],
+  "copy": {
+    "welcome": "copy/welcome.md",
+    "rules": "copy/rules.md",
+    "questions": "copy/questions.md",
+    "suggestions": "copy/suggestions.md",
+    "roles": "copy/roles.md",
+    "topics": "copy/topics.md"
+  },
+  "notes": [
+    "Tag spoilers and credit collaborators in the rules copy.",
+    "If the audience includes minors, review the safety copy with a second adult before launch."
+  ]
+}
