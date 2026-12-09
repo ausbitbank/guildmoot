@@ -55,6 +55,11 @@ describe('lookup ranking', () => {
     expect(resolveLookup(entries, 'bread')).toMatchObject({ kind: 'entry', entry: { id: 'bread' } })
   })
 
+  test('accepts a plain plural when nothing else matches', () => {
+    const gods = [...entries.filter((entry) => entry.id !== 'mars'), { id: 'god', title: 'Deity', category: 'God' }]
+    expect(resolveLookup(gods, 'gods')).toMatchObject({ kind: 'entry', entry: { id: 'god' } })
+  })
+
   test('returns a list for a category name', () => {
     const result = resolveLookup(entries, 'building')
     expect(result.kind).toBe('list')

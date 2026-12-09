@@ -51,13 +51,35 @@ function scoreEntry(entry: ReferenceEntry, term: string): number {
 export function rankEntries(entries: ReferenceEntry[], query: string): RankedEntry[] {
   const term = normalise(query)
   if (!term) return []
-  const ranked: RankedEntry[] = []
-  for (const entry of entries) {
-    const score = scoreEntry(entry, term)
-    if (score > 0) ranked.push({ entry, score })
+
+  const collect = (candidate: string): RankedEntry[] => {
+    const ranked: RankedEntry[] = []
+    for (const entry of entries) {
+      const score = scoreEntry(entry, candidate)
+      if (score > 0) ranked.push({ entry, score })
+    }
+    return ranked
   }
+
+  let ranked = collect(term)
+  // "bakeries" should still find "Bakery"; only fall back when nothing matched.
+  if (ranked.length === 0) {
+    for (const candidate of singularCandidates(term)) {
+      ranked = collect(candidate)
+      if (ranked.length > 0) break
+    }
+  }
+
   ranked.sort((left, right) => right.score - left.score || left.entry.title.localeCompare(right.entry.title))
   return ranked
+}
+
+/** Cheap English plural handling for lookups typed in a hurry. */
+export function singularCandidates(term: string): string[] {
+  if (term.endsWith('ies') && term.length > 4) return [`${term.slice(0, -3)}y`]
+  if (/(ses|xes|zes|ches|shes)$/.test(term) && term.length > 4) return [term.slice(0, -2)]
+  if (term.endsWith('s') && !term.endsWith('ss') && term.length > 3) return [term.slice(0, -1)]
+  return []
 }
 
 export type LookupResult =
