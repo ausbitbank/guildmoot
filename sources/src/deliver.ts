@@ -19,6 +19,7 @@ export async function deliver(item: QueuedItem, options: DeliveryOptions): Promi
     channelKey: item.channelKey,
     thread: item.thread,
     roleKey: item.roleKey,
+    native: item.native,
     source: item.source,
     externalId: item.externalId,
   }

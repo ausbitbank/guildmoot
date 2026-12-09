@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { announcementEmbed, kindColor } from '../src/announce'
+import { announcementEmbed, kindColor, nativeAnnouncementContent } from '../src/announce'
 
 describe('announcements', () => {
   test('builds an embed with a title, summary, link, image, and color', () => {
@@ -36,5 +36,10 @@ describe('announcements', () => {
   test('omits an empty description', () => {
     const embed = announcementEmbed({ title: 'Release 1.2', summary: '' }).toJSON()
     expect(embed.description).toBeUndefined()
+  })
+
+  test('builds native link-preview content with an optional role ping', () => {
+    expect(nativeAnnouncementContent('https://example.test/video', '123')).toBe('<@&123>\nhttps://example.test/video')
+    expect(nativeAnnouncementContent('https://example.test/video')).toBe('https://example.test/video')
   })
 })

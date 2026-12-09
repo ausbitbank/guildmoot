@@ -82,6 +82,7 @@ export function startHttp(ctx: HttpContext) {
         roleKey?: unknown
         source?: unknown
         externalId?: unknown
+        native?: unknown
       }
       try {
         body = (await request.json()) as typeof body
@@ -104,6 +105,9 @@ export function startHttp(ctx: HttpContext) {
       if (body.source !== undefined && typeof body.source !== 'string') return json(400, { error: 'invalid source' })
       if (body.externalId !== undefined && typeof body.externalId !== 'string') {
         return json(400, { error: 'invalid externalId' })
+      }
+      if (body.native !== undefined && typeof body.native !== 'boolean') {
+        return json(400, { error: 'native must be boolean' })
       }
 
       let link: string | undefined
@@ -134,6 +138,7 @@ export function startHttp(ctx: HttpContext) {
           roleKey: typeof body.roleKey === 'string' ? body.roleKey : undefined,
           source: typeof body.source === 'string' ? body.source : undefined,
           externalId: typeof body.externalId === 'string' ? body.externalId : undefined,
+          native: body.native === true,
         })
         return json(result.skipped ? 200 : 201, result)
       } catch (error) {

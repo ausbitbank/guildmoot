@@ -105,6 +105,7 @@ export function parseXProfile(payload: unknown, source: XSource): Announcement[]
       channelKey: source.channelKey,
       thread: source.thread,
       roleKey: source.roleKey,
+      native: source.native,
       publishedAt: dateOf(status),
     })
     if (out.length >= limit) break

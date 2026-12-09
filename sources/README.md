@@ -99,10 +99,14 @@ Environment overrides: `GUILDWRIGHT_URL`, `ANNOUNCE_TOKEN`, `GITHUB_TOKEN`,
   "thread": true,
   "limit": 10,
   "include": "release|devlog",
-  "exclude": "sponsored"
+  "exclude": "sponsored",
+  "native": true
 }
 ```
 
+- `native: true` posts the item URL bare so Discord builds its own
+  link preview. This is required for playable YouTube videos and X cards,
+  because a custom rich embed suppresses Discord's native player.
 - `include` / `exclude` are case-insensitive regular expressions matched against
   title and summary.
 - The item id is `guid`, Atom `id`, or the link.
@@ -149,12 +153,16 @@ feeds, podcasts, Substack, Ghost, and most CMS feeds.
   "kind": "announcement",
   "thread": true,
   "limit": 10,
-  "replies": false
+  "replies": false,
+  "native": true
 }
 ```
 
 - Reads the public profile timeline through FxTwitter's JSON view, so no X API
   key is required.
+- `native: true` posts the status URL bare so Discord renders the X card,
+  including its playable video player. Without it, the bot posts a custom embed
+  with the post text, media thumbnail, and link.
 - The first line of the post becomes the embed title; the rest becomes the
   description.
 - Photos and video thumbnails become the embed image.

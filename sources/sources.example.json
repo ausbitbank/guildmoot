@@ -56,7 +56,8 @@
       "channelKey": "devlog",
       "kind": "announcement",
       "thread": true,
-      "limit": 10
+      "limit": 10,
+      "native": true
     },
     {
       "id": "deploys",

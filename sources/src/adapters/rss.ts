@@ -164,6 +164,7 @@ export function parseRss(xml: string, source: RssSource, base?: string): Announc
       channelKey: source.channelKey,
       thread: source.thread,
       roleKey: source.roleKey,
+      native: source.native,
       publishedAt: dateOf(item),
     })
     if (out.length >= limit) break

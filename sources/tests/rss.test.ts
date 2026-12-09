@@ -63,6 +63,11 @@ describe('RSS adapter', () => {
     })
   })
 
+  test('passes through native link-preview mode', () => {
+    const items = parseRss(youtube, { ...source, native: true }, 'https://www.youtube.com/feeds/videos.xml?channel_id=UCexample')
+    expect(items[0]?.native).toBe(true)
+  })
+
   test('does not echo the title as the summary', () => {
     const feed = youtube.replace(
       '<media:description>Watch a harbour grow from a fishing village into a busy port.</media:description>',

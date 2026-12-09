@@ -112,6 +112,9 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
     if (entry.kind !== undefined && !KINDS.has(entry.kind as AnnouncementKind)) {
       problems.push(`${pathName}.kind must be announcement, release, event, or digest`)
     }
+    if (entry.native !== undefined && typeof entry.native !== 'boolean') {
+      problems.push(`${pathName}.native must be a boolean`)
+    }
 
     if (type === 'rss') {
       assertUrl(problems, `${pathName}.url`, entry.url)

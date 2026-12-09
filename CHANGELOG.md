@@ -17,6 +17,9 @@ Onboarding and live-server polish.
 - Added an additive migration for pre-baseline source rows.
 - Added an `x` source adapter that reads a public X profile timeline without an
   API key, including photos and video thumbnails.
+- Added a per-source `native` mode that posts the URL bare so Discord builds its
+  own playable preview. Custom embeds suppress Discord's YouTube and X video
+  players, so video feeds should use this mode.
 - RSS now understands nested `media:group` thumbnails and descriptions, used by
   YouTube feeds, and no longer repeats a title as the description.
 - Announcement embeds omit a description when it would only repeat the title.

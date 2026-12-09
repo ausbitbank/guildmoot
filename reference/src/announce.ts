@@ -24,6 +24,8 @@ export interface AnnouncementInput {
   roleKey?: string
   source?: string
   externalId?: string
+  /** Let Discord build a native link preview instead of a custom embed. */
+  native?: boolean
 }
 
 export interface AnnouncementResult {
@@ -47,8 +49,11 @@ export function kindColor(kind: AnnouncementKind | undefined): number {
   }
 }
 
-export function announcementEmbed(input: AnnouncementInput): EmbedBuilder {
-  const embed = new EmbedBuilder()
+export function nativeAnnouncementContent(url: string, roleId?: string): string {
+  return [roleId ? `<@&${roleId}>` : '', url].filter(Boolean).join('\n')
+}
+
+export function announcementEmbed(input: AnnouncementInput): EmbedBuilder {  const embed = new EmbedBuilder()
     .setTitle(truncate(input.title, 250))
     .setColor(kindColor(input.kind))
     .setTimestamp(new Date())
@@ -84,11 +89,18 @@ export class AnnouncementService {
     }
 
     const roleId = input.roleKey ? this.store.managed('role', input.roleKey) : undefined
-    const message = await (channel as TextChannel | NewsChannel).send({
-      content: roleId ? `<@&${roleId}>` : undefined,
-      embeds: [announcementEmbed(input)],
-      allowedMentions: roleId ? { roles: [roleId] } : { parse: [] },
-    })
+    const allowedMentions = roleId ? { roles: [roleId] } : { parse: [] }
+    const native = input.native === true && Boolean(input.url)
+    const message = native
+      ? await (channel as TextChannel | NewsChannel).send({
+          content: nativeAnnouncementContent(input.url!, roleId),
+          allowedMentions,
+        })
+      : await (channel as TextChannel | NewsChannel).send({
+          content: roleId ? `<@&${roleId}>` : undefined,
+          embeds: [announcementEmbed(input)],
+          allowedMentions,
+        })
 
     if (channel.type === ChannelType.GuildAnnouncement) {
       await message.crosspost().catch((error: unknown) => this.log.warn('Could not crosspost announcement', error))

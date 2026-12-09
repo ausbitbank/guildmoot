@@ -10,6 +10,8 @@ export interface BaseSource {
   roleKey?: string
   /** Skip current items on the first poll instead of posting the backlog. */
   baseline?: boolean
+  /** Post the URL bare so Discord builds its own playable link preview. */
+  native?: boolean
 }
 
 export interface RssSource extends BaseSource {
@@ -94,6 +96,7 @@ export interface Announcement {
   channelKey?: string
   thread?: boolean
   roleKey?: string
+  native?: boolean
   publishedAt?: string
 }
 

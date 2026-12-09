@@ -74,6 +74,11 @@ describe('X adapter', () => {
     expect(items.map((item) => item.externalId)).toEqual(['x:100', 'x:101', 'x:102'])
   })
 
+  test('passes through native link-preview mode', () => {
+    const items = parseXProfile(payload, { ...source, native: true })
+    expect(items[0]?.native).toBe(true)
+  })
+
   test('rejects an unexpected response', () => {
     expect(() => parseXProfile({}, source)).toThrow('unexpected response')
   })
