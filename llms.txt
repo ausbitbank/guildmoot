@@ -8,8 +8,8 @@ map, non-negotiables, and validation commands.
 
 ## Setup a server
 
-- [Bootstrap agent prompt](prompts/bootstrap-agent.md) — interview, choose a
-  preset, customise, install, verify.
+- [Bootstrap agent prompt](prompts/bootstrap-agent.md) — short entry point;
+  follow AGENTS.md for the workflow.
 - [Install prompt](prompts/install-server.md) — Discord-tool install with an
   approval gate.
 - [Audit prompt](prompts/audit-server.md) — read-only server review.

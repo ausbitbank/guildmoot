@@ -4,7 +4,7 @@ Copy-paste prompts for agents. Use one at a time and keep the approval gate.
 
 | Prompt | Use it for | Changes the server? |
 | --- | --- | --- |
-| [`bootstrap-agent.md`](bootstrap-agent.md) | End-to-end: interview, choose, customise, install, verify | Yes, with approval |
+| [`bootstrap-agent.md`](bootstrap-agent.md) | Short entry prompt: start at the repo and follow `AGENTS.md` | Yes, with approval |
 | [`install-server.md`](install-server.md) | Reconcile a preset into a guild | Yes, after approval |
 | [`audit-server.md`](audit-server.md) | Read-only health and safety review | No |
 | [`generate-copy.md`](generate-copy.md) | Welcome, rules, topics, roles, safety copy | No |
@@ -15,10 +15,10 @@ Copy-paste prompts for agents. Use one at a time and keep the approval gate.
 ## The shortest useful prompt
 
 ```text
-Read AGENTS.md, llms.txt, and prompts/bootstrap-agent.md. Set up a Discord
-server for [PROJECT]. Interview me for the missing facts, choose the closest
-preset, customise the copy, then install and verify it with the reference bot.
-Never print my token, never commit .env, and ask before any destructive change.
+Read the repository at https://github.com/ausbitbank/guildwright and follow its
+agent instructions. Set up a Discord server for [PROJECT]. Interview me for the
+missing facts, then install and verify it. Never print my token, never commit
+.env, and ask before any destructive change.
 ```
 
 ## If the agent has Discord tools but no shell

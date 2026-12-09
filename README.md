@@ -17,10 +17,10 @@ tools, with your own setup bot, or as a manual checklist in the Discord UI.
 compact index. Copy this prompt into your agent:
 
 ```text
-Read AGENTS.md, llms.txt, and prompts/bootstrap-agent.md. Set up a Discord
-server for [PROJECT]. Interview me for the missing facts, choose the closest
-preset, customise the copy, then install and verify it with the reference bot.
-Never print my token, never commit .env, and ask before any destructive change.
+Read the repository at https://github.com/ausbitbank/guildwright and follow its
+agent instructions. Set up a Discord server for [PROJECT]. Interview me for the
+missing facts, then install and verify it. Never print my token, never commit
+.env, and ask before any destructive change.
 ```
 
 The agent should ask for your project facts, show its plan, install the preset,

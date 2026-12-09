@@ -31,6 +31,47 @@ bun run start             # moderation and community bot
 Do not ask the human to paste a token into chat. Ask them to put it in
 `reference/.env` (or a secret manager) and keep it there.
 
+## Setup workflow
+
+When a human asks you to set up a server, get these facts first, in one batch:
+
+1. Project name and one-line description.
+2. Audience and the one reason someone should join.
+3. The one action a new member should take.
+4. Risk level (`low`, `medium`, `high`) and why.
+5. Guild name and ID, and whether the server already exists.
+6. Channels or roles to keep.
+7. Who moderates, their timezones, and the support response target.
+8. Canonical site, docs, support, status, and source links.
+9. Whether Community is enabled (forums and announcement channels need it).
+10. Whether minors are likely present.
+11. Whether the human wants the reference bot or only the preset and copy.
+
+If a fact is unknown, use `[PLACEHOLDER]` and list it in the final report. Never
+invent links, prices, dates, or policies.
+
+Then:
+
+1. Pick the closest preset from the table below and explain the choice.
+2. Copy it to `presets/local-<slug>/` (gitignored) or outside the repository.
+   Do not put private project copy into a shipped preset.
+3. Replace copy placeholders and update `copy/topics.md` if names changed.
+4. Run `node scripts/validate-presets.mjs` and
+   `node scripts/privacy-check.mjs`.
+5. Install with the reference bot: `bun run doctor`, `bun run setup`,
+   `bun run doctor` (from `reference/`).
+6. Verify with a non-staff account: read-only channels reject posts, staff
+   channels are hidden, the role menu works, `/report` creates a claimable
+   report, `/warn` logs and DMs, `/lockdown` and `/unlock` change the expected
+   scope, the honeypot deletes and alerts, and AutoMod rules exist once each.
+7. Start the bot and confirm `/status`.
+8. Report created/reused counts, verification evidence, placeholders, warnings,
+   and the first weekly action.
+
+If setup reports missing permissions, a role-hierarchy warning, or a text
+fallback because Community is off, stop and explain the exact fix. Do not grant
+Administrator to work around it.
+
 ## Repository map
 
 | Path | What it is |
