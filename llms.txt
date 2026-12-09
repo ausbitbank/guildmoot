@@ -18,8 +18,8 @@ map, non-negotiables, and validation commands.
 - [Audit prompt](prompts/audit-server.md) — read-only server review.
 - [Reference bot](reference/README.md) — requirements, commands, config, Docker,
   systemd.
-- [Dynamic sources](sources/README.md) — RSS/Atom, GitHub, webhooks, dedupe,
-  queue, deployment.
+- [Dynamic sources](sources/README.md) — RSS/Atom, X/Twitter, GitHub, webhooks,
+  dedupe, queue, deployment.
 - [Preset reference](docs/PRESET-REFERENCE.md) — every field in `preset.json`.
 
 ## Presets
@@ -37,8 +37,10 @@ map, non-negotiables, and validation commands.
 - [Moderation](docs/MODERATION.md) — escalation, reports, appeals, raids.
 - [Anti-spam](docs/ANTI-SPAM.md) — AutoMod constraints and keyword safety.
 - [Playbook](docs/PLAYBOOK.md) — launch and weekly rhythm.
+- [Language rooms](docs/LANGUAGES.md) — localized channels without duplicates.
 - [Operations](docs/OPERATIONS.md) — drift, backups, incidents.
 - [Architecture decisions](docs/DECISIONS.md) — trade-offs not to re-litigate.
+- [Field notes](docs/FIELD-NOTES.md) — live-deployment constraints.
 
 ## Build
 
@@ -60,6 +62,13 @@ cd sources && bun install --frozen-lockfile && bun run check
 ```bash
 npm run init -- --preset oss-project --guild-id <server-id>
 npm run init -- --preset oss-project --guild-id <server-id> --local --name "My Project" --with-sources
+```
+
+## Languages
+
+```bash
+npm run languages -- presets/oss-project/preset.json --languages=de,en,fr,es,ja
+npm run languages -- presets/oss-project/preset.json --all --reorder
 ```
 
 The wizard writes `reference/.env` and never asks for the token.

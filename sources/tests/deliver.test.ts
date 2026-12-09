@@ -29,6 +29,16 @@ describe('delivery', () => {
     expect(body).toMatchObject({ source: 'rss', externalId: 'post-1', channelKey: 'announcements' })
   })
 
+  test('passes native link-preview mode through', async () => {
+    let body: Record<string, unknown> | undefined
+    const fake = (async (_url: string | URL | Request, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body)) as Record<string, unknown>
+      return Response.json({ ok: true }, { status: 201 })
+    }) as unknown as typeof fetch
+    await deliver({ ...item, native: true }, { ...options, fetchImpl: fake })
+    expect(body?.native).toBe(true)
+  })
+
   test('retries server errors and rate limits', async () => {
     for (const status of [500, 429]) {
       const fake = (async () => new Response('nope', { status })) as unknown as typeof fetch

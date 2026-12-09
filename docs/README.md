@@ -22,7 +22,8 @@ Then choose a preset and run it.
 2. [Anti-spam](ANTI-SPAM.md) — AutoMod design, keyword safety, honeypots,
    false positives.
 3. [Playbook](PLAYBOOK.md) — launch, weekly rhythm, invites, metrics.
-4. [Operations](OPERATIONS.md) — day-2 checks, drift, backups, incidents.
+4. [Language rooms](LANGUAGES.md) — localized channels without duplicates.
+5. [Operations](OPERATIONS.md) — day-2 checks, drift, backups, incidents.
 
 ## Build, run, or automate
 

@@ -64,14 +64,16 @@ Guildwright packages the decisions that take a server from "created" to
 | [`docs/MODERATION.md`](docs/MODERATION.md) | Escalation, reports, appeals, raids, logging |
 | [`docs/ANTI-SPAM.md`](docs/ANTI-SPAM.md) | AutoMod design, keyword safety, honeypots, false positives |
 | [`docs/PLAYBOOK.md`](docs/PLAYBOOK.md) | Launch and weekly rhythm, invites, metrics |
+| [`docs/LANGUAGES.md`](docs/LANGUAGES.md) | Localized channels without duplicates |
 | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Day-2 runbook, drift, backups, incidents |
 | [`docs/BOT-SPEC.md`](docs/BOT-SPEC.md) | Capability spec for a setup + moderation bot |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architecture decisions and their trade-offs |
+| [`docs/FIELD-NOTES.md`](docs/FIELD-NOTES.md) | Constraints learned from a live deployment |
 | [`reference/`](reference/) | Working Bun + discord.js bot: setup, role menus, moderation, honeypot, reports, help/suggestions |
 | [`sources/`](sources/) | Optional dynamic-content bridge: RSS/Atom, X/Twitter, GitHub, webhooks, dedupe and queue |
 | [`prompts/`](prompts/) | Agent prompts for install, audit, copywriting, and incident response |
 | [`templates/`](templates/) | Fill-in server briefs, moderation policy, and incident note |
-| [`scripts/`](scripts/) | Dependency-free preset validator and privacy check |
+| [`scripts/`](scripts/) | Preset validator, privacy check, init wizard, language-room generator |
 
 ## Presets
 

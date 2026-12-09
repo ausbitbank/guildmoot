@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here.
 
+## 0.5.0 — 2026-12-10
+
+Language rooms and kit cleanup.
+
+- Added `npm run languages` / `scripts/add-languages.mjs`, a no-duplicate
+  language-room generator with a 12-language catalog, aliases, dry runs, topic
+  refresh, and optional ordering.
+- Added [language rooms](docs/LANGUAGES.md) documentation and tests.
+- Added field notes and language links to the README and `llms.txt`.
+- Neutralized live-test examples in the X adapter docs and tests so the public
+  kit contains no project-specific names or accounts.
+
 ## 0.4.0 — 2026-12-09
 
 Onboarding and live-server polish.

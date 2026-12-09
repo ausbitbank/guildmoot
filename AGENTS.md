@@ -86,7 +86,8 @@ Administrator to work around it.
 | `schema/preset.schema.json` | Preset contract |
 | `scripts/validate-presets.mjs` | Structural and policy validation |
 | `scripts/privacy-check.mjs` | Rejects IDs, invites, tokens, keys, secret files |
-| `docs/` | Philosophy, server model, moderation, anti-spam, playbook, ops, bot spec, decisions |
+| `scripts/add-languages.mjs` | Adds or reuses localized channels without duplicates |
+| `docs/` | Philosophy, server model, moderation, anti-spam, playbook, ops, languages, bot spec, decisions |
 | `prompts/` | Install, audit, copy, AutoMod review, incident, launch, bootstrap |
 | `reference/` | Bun + TypeScript + discord.js implementation |
 | `reference/src/setup.ts` | Idempotent reconciler and AutoMod builder |

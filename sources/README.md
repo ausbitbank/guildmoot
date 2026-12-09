@@ -148,7 +148,7 @@ feeds, podcasts, Substack, Ghost, and most CMS feeds.
 {
   "id": "tweets",
   "type": "x",
-  "screenName": "Urbimusgame",
+  "screenName": "examplegame",
   "channelKey": "devlog",
   "kind": "announcement",
   "thread": true,

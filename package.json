@@ -1,6 +1,6 @@
 {
   "name": "guildwright",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Opinionated, portable Discord server presets with moderation and anti-spam playbooks.",
   "type": "module",
   "license": "MIT",
@@ -14,6 +14,7 @@
     "privacy": "node scripts/privacy-check.mjs",
     "links": "node scripts/check-links.mjs",
     "init": "node scripts/init.mjs",
+    "languages": "node scripts/add-languages.mjs",
     "check": "node --test tests/*.test.mjs && node scripts/validate-presets.mjs && node scripts/privacy-check.mjs && node scripts/check-links.mjs",
     "check:all": "npm run check && cd reference && bun run check && cd ../sources && bun run check"
   },

@@ -5,7 +5,7 @@ import type { XSource } from '../src/types'
 const source: XSource = {
   id: 'tweets',
   type: 'x',
-  screenName: 'Urbimusgame',
+  screenName: 'examplegame',
   channelKey: 'devlog',
   kind: 'announcement',
   thread: true,
@@ -18,8 +18,8 @@ const payload = {
     {
       type: 'status',
       id: '100',
-      url: 'https://x.com/Urbimusgame/status/100',
-      text: 'Rome is calling.\n\nWishlist Urbimus today.',
+      url: 'https://x.com/examplegame/status/100',
+      text: 'A new build is live.\n\nWishlist the game today.',
       created_at: 'Wed Dec 09 12:00:00 +0000 2026',
       replying_to: null,
       media: { all: [{ type: 'video', thumbnail_url: 'https://pbs.twimg.com/thumb.jpg' }] },
@@ -27,14 +27,14 @@ const payload = {
     {
       type: 'status',
       id: '101',
-      url: 'https://x.com/Urbimusgame/status/101',
+      url: 'https://x.com/examplegame/status/101',
       text: 'A reply',
       replying_to: { screen_name: 'someone' },
     },
     {
       type: 'status',
       id: '102',
-      url: 'https://x.com/Urbimusgame/status/102',
+      url: 'https://x.com/examplegame/status/102',
       text: '',
       created_timestamp: 1_796_000_000,
       media: { all: [{ type: 'photo', url: 'https://pbs.twimg.com/photo.jpg' }] },
@@ -49,9 +49,9 @@ describe('X adapter', () => {
     expect(items[0]).toMatchObject({
       source: 'tweets',
       externalId: 'x:100',
-      title: 'Rome is calling.',
-      summary: 'Wishlist Urbimus today.',
-      url: 'https://x.com/Urbimusgame/status/100',
+      title: 'A new build is live.',
+      summary: 'Wishlist the game today.',
+      url: 'https://x.com/examplegame/status/100',
       image: 'https://pbs.twimg.com/thumb.jpg',
       channelKey: 'devlog',
       thread: true,
@@ -62,7 +62,7 @@ describe('X adapter', () => {
   test('describes media-only posts and falls back to a photo when there is no thumbnail', () => {
     const items = parseXProfile(payload, source)
     expect(items[1]).toMatchObject({
-      title: 'New post from @Urbimusgame',
+      title: 'New post from @examplegame',
       summary: '',
       image: 'https://pbs.twimg.com/photo.jpg',
       publishedAt: new Date(1_796_000_000_000).toISOString(),
