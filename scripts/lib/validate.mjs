@@ -293,6 +293,20 @@ export function validatePreset(preset, options = {}) {
     for (const required of ['welcome', 'rules']) {
       if (!copyKeys.has(required)) err('copy', `missing required copy key "${required}"`)
     }
+
+    // Copy often points at channels. Catch stale names after a rename.
+    if (readCopy) {
+      for (const [key, relative] of Object.entries(preset.copy)) {
+        if (!isString(relative)) continue
+        const content = readCopy(relative)
+        if (typeof content !== 'string') continue
+        for (const match of content.matchAll(/#([a-z0-9][a-z0-9-]*)/g)) {
+          if (!channelNames.has(match[1])) {
+            warn(`copy.${key}`, `references unknown channel "#${match[1]}" (check for a stale name)`)
+          }
+        }
+      }
+    }
   }
 
   // Re-check starters now that copy keys are known.

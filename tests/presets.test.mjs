@@ -134,3 +134,11 @@ test('requires a staff mod-log when AutoMod is enabled', () => {
   const { errors } = validatePreset(preset)
   assert.ok(errors.some((error) => error.includes('needs a mod-log channel')))
 })
+
+test('warns when copy references a channel that no longer exists', () => {
+  const preset = basePreset()
+  const { warnings } = validatePreset(preset, {
+    readCopy: (path) => (path.endsWith('welcome.md') ? 'Start in #renamed-channel.' : 'Copy.'),
+  })
+  assert.ok(warnings.some((warning) => warning.includes('references unknown channel "#renamed-channel"')))
+})

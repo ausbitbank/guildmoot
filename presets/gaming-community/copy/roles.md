@@ -13,5 +13,5 @@ The role menu in <#welcome> has two groups.
 - **PC**, **Console**, **Tabletop** — helps people find players on the same
   platform.
 
-**Verified** is granted through onboarding and unlocks <#voice-squad>. It is not
+**Verified** is granted through onboarding and unlocks <#squad-voice>. It is not
 a judgement of skill, only a speed bump for raids.

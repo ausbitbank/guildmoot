@@ -12,7 +12,7 @@ nights without dodging invite spam.
 
 **Voice**
 
-<#voice-general> is open. <#voice-squad> is for verified members and organised
+<#general-voice> is open. <#squad-voice> is for verified members and organised
 sessions. Verify in <#welcome> first.
 
 **Need help?** Post in <#help> with your platform and what you tried. Do not DM
