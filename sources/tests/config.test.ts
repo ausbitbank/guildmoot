@@ -33,6 +33,7 @@ describe('sources config', () => {
       const config = loadSourcesConfig(path, { ANNOUNCE_TOKEN: 'test-token' })
       expect(config.bot.token).toBe('test-token')
       expect(config.sources[0]?.channelKey).toBe('announcements')
+      expect(config.baselineOnFirstRun).toBe(true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

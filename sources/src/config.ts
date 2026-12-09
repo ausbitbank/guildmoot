@@ -224,6 +224,7 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
     minGapSeconds: int(data.minGapSeconds, 'minGapSeconds', problems, 600, 0, 86_400),
     maxPerRun: int(data.maxPerRun, 'maxPerRun', problems, 5, 1, 50),
     maxAttempts: int(data.maxAttempts, 'maxAttempts', problems, 5, 1, 10),
+    baselineOnFirstRun: data.baselineOnFirstRun === undefined ? true : data.baselineOnFirstRun === true,
     sources: sources as Source[],
     digests,
   }

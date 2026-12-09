@@ -78,6 +78,7 @@ Discord for you.
 | `minGapSeconds` | Minimum gap between posts |
 | `maxPerRun` | Maximum deliveries per drain |
 | `maxAttempts` | Retry attempts before an item is dead |
+| `baselineOnFirstRun` | Skip existing feed items on the first poll (default true) |
 | `sources` | Array of sources |
 | `digests` | Optional scheduled summaries of recently sent items |
 
@@ -107,6 +108,9 @@ Environment overrides: `GUILDWRIGHT_URL`, `ANNOUNCE_TOKEN`, `GITHUB_TOKEN`,
 - The item id is `guid`, Atom `id`, or the link.
 - HTML is stripped for the summary.
 - Media thumbnails and image enclosures become the embed image when present.
+- By default the first poll baselines existing items instead of posting the
+  backlog. Set `baselineOnFirstRun: false` in the config, or `baseline: false`
+  on a source, to post the current items.
 
 RSS covers many sources without a dedicated adapter: blogs, YouTube channel
 feeds, podcasts, Substack, Ghost, and most CMS feeds.

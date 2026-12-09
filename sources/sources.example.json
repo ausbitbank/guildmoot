@@ -17,6 +17,7 @@
   "minGapSeconds": 600,
   "maxPerRun": 5,
   "maxAttempts": 5,
+  "baselineOnFirstRun": true,
   "digests": [
     {
       "id": "weekly",

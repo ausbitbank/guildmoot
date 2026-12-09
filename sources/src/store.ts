@@ -73,6 +73,22 @@ export class Store {
     return result.changes > 0
   }
 
+  markBaseline(items: Announcement[]): number {
+    const at = new Date().toISOString()
+    let count = 0
+    for (const item of items) {
+      const result = this.db
+        .query(
+          `INSERT OR IGNORE INTO items
+             (source_id, external_id, payload, due_at, sent_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run(item.source, item.externalId, JSON.stringify(item), at, at, at)
+      count += result.changes
+    }
+    return count
+  }
+
   due(now: string, limit: number): QueuedItem[] {
     const rows = this.db
       .query(

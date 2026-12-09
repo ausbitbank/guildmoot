@@ -17,6 +17,8 @@ Live-guild fixes.
   still rejecting tracked ones.
 - The setup CLI prints a stack trace with `LOG_LEVEL=debug`.
 - The getting-started guide and permission test use the updated invite integer.
+- Added baseline-on-first-run so adopting an existing feed does not dump its
+  backlog into the server.
 
 ## 0.3.0 — 2026-12-09
 

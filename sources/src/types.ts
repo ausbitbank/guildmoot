@@ -8,6 +8,8 @@ export interface BaseSource {
   kind?: AnnouncementKind
   thread?: boolean
   roleKey?: string
+  /** Skip current items on the first poll instead of posting the backlog. */
+  baseline?: boolean
 }
 
 export interface RssSource extends BaseSource {
@@ -66,6 +68,7 @@ export interface SourcesConfig {
   minGapSeconds: number
   maxPerRun: number
   maxAttempts: number
+  baselineOnFirstRun: boolean
   sources: Source[]
   digests: DigestConfig[]
 }

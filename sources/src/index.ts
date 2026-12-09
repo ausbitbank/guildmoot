@@ -35,6 +35,14 @@ async function main(): Promise<void> {
             source.type === 'rss'
               ? await fetchRss(source)
               : await fetchGithub(source, { token: process.env.GITHUB_TOKEN, env: process.env })
+          const baselineKey = `baseline.${source.id}`
+          const baseline = !store.get(baselineKey) && (source.baseline ?? config.baselineOnFirstRun)
+          if (baseline) {
+            const count = store.markBaseline(items)
+            store.set(baselineKey, new Date().toISOString())
+            log.info(`Baselined ${source.id}: ${count} existing item(s) skipped`)
+            continue
+          }
           let queued = 0
           for (const item of items) {
             if (queue.enqueue(item).queued) queued += 1
