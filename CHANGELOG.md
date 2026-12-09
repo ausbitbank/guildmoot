@@ -19,6 +19,8 @@ Reference implementation.
 - Read-only `doctor` audit and repeatable setup CLI.
 - Dockerfile, compose file, and a hardened systemd unit with install/backup notes.
 - Added `automod.honeypotChannel` to the preset schema and public presets.
+- Added an architecture-decisions record covering the choices that are
+  expensive to reverse.
 - CI now typechecks and tests the reference implementation with Bun.
 
 ## 0.1.0 — 2026-12-09

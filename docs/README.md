@@ -9,6 +9,7 @@ Start with the idea, then pick a preset, then run it.
    matrix, role classes, setup algorithm.
 3. [Presets](../presets/) — five archetypes and how to customise them.
 4. [Preset reference](PRESET-REFERENCE.md) — every field in `preset.json`.
+5. [Architecture decisions](DECISIONS.md) — why the kit works this way.
 
 ## Run the community
 
