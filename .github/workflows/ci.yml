@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - name: Unit tests
-        run: node --test tests/
+        run: node --test tests/*.test.mjs
       - name: Validate presets
         run: node scripts/validate-presets.mjs
       - name: Privacy check
