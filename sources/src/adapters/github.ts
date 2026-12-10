@@ -103,26 +103,51 @@ export function mapCommit(source: GithubSource, commit: GhCommit): Announcement 
   }
 }
 
+/** The newest commit announced by the previous grouped post for a branch. */
+export interface CommitCursor {
+  sha: string
+  date?: string
+}
+
 /**
- * Groups a poll's commits into one post per branch. The newest SHA is the
- * dedupe key, so a poll with no new commits is skipped and a poll with new work
- * posts once instead of once per commit.
+ * Keeping only commits newer than the cursor avoids repeating lines from the
+ * previous post. Commits arrive newest first, so everything before the cursor
+ * SHA is new. A rewritten or force-pushed branch no longer contains the cursor,
+ * and a missing cursor means a first run: both fall back to the full group so a
+ * poll posts instead of going silent.
  */
-export function groupCommits(source: GithubSource, commits: GhCommit[]): Announcement | null {
+function commitsAfterCursor(commits: GhCommit[], cursor?: CommitCursor | null): GhCommit[] {
+  if (!cursor?.sha) return commits
+  const index = commits.findIndex((commit) => commit.sha === cursor.sha)
+  if (index === -1) return commits
+  return commits.slice(0, index)
+}
+
+/**
+ * Groups a poll's commits into one post per branch. Only commits newer than the
+ * stored cursor are shown, so a poll with no new commits is skipped and a poll
+ * with new work posts once instead of once per commit.
+ */
+export function groupCommits(
+  source: GithubSource,
+  commits: GhCommit[],
+  cursor?: CommitCursor | null,
+): Announcement | null {
   const usable = commits.filter((commit) => !isIgnoredActor(source, commit.author?.login))
-  if (usable.length === 0) return null
+  const fresh = commitsAfterCursor(usable, cursor)
+  if (fresh.length === 0) return null
   const branch = source.branch ?? 'main'
-  const newest = usable[0]!
-  const shown = usable.slice(0, 10)
+  const newest = fresh[0]!
+  const shown = fresh.slice(0, 10)
   const lines = shown.map((commit) => {
     const author = commit.author?.login ?? commit.commit.author?.name ?? 'unknown'
     return `[\`${commit.sha.slice(0, 7)}\`](${commit.html_url}) ${firstLine(commit.commit.message ?? '', 100)} — ${author}`
   })
-  if (usable.length > shown.length) lines.push(`_and ${usable.length - shown.length} more…_`)
+  if (fresh.length > shown.length) lines.push(`_and ${fresh.length - shown.length} more…_`)
   return {
     ...common(source),
     externalId: `commits:${branch}:${newest.sha}`,
-    title: truncate(`${branch}: ${usable.length} commit${usable.length === 1 ? '' : 's'}`, 250),
+    title: truncate(`${branch}: ${fresh.length} commit${fresh.length === 1 ? '' : 's'}`, 250),
     summary: truncate(lines.join('\n'), 1800),
     url: `https://github.com/${source.repo}/commits/${encodeURIComponent(branch)}`,
     publishedAt: newest.commit.author?.date,
@@ -180,7 +205,12 @@ async function getJson<T>(url: string, token: string | undefined, fetchImpl: typ
 
 export async function fetchGithub(
   source: GithubSource,
-  options: { token?: string; fetchImpl?: typeof fetch; env?: Record<string, string | undefined> } = {},
+  options: {
+    token?: string
+    fetchImpl?: typeof fetch
+    env?: Record<string, string | undefined>
+    commitCursor?: CommitCursor
+  } = {},
 ): Promise<Announcement[]> {
   const fetchImpl = options.fetchImpl ?? fetch
   const token = source.tokenEnv ? options.env?.[source.tokenEnv] : options.token
@@ -209,7 +239,7 @@ export async function fetchGithub(
         if (!isIgnoredActor(source, commit.author?.login)) out.push(mapCommit(source, commit))
       }
     } else {
-      const grouped = groupCommits(source, commits)
+      const grouped = groupCommits(source, commits, options.commitCursor)
       if (grouped) out.push(grouped)
     }
   }

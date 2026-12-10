@@ -11,6 +11,13 @@ const source: GithubSource = {
   kind: 'announcement',
 }
 
+const commit = (sha: string, login: string) => ({
+  sha,
+  html_url: `https://github.com/owner/name/commit/${sha}`,
+  commit: { message: `change ${sha}`, author: { name: login, date: '2026-12-09T10:00:00Z' } },
+  author: { login },
+})
+
 describe('GitHub adapter', () => {
   test('maps a release and skips drafts', () => {
     const item = mapRelease(source, {
@@ -139,13 +146,6 @@ describe('GitHub adapter', () => {
 })
 
 describe('ignored actors', () => {
-  const commit = (sha: string, login: string) => ({
-    sha,
-    html_url: `https://github.com/owner/name/commit/${sha}`,
-    commit: { message: `change ${sha}`, author: { name: login, date: '2026-12-09T10:00:00Z' } },
-    author: { login },
-  })
-
   test('skips the configured logins in a grouped commit post', () => {
     const item = groupCommits(
       { ...source, ignoredActors: ['noisy-bot'] },
@@ -160,5 +160,58 @@ describe('ignored actors', () => {
   test('matches the ignore list case-insensitively', () => {
     const item = groupCommits({ ...source, ignoredActors: ['ADA'] }, [commit('1111111', 'ada')])
     expect(item).toBeNull()
+  })
+})
+
+describe('grouped commit cursor', () => {
+  // GitHub returns commits newest first. The stored cursor is the fourth commit,
+  // so only 5555555 arrived after the previous post.
+  const history = [
+    commit('5555555', 'ada'),
+    commit('4444444', 'ada'),
+    commit('3333333', 'ada'),
+    commit('2222222', 'ada'),
+    commit('1111111', 'ada'),
+  ]
+
+  test('posts only commits newer than the stored cursor', () => {
+    const item = groupCommits(source, history, { sha: '4444444', date: '2026-12-09T10:00:00Z' })
+    expect(item).not.toBeNull()
+    expect(item?.title).toBe('main: 1 commit')
+    expect(item?.summary).toContain('5555555')
+    for (const sha of ['4444444', '3333333', '2222222', '1111111']) {
+      expect(item?.summary).not.toContain(sha)
+    }
+  })
+
+  test('posts the full group when no cursor is stored', () => {
+    const item = groupCommits(source, history)
+    expect(item).not.toBeNull()
+    expect(item?.title).toBe('main: 5 commits')
+    expect(item?.summary).toContain('1111111')
+  })
+
+  test('posts the full group when the cursor is no longer on the branch', () => {
+    // A force-push or rebase rewrites history: post rather than a false "0 commits".
+    const item = groupCommits(source, history, { sha: 'deadbee' })
+    expect(item).not.toBeNull()
+    expect(item?.title).toBe('main: 5 commits')
+  })
+
+  test('returns nothing when the cursor is the newest commit', () => {
+    // No new commits means no post, so the enqueue path stays empty.
+    expect(groupCommits(source, history, { sha: '5555555' })).toBeNull()
+  })
+
+  test('fetchGithub passes the cursor through and queues nothing with no new commits', async () => {
+    const fakeFetch = (async (url: string | URL | Request) => {
+      expect(String(url)).toContain('/repos/owner/name/commits')
+      return Response.json(history)
+    }) as unknown as typeof fetch
+    const items = await fetchGithub(
+      { ...source, events: ['commit'] },
+      { fetchImpl: fakeFetch, commitCursor: { sha: '5555555' } },
+    )
+    expect(items).toHaveLength(0)
   })
 })
