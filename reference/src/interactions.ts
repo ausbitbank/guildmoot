@@ -79,11 +79,14 @@ function canModerate(interaction: Interaction): boolean {
   )
 }
 
-function canApproveSuggestion(interaction: ButtonInteraction): boolean {
+export function canApproveSuggestion(
+  interaction: ButtonInteraction,
+  ctx: Pick<AppContext, 'config'>,
+): boolean {
   const guild = requireGuild(interaction)
-  if (guild.ownerId === interaction.user.id) return true
-  const permissions = (interaction as { memberPermissions?: { has(bit: bigint): boolean } }).memberPermissions
-  return Boolean(permissions?.has(PermissionFlagsBits.ManageGuild) || permissions?.has(PermissionFlagsBits.Administrator))
+  const owners = new Set(ctx.config.ownerIds ?? [])
+  if (owners.size === 0) owners.add(guild.ownerId)
+  return owners.has(interaction.user.id)
 }
 
 function channelMentions(ctx: AppContext): Map<string, string> {
@@ -801,7 +804,7 @@ async function handleAppealButton(interaction: ButtonInteraction, ctx: AppContex
 
 async function handleSuggestionApprovalButton(interaction: ButtonInteraction, ctx: AppContext): Promise<void> {
   requireGuild(interaction)
-  if (!canApproveSuggestion(interaction)) {
+  if (!canApproveSuggestion(interaction, ctx)) {
     throw new Error('Only the project owner or a server admin can approve this build.')
   }
   const [, , action, threadId] = interaction.customId.split(':')

@@ -269,7 +269,9 @@ curl -X POST http://127.0.0.1:8790/suggestions/THREAD_ID/approval \
 ```
 
 The bot posts an embed with **Approve build** and **Decline** buttons. Only the
-guild owner or a member with **Manage Server** can use them. The result is
+configured project owner can use them: set `OWNER_DISCORD_IDS` to a
+comma-separated allow-list, or leave it unset to fall back to the guild owner.
+A member with Manage Server does not inherit approval. The result is
 stored and returned by `GET /suggestions/:threadId/approval`, so Growth OS can
 poll it every couple of minutes. A dashboard decision can be synced with
 `POST /suggestions/:threadId/approval/status`.
@@ -299,6 +301,7 @@ GitHub, and authenticated webhooks.
 | `SOURCES_ADMIN_TOKEN` | — | Bearer token for that API; required with `SOURCES_URL` |
 | `ISSUE_DEFAULT_REPO` | — | Fallback repo for `/issue` when the preset lists none |
 | `ISSUE_REDACT_PATTERNS` | — | Extra regexes for transcript redaction |
+| `OWNER_DISCORD_IDS` | — | Project-owner Discord IDs allowed to approve a build; defaults to the guild owner |
 | `HTTP_ENABLED` | `true` | Health, pulse, suggestions, and announce API |
 | `HTTP_HOST` / `HTTP_PORT` | `127.0.0.1` / `8790` | Bind address |
 | `ANNOUNCE_TOKEN` | — | Bearer token for announce and suggestions; at least 24 characters |

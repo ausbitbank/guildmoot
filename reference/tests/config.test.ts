@@ -47,3 +47,9 @@ describe('config', () => {
     expect(() => loadConfig({ ...base, SOURCE_URL: 'not-a-url' })).toThrow()
   })
 })
+
+test('parses the project-owner allow-list', () => {
+  const config = loadConfig({ ...base, OWNER_DISCORD_IDS: `${'2'.repeat(18)}, ${'3'.repeat(18)}` })
+  expect(config.ownerIds).toEqual(['2'.repeat(18), '3'.repeat(18)])
+  expect(() => loadConfig({ ...base, OWNER_DISCORD_IDS: 'not-an-id' })).toThrow()
+})

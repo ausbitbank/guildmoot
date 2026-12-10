@@ -28,6 +28,8 @@ export interface Config {
   issueRedactPatterns?: string
   /** Fallback repository for `/issue` when the preset does not list any. */
   issueDefaultRepo?: string
+  /** Discord user IDs allowed to approve a suggestion build. Empty means the guild owner. */
+  ownerIds: string[]
   channelOverrides: Record<string, string>
   roleOverrides: Record<string, string>
 }
@@ -85,6 +87,12 @@ export function loadConfig(env: Env = process.env): Config {
     return value
   }
 
+  const ownerIds = (read('OWNER_DISCORD_IDS') ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+  for (const id of ownerIds) snowflake('OWNER_DISCORD_IDS', id)
+
   const channelOverrides: Record<string, string> = {}
   const roleOverrides: Record<string, string> = {}
   for (const [name, value] of Object.entries(env)) {
@@ -127,6 +135,7 @@ export function loadConfig(env: Env = process.env): Config {
     sourcesToken: read('SOURCES_ADMIN_TOKEN'),
     issueRedactPatterns: read('ISSUE_REDACT_PATTERNS'),
     issueDefaultRepo: read('ISSUE_DEFAULT_REPO'),
+    ownerIds,
     channelOverrides,
     roleOverrides,
   }
