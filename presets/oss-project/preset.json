@@ -348,7 +348,8 @@
     "help": "copy/help.md",
     "suggestions": "copy/suggestions.md",
     "roles": "copy/roles.md",
-    "topics": "copy/topics.md"
+    "topics": "copy/topics.md",
+    "faq": "copy/faq.md"
   },
   "notes": [
     "Prefix AutoMod rule names with the server name at install time so re-runs update instead of duplicate.",

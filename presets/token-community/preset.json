@@ -552,6 +552,7 @@
     }
   ],
   "copy": {
+    "faq": "copy/faq.md",
     "welcome": "copy/welcome.md",
     "rules": "copy/rules.md",
     "security": "copy/security.md",

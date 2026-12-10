@@ -195,6 +195,7 @@
         "pingMenu": { "type": "boolean" },
         "interestMenu": { "type": "boolean" },
         "welcomeDm": { "type": "boolean" },
+        "welcomeMessage": { "type": "boolean" },
         "rulesScreening": { "type": "boolean" },
         "welcomeScreen": {
           "type": "object",
@@ -325,6 +326,40 @@
       "type": "string",
       "pattern": "^[a-z0-9-]+\\.json$",
       "description": "Preset-relative reference dataset used by /lookup."
+    },
+    "integrations": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "github": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "issueRepos": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "value"],
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "value": {
+                    "type": "string",
+                    "pattern": "^[\\w.-]+/[\\w.-]+$"
+                  }
+                }
+              }
+            },
+            "issueLabels": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 50 },
+              "maxItems": 5,
+              "uniqueItems": true
+            }
+          }
+        }
+      }
     },
     "notes": {
       "type": "array",

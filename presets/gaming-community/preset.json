@@ -343,6 +343,7 @@
     { "when": "Daily", "action": "Check reports and new LFG posts during peak hours." }
   ],
   "copy": {
+    "faq": "copy/faq.md",
     "welcome": "copy/welcome.md",
     "rules": "copy/rules.md",
     "help": "copy/help.md",

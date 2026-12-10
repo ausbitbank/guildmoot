@@ -332,6 +332,7 @@
     { "when": "Daily", "action": "Check #questions and reply." }
   ],
   "copy": {
+    "faq": "copy/faq.md",
     "welcome": "copy/welcome.md",
     "rules": "copy/rules.md",
     "questions": "copy/questions.md",

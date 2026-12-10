@@ -256,6 +256,7 @@
     { "when": "Anytime", "action": "Open an incident note in #incidents when alerts fire." }
   ],
   "copy": {
+    "faq": "copy/faq.md",
     "welcome": "copy/welcome.md",
     "rules": "copy/rules.md",
     "help": "copy/help.md",

@@ -360,6 +360,12 @@ export function validatePreset(preset, options = {}) {
     if (preset.onboarding.welcomeDm) {
       warn('onboarding.welcomeDm', 'welcome DMs require the privileged Server Members intent')
     }
+    if (preset.onboarding.welcomeMessage !== undefined && typeof preset.onboarding.welcomeMessage !== 'boolean') {
+      err('onboarding.welcomeMessage', 'must be a boolean')
+    }
+    if (preset.onboarding.welcomeMessage) {
+      warn('onboarding.welcomeMessage', 'public welcome messages require the privileged Server Members intent')
+    }
 
     if (preset.onboarding.welcomeScreen !== undefined) {
       const screen = preset.onboarding.welcomeScreen
@@ -630,6 +636,54 @@ export function validatePreset(preset, options = {}) {
         else {
           if (!isString(entry.when) || entry.when.length < 2) err(`cadence[${index}].when`, 'is required')
           if (!isString(entry.action) || entry.action.length < 5) err(`cadence[${index}].action`, 'is required')
+        }
+      }
+    }
+  }
+
+  // Integrations -----------------------------------------------------------
+  if (preset.integrations !== undefined) {
+    if (!isObject(preset.integrations)) {
+      err('integrations', 'must be an object')
+    } else if (preset.integrations.github !== undefined) {
+      const github = preset.integrations.github
+      if (!isObject(github)) {
+        err('integrations.github', 'must be an object')
+      } else {
+        if (github.issueRepos !== undefined) {
+          if (!Array.isArray(github.issueRepos)) {
+            err('integrations.github.issueRepos', 'must be an array')
+          } else {
+            const seen = new Set()
+            for (const [index, repo] of github.issueRepos.entries()) {
+              const path = `integrations.github.issueRepos[${index}]`
+              if (!isObject(repo)) {
+                err(path, 'must be an object')
+                continue
+              }
+              if (!isString(repo.name) || repo.name.length < 1 || repo.name.length > 100) {
+                err(`${path}.name`, 'must be 1-100 characters')
+              }
+              if (!isString(repo.value) || !/^[\w.-]+\/[\w.-]+$/.test(repo.value)) {
+                err(`${path}.value`, 'must look like owner/name')
+              } else if (seen.has(repo.value)) {
+                err(`${path}.value`, `duplicate repository "${repo.value}"`)
+              } else {
+                seen.add(repo.value)
+              }
+            }
+          }
+        }
+        if (github.issueLabels !== undefined) {
+          if (!Array.isArray(github.issueLabels)) {
+            err('integrations.github.issueLabels', 'must be an array')
+          } else {
+            for (const label of github.issueLabels) {
+              if (!isString(label) || label.length < 1 || label.length > 50) {
+                err('integrations.github.issueLabels', 'labels must be 1-50 characters')
+              }
+            }
+          }
         }
       }
     }
