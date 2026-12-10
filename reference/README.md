@@ -268,8 +268,10 @@ curl -X POST http://127.0.0.1:8790/suggestions/THREAD_ID/approval \
   -d '{"decisionId":"2026-12-10-faster-search.md","summary":"A small index is the smallest useful test.","score":"57.5/65 · now","rationale":"Strong signal with a small test."}'
 ```
 
-The bot posts an embed with **Approve build** and **Decline** buttons. Only the
-configured project owner can use them: set `OWNER_DISCORD_IDS` to a
+The bot posts an embed with an approval button and **Decline**. The approval
+button reads **Approve build** for `Kind: code`, **Approve step** for
+`Kind: operator`, and **Acknowledge** for `Kind: park`. Only the configured
+project owner can use them: set `OWNER_DISCORD_IDS` to a
 comma-separated allow-list, or leave it unset to fall back to the guild owner.
 A member with Manage Server does not inherit approval. The result is
 stored and returned by `GET /suggestions/:threadId/approval`, so Growth OS can

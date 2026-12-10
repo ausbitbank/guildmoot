@@ -189,8 +189,8 @@ The read endpoint must only return threads whose parent is the managed
 posting. Accept a small embed subset (`title`, `description`, `color`, up to 10
 `fields`, `footer.text`, ISO `timestamp`); never proxy an arbitrary Discord
 payload. An optional `status` moves the stored suggestion and its forum tag;
-`shipped` also posts the normal announcement once. Approval prompts are
-restricted to the configured project owner (`OWNER_DISCORD_IDS`), falling back
+`shipped` also posts the normal announcement once. Approval prompts use **Approve build**, **Approve step** or **Acknowledge**
+according to the decision's `Kind`, and are restricted to the configured project owner (`OWNER_DISCORD_IDS`), falling back
 to the guild owner when the list is empty. Manage Server is not enough. This is the
 contract the Banksia Growth OS uses, with the token stored as
 `GUILDMOOT_ANNOUNCE_TOKEN`.
