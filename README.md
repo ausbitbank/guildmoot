@@ -1,5 +1,7 @@
 # Guildmoot
 
+<img src="docs/assets/guildmoot-card.png" alt="The Guildmoot mark: an iridescent glass GM monogram on a nebula field" width="640">
+
 **Opinionated, portable presets for launching a Discord server that is actually
 usable — and a matching moderation and anti-spam playbook.**
 
