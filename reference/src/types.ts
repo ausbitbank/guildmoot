@@ -66,6 +66,7 @@ export interface AutoModRuleSpec {
   timeoutSeconds?: number
   customMessage?: string
   exemptRoles?: string[]
+  exemptChannels?: string[]
   enabled?: boolean
   rationale: string
   falsePositiveRisk?: Risk

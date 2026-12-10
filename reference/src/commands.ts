@@ -13,47 +13,6 @@ export const baseCommandBuilders = [
     .setName('roles')
     .setDescription('Repost the role menus')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
-  new SlashCommandBuilder()
-    .setName('announce')
-    .setDescription('Post an announcement, release, event, or digest now')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-    .addStringOption((option) => option.setName('title').setDescription('Outcome-shaped title').setRequired(true).setMaxLength(250))
-    .addStringOption((option) =>
-      option.setName('summary').setDescription('One or two plain-English paragraphs').setRequired(true).setMaxLength(2000),
-    )
-    .addStringOption((option) => option.setName('url').setDescription('Optional canonical link').setRequired(false))
-    .addStringOption((option) =>
-      option
-        .setName('channel')
-        .setDescription('Which channel key to post in (default: announcements)')
-        .setRequired(false)
-        .addChoices(
-          { name: 'Announcements', value: 'announcements' },
-          { name: 'Releases', value: 'releases' },
-          { name: 'Devlog', value: 'devlog' },
-          { name: 'Tours', value: 'tours' },
-          { name: 'New content', value: 'newcontent' },
-          { name: 'Events', value: 'events' },
-          { name: 'GitHub activity', value: 'github' },
-          { name: 'Dev chat', value: 'devchat' },
-          { name: 'General', value: 'general' },
-          { name: 'Showcase', value: 'showcase' },
-        ),
-    )
-    .addStringOption((option) =>
-      option
-        .setName('kind')
-        .setDescription('Presentation style')
-        .setRequired(false)
-        .addChoices(
-          { name: 'Announcement', value: 'announcement' },
-          { name: 'Release', value: 'release' },
-          { name: 'Event', value: 'event' },
-          { name: 'Digest', value: 'digest' },
-        ),
-    )
-    .addRoleOption((option) => option.setName('mention').setDescription('Optional role to ping').setRequired(false))
-    .addBooleanOption((option) => option.setName('thread').setDescription('Open a discussion thread').setRequired(false)),
   new SlashCommandBuilder().setName('help').setDescription('Where to read, ask, and report'),
   new SlashCommandBuilder().setName('rules').setDescription('Show the server rules'),
   new SlashCommandBuilder()
@@ -181,6 +140,8 @@ export interface CommandOptions {
   issueRepos?: { name: string; value: string }[]
   /** Register `/digest`, `/sync`, and `/queue` when a sources bridge is configured. */
   sources?: boolean
+  /** Text and announcement channels the preset defines, for `/announce` choices. */
+  channels?: { key: string; name: string }[]
 }
 
 function lookupCommand() {
@@ -281,8 +242,54 @@ function queueCommand() {
     )
 }
 
+function announceCommand(channels: readonly { key: string; name: string }[] = []) {
+  const choices = (channels.length > 0
+    ? channels
+    : [
+        { key: 'announcements', name: 'announcements' },
+        { key: 'releases', name: 'releases' },
+        { key: 'general', name: 'general' },
+      ]
+  )
+    .slice(0, 25)
+    .map((channel) => ({ name: `#${channel.name}`, value: channel.key }))
+
+  return new SlashCommandBuilder()
+    .setName('announce')
+    .setDescription('Post an announcement, release, event, or digest now')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addStringOption((option) => option.setName('title').setDescription('Outcome-shaped title').setRequired(true).setMaxLength(250))
+    .addStringOption((option) =>
+      option.setName('summary').setDescription('One or two plain-English paragraphs').setRequired(true).setMaxLength(2000),
+    )
+    .addStringOption((option) => option.setName('url').setDescription('Optional canonical link').setRequired(false))
+    .addStringOption((option) =>
+      option
+        .setName('channel')
+        .setDescription('Which channel to post in (default: announcements)')
+        .setRequired(false)
+        .addChoices(...choices),
+    )
+    .addStringOption((option) =>
+      option
+        .setName('kind')
+        .setDescription('Presentation style')
+        .setRequired(false)
+        .addChoices(
+          { name: 'Announcement', value: 'announcement' },
+          { name: 'Release', value: 'release' },
+          { name: 'Event', value: 'event' },
+          { name: 'Digest', value: 'digest' },
+        ),
+    )
+    .addRoleOption((option) => option.setName('mention').setDescription('Optional role to ping').setRequired(false))
+    .addBooleanOption((option) => option.setName('thread').setDescription('Open a discussion thread').setRequired(false))
+}
+
 export function commandBuilders(options: CommandOptions = {}) {
   const commands = [...baseCommandBuilders]
+  const rolesIndex = commands.findIndex((command) => command.name === 'roles')
+  commands.splice(rolesIndex + 1, 0, announceCommand(options.channels))
   const rulesIndex = commands.findIndex((command) => command.name === 'rules')
   if (options.reference) commands.splice(rulesIndex + 1, 0, lookupCommand())
   if (options.faq) commands.splice(rulesIndex + 1, 0, faqCommand())

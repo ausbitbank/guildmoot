@@ -60,3 +60,27 @@ describe('command registration', () => {
     expect(names({ sources: true })).toEqual(expect.arrayContaining(['digest', 'sync', 'queue']))
   })
 })
+
+describe('announce channel choices', () => {
+  test('uses the preset channels instead of a hardcoded list', () => {
+    const announce = commandData({
+      channels: [
+        { key: 'announcements', name: 'announcements' },
+        { key: 'presets', name: 'preset-design' },
+      ],
+    }).find((command) => command.name === 'announce')
+    const option = announce?.options?.find((entry) => entry.name === 'channel') as
+      | { choices?: { name: string; value: string }[] }
+      | undefined
+    expect(option?.choices?.map((choice) => choice.value)).toEqual(['announcements', 'presets'])
+  })
+
+  test('falls back to the default channel when the preset is unknown', () => {
+    const announce = commandData().find((command) => command.name === 'announce')
+    const option = announce?.options?.find((entry) => entry.name === 'channel') as
+      | { choices?: { name: string; value: string }[] }
+      | undefined
+    expect(option?.choices?.[0]?.value).toBe('announcements')
+    expect(option?.choices?.length).toBeLessThanOrEqual(25)
+  })
+})

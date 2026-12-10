@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { mergeForumTags } from '../src/setup'
+import { buildAutoModRule, mergeForumTags } from '../src/setup'
 
 describe('mergeForumTags', () => {
   test('adds only missing tags', () => {
@@ -29,5 +29,47 @@ describe('mergeForumTags', () => {
     const { added, skipped } = mergeForumTags(existing, ['new'])
     expect(added).toEqual([])
     expect(skipped).toEqual(['new'])
+  })
+})
+
+describe('buildAutoModRule', () => {
+  const spec = {
+    key: 'invites',
+    name: 'Invite links',
+    trigger: 'keyword' as const,
+    actions: ['block', 'alert'] as ('block' | 'alert')[],
+    keywords: ['discord.gg/'],
+    customMessage: 'No invite links.',
+    rationale: 'Stops invite spam.',
+  }
+
+  test('maps exempt channels to ids', () => {
+    const rule = buildAutoModRule({
+      spec,
+      guildName: 'Example',
+      modlogId: 'log',
+      staffRoleIds: [],
+      adminRoleIds: [],
+      exemptRoleIds: [],
+      exemptChannelIds: ['showcase', 'showcase', ''],
+      canTimeout: true,
+    })
+    expect(rule.exemptChannels).toEqual(['showcase'])
+    expect(rule.name).toBe('Example · Invite links')
+    expect(rule.triggerMetadata).toMatchObject({ keywordFilter: ['discord.gg/'] })
+  })
+
+  test('defaults to no exempt channels', () => {
+    const rule = buildAutoModRule({
+      spec,
+      guildName: 'Example',
+      modlogId: 'log',
+      staffRoleIds: ['staff'],
+      adminRoleIds: ['admin'],
+      exemptRoleIds: [],
+      canTimeout: true,
+    })
+    expect(rule.exemptChannels).toEqual([])
+    expect(rule.exemptRoles).toEqual(['staff', 'admin'])
   })
 })

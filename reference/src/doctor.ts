@@ -71,8 +71,28 @@ export async function auditGuild(
       add(`Channel: #${spec.name}`, false, id ? 'stored channel is missing; run setup' : 'missing; run setup')
       continue
     }
-    add(`Channel: #${spec.name}`, compatibleType(channel.type, spec.type), `type ${channel.type}, wanted ${spec.type}`)
+    const fallback =
+      channel.type === ChannelType.GuildText &&
+      (spec.type === 'forum' || spec.type === 'announcement') &&
+      guild.features.includes('COMMUNITY')
+    add(
+      `Channel: #${spec.name}`,
+      compatibleType(channel.type, spec.type) && !fallback,
+      fallback ? 'text fallback; delete it and rerun setup' : `type ${channel.type}, wanted ${spec.type}`,
+    )
   }
+
+  const everyone = guild.roles.everyone
+  add(
+    'Member: Pin Messages',
+    !everyone.permissions.has(PermissionFlagsBits.PinMessages),
+    everyone.permissions.has(PermissionFlagsBits.PinMessages) ? 'members can pin; rerun setup' : 'denied',
+  )
+  add(
+    'Member: Bypass Slowmode',
+    !everyone.permissions.has(PermissionFlagsBits.BypassSlowmode),
+    everyone.permissions.has(PermissionFlagsBits.BypassSlowmode) ? 'members ignore slowmode; rerun setup' : 'denied',
+  )
 
   for (const key of ['modlog', 'honeypot'] as const) {
     const presetKey =

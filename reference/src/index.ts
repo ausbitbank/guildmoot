@@ -57,6 +57,9 @@ async function main(): Promise<void> {
         issue: repos.length > 0,
         issueRepos: repos,
         sources: Boolean(sources),
+        channels: [...loaded.channels.values()]
+          .filter((channel) => channel.type === 'text' || channel.type === 'announcement')
+          .map((channel) => ({ key: channel.key, name: channel.name })),
       })
       await guild.commands.set(data).catch((error: unknown) => {
         log.error('Could not register slash commands', error)

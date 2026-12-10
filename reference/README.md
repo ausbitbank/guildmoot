@@ -345,8 +345,6 @@ restore into a scratch directory before you need it.
   bridge when you need dynamic content.
 - No member verification flow beyond Discord's verification level and role gates.
 - No automatic ban on join bursts; staff decide.
-- No welcome-screen or native onboarding configuration; do that once in the
-  Discord UI using the preset copy.
 - No multi-language framework; copy is whatever the preset provides.
 - SQLite is enough for one community; use a different store for a fleet.
 
