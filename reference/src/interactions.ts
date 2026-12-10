@@ -805,7 +805,7 @@ async function handleAppealButton(interaction: ButtonInteraction, ctx: AppContex
 async function handleSuggestionApprovalButton(interaction: ButtonInteraction, ctx: AppContext): Promise<void> {
   requireGuild(interaction)
   if (!canApproveSuggestion(interaction, ctx)) {
-    throw new Error('Only the project owner or a server admin can approve this build.')
+    throw new Error('Only the configured project owner can approve this build.')
   }
   const [, , action, threadId] = interaction.customId.split(':')
   if (!threadId || !['approve', 'reject'].includes(action ?? '')) throw new Error('Invalid approval action.')
