@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { checkSecrets, composeEnv, loadFleet, normaliseFleet, parseEnv, validateServer } from '../fleet/cli.mjs'
+import { accessFromOverwrites, presetFromGuild, slug } from '../fleet/export.mjs'
 
 const presetDir = fileURLToPath(new URL('../presets/oss-project', import.meta.url))
 
@@ -145,5 +146,86 @@ describe('fleet preset validation', () => {
     })
     const result = validateServer({ name: 'alpha', presetDir, sourcesConfig, botEnv: '/none', sourcesEnv: '/none' })
     assert.ok(result.errors.some((error) => error.includes('must be 8797')))
+  })
+})
+
+describe('fleet server export', () => {
+  const guild = { id: '1000', name: 'Example Community', description: null, verification_level: 2, explicit_content_filter: 2 }
+  const everyone = (deny = 0n, allow = 0n) => ({ id: '1000', type: 0, deny: deny.toString(), allow: allow.toString() })
+  const channels = [
+    { id: 'c1', type: 4, name: '📣 Updates', permission_overwrites: [] },
+    { id: 'c2', type: 5, name: 'announcements', parent_id: 'c1', topic: 'News', permission_overwrites: [everyone(1n << 11n)] },
+    { id: 'c3', type: 15, name: 'help', parent_id: 'c1', topic: 'Help', permission_overwrites: [], available_tags: [{ name: 'question' }] },
+    { id: 'c4', type: 0, name: 'general', parent_id: 'c1', topic: 'Chat', permission_overwrites: [] },
+    { id: 'c5', type: 2, name: 'General', parent_id: 'c1', permission_overwrites: [] },
+    { id: 'c6', type: 0, name: 'mod-log', parent_id: 'c1', topic: 'Staff', permission_overwrites: [everyone(1n << 10n)] },
+  ]
+  const roles = [
+    { id: 'r1', name: 'Moderator', position: 3, mentionable: false, permissions: (1n << 13n).toString(), colors: { primary_color: 0x1f883d } },
+    { id: 'r2', name: 'Updates', position: 2, mentionable: true, permissions: '0', colors: { primary_color: 0x2f81f7 } },
+    { id: 'r3', name: 'Developer', position: 1, mentionable: false, permissions: '0', colors: { primary_color: 0x0b7285 } },
+  ]
+  const rules = [
+    {
+      trigger_type: 1,
+      name: 'Example Community · Invite links',
+      actions: [
+        { type: 1, metadata: { custom_message: 'No invites.' } },
+        { type: 2, metadata: {} },
+      ],
+      trigger_metadata: { keyword_filter: ['discord.gg/'], regex_patterns: [] },
+    },
+  ]
+
+  const preset = presetFromGuild({
+    guild,
+    channels,
+    roles,
+    rules,
+    onboarding: null,
+    welcome: null,
+    commands: [{ name: 'status', description: 'Status' }, { name: 'help', description: 'Help' }],
+    starterByChannel: {},
+    copyFiles: { welcome: 'copy/welcome.md', rules: 'copy/rules.md' },
+  })
+
+  const channel = (name) => preset.channels.find((entry) => entry.name === name)
+  const role = (name) => preset.roles.find((entry) => entry.name === name)
+
+  test('separates the text and voice channels that share a name', () => {
+    const names = preset.channels.map((entry) => entry.name)
+    assert.equal(new Set(names).size, names.length)
+    assert.ok(names.includes('general-voice'))
+  })
+
+  test('maps access, kinds, forum tags, and the automod rule', () => {
+    assert.equal(channel('announcements')?.access, 'read-only')
+    assert.equal(channel('mod-log')?.access, 'staff')
+    assert.deepEqual(channel('help')?.forumTags, ['question'])
+    assert.equal(role('Moderator')?.kind, 'staff')
+    assert.equal(role('Updates')?.kind, 'ping')
+    assert.equal(role('Developer')?.kind, 'interest')
+    assert.equal(role('Updates')?.selfServe?.menu, 'ping')
+    const rule = preset.automod.rules[0]
+    assert.equal(rule.trigger, 'keyword')
+    assert.deepEqual(rule.actions, ['block', 'alert'])
+    assert.deepEqual(rule.keywords, ['discord.gg/'])
+    assert.equal(rule.customMessage, 'No invites.')
+    assert.equal(preset.automod.modlogChannel, 'mod-log')
+  })
+
+  test('maps staff commands and keeps public ones public', () => {
+    const status = preset.commands.find((command) => command.name === 'status')
+    assert.equal(status?.audience, 'staff')
+    assert.equal(status?.permission, 'ManageGuild')
+    const help = preset.commands.find((command) => command.name === 'help')
+    assert.equal(help?.audience, 'everyone')
+  })
+
+  test('slugifies names and reads access from overwrites', () => {
+    assert.equal(slug('📣 Updates'), 'updates')
+    assert.equal(accessFromOverwrites({ permission_overwrites: [everyone(1n << 10n)] }, '1000'), 'staff')
+    assert.equal(accessFromOverwrites({ permission_overwrites: [everyone(1n << 11n)] }, '1000'), 'read-only')
+    assert.equal(accessFromOverwrites({ permission_overwrites: [] }, '1000'), 'open')
   })
 })

@@ -108,6 +108,27 @@ them — and must set `http.port` to `8797`. Its `bot.token` stays
 Missing env files are warnings (a fresh clone has no secrets); missing secrets
 are errors once the files exist.
 
+## Adopt an existing server
+
+When a server already runs a hand-written bot, export its shape instead of
+transcribing it:
+
+```bash
+node fleet/export.mjs --root <fleet> --server <name> --token-env <fleet>/servers/<name>/bot.env
+```
+
+It reads the live guild and writes `servers/<name>/preset/`:
+
+- channels and categories, with access inferred from the `@everyone` overwrite;
+- roles, with staff inferred from moderation permissions and ping/interest from
+  the bot's pinned role menus;
+- AutoMod rules mapped back to the preset vocabulary;
+- onboarding, welcome screen, and starter copy from the bot's pinned messages.
+
+Review the result before running `/setup`: role emoji, descriptions, and copy
+are best-effort. `--force` overwrites an existing preset. Member-gated channels
+and any per-server overrides still need a human edit.
+
 ## Recreate a server
 
 1. Restore its `servers/<name>/` directory from the private repository.
