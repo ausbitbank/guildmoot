@@ -1,4 +1,4 @@
-import { fetchGithub } from './adapters/github'
+import { fetchGithub, type CommitCursor } from './adapters/github'
 import { fetchGithubCi } from './adapters/github-ci'
 import { fetchHive } from './adapters/hive'
 import { fetchRss } from './adapters/rss'
@@ -11,6 +11,33 @@ import { isLogLevel, Logger } from './logger'
 import { Queue } from './queue'
 import { Store } from './store'
 import type { Announcement, QueuedItem, Source } from './types'
+
+function commitCursorKey(source: Source): string | undefined {
+  if (source.type !== 'github' || source.groupCommits === false) return undefined
+  return `commits.${source.id}.${source.branch ?? 'main'}`
+}
+
+function readCommitCursor(value: string | undefined): CommitCursor | undefined {
+  if (!value) return undefined
+  try {
+    const parsed = JSON.parse(value) as { sha?: unknown; date?: unknown }
+    if (typeof parsed.sha === 'string' && parsed.sha.length > 0) {
+      return { sha: parsed.sha, date: typeof parsed.date === 'string' ? parsed.date : undefined }
+    }
+  } catch {
+    // A corrupt cursor falls back to the full group rather than going silent.
+  }
+  return undefined
+}
+
+/** Persist the newest grouped commit so the next poll only posts newer work. */
+function saveCommitCursor(store: Store, key: string | undefined, items: Announcement[]): void {
+  if (!key) return
+  const item = items.find((entry) => entry.externalId.startsWith('commits:'))
+  if (!item) return
+  const sha = item.externalId.slice(item.externalId.lastIndexOf(':') + 1)
+  store.set(key, JSON.stringify({ sha, date: item.publishedAt }))
+}
 
 async function main(): Promise<void> {
   const startedAt = Date.now()
@@ -32,14 +59,14 @@ async function main(): Promise<void> {
   let polling = false
   let draining = false
 
-  async function fetchFor(source: Source): Promise<Announcement[]> {
+  async function fetchFor(source: Source, commitCursor?: CommitCursor): Promise<Announcement[]> {
     switch (source.type) {
       case 'rss':
         return fetchRss(source)
       case 'x':
         return fetchXProfile(source)
       case 'github':
-        return fetchGithub(source, { token: process.env.GITHUB_TOKEN, env: process.env })
+        return fetchGithub(source, { token: process.env.GITHUB_TOKEN, env: process.env, commitCursor })
       case 'hive':
         return fetchHive(source)
       case 'github-ci':
@@ -62,12 +89,15 @@ async function main(): Promise<void> {
         if (options.source && options.source !== 'all' && options.source !== source.type && options.source !== source.id) continue
         polled += 1
         try {
-          const items = await fetchFor(source)
+          const cursorKey = commitCursorKey(source)
+          const commitCursor = cursorKey ? readCommitCursor(store.get(cursorKey)) : undefined
+          const items = await fetchFor(source, commitCursor)
           const baselineKey = `baseline.${source.id}`
           const baseline = !options.backfill && !store.get(baselineKey) && (source.baseline ?? config.baselineOnFirstRun)
           if (baseline) {
             const count = store.markBaseline(items)
             store.set(baselineKey, new Date().toISOString())
+            saveCommitCursor(store, cursorKey, items)
             log.info(`Baselined ${source.id}: ${count} existing item(s) skipped`)
             store.delete(`poll.error.${source.id}`)
             continue
@@ -76,6 +106,7 @@ async function main(): Promise<void> {
           for (const item of items) {
             if (queue.enqueue(item).queued) count += 1
           }
+          saveCommitCursor(store, cursorKey, items)
           queued += count
           store.delete(`poll.error.${source.id}`)
           log.info(`Polled ${source.id}: ${items.length} item(s), ${count} queued`)
