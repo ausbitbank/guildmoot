@@ -184,8 +184,10 @@ The read endpoint must only return threads whose parent is the managed
 `suggestions` channel. The write endpoint must re-check that parent before
 posting. Accept a small embed subset (`title`, `description`, `color`, up to 10
 `fields`, `footer.text`, ISO `timestamp`); never proxy an arbitrary Discord
-payload. This is the contract the Banksia Growth OS uses, with the token stored
-as `GUILDMOOT_ANNOUNCE_TOKEN`.
+payload. An optional `status` moves the stored suggestion and its forum tag;
+`shipped` also posts the normal announcement once. This is the contract the
+Banksia Growth OS uses, with the token stored as
+`GUILDMOOT_ANNOUNCE_TOKEN`.
 
 ## Setup algorithm
 

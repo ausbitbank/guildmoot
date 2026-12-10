@@ -243,12 +243,14 @@ Discord embed:
 curl -X POST http://127.0.0.1:8790/suggestions/123456789012345678/comment \
   -H "Authorization: Bearer $ANNOUNCE_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"embed":{"title":"Faster search — update","description":"This is live in production.","color":5886874,"fields":[{"name":"Status","value":"Live in production","inline":true}]}}'
+  -d '{"status":"shipped","embed":{"title":"Faster search — update","description":"This is live in production.","color":5886874,"fields":[{"name":"Status","value":"Live in production","inline":true}]}}'
 ```
 
 The embed validator accepts `title`, `description`, `color`, up to 10 `fields`,
 `footer.text` and an ISO `timestamp`. It never accepts arbitrary Discord API
-payloads. This is the integration the Banksia Growth OS uses as
+payloads. An optional `status` (`idea`, `planned`, `shipped`, `declined`) moves
+the stored suggestion and its forum tag; `shipped` also posts the normal
+announcement once. This is the integration the Banksia Growth OS uses as
 `GUILDMOOT_ANNOUNCE_TOKEN`.
 
 The [`sources/`](../sources/) service uses the announce endpoint for RSS/Atom,

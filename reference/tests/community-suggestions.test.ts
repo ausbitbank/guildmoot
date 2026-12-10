@@ -37,9 +37,13 @@ function service(options: { parentId?: string; starter?: string } = {}) {
     created_at: '2026-12-10T00:00:00.000Z',
     updated_at: '2026-12-10T00:00:00.000Z',
   }
+  const statusUpdates: { threadId: string; status: string }[] = []
   const store = {
     suggestionsSince: () => [record],
     managed: (kind: string, key: string) => (kind === 'channel' && key === 'suggestions' ? CHANNEL_ID : undefined),
+    setSuggestionStatus: (threadId: string, status: string) => {
+      statusUpdates.push({ threadId, status })
+    },
   } as unknown as Store
   const client = {
     channels: { fetch: async () => thread },
@@ -51,6 +55,7 @@ function service(options: { parentId?: string; starter?: string } = {}) {
   return {
     service: new CommunityService(client, config, loaded, store, log),
     sent,
+    statusUpdates,
   }
 }
 
@@ -84,6 +89,12 @@ describe('suggestion integration API', () => {
     const payload = sent[0] as { embeds: { data: { title?: string } }[]; allowedMentions?: unknown }
     expect(payload.allowedMentions).toEqual({ parse: [] })
     expect(payload.embeds[0]?.data.title).toBe('Faster search — update')
+  })
+
+  test('applies a suggestion status when the caller provides one', async () => {
+    const { service: community, statusUpdates } = service()
+    await community.commentSuggestion(THREAD_ID, { content: 'Planned for the next pass.', status: 'planned' })
+    expect(statusUpdates).toEqual([{ threadId: THREAD_ID, status: 'planned' }])
   })
 
   test('refuses to comment outside the suggestions channel', async () => {

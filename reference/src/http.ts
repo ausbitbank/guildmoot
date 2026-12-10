@@ -170,7 +170,7 @@ export function startHttp(ctx: HttpContext) {
         }
         const length = Number.parseInt(request.headers.get('content-length') ?? '0', 10)
         if (Number.isFinite(length) && length > 64_000) return json(413, { error: 'body too large' })
-        let body: { content?: unknown; embed?: unknown }
+        let body: { content?: unknown; embed?: unknown; status?: unknown }
         try {
           body = (await request.json()) as typeof body
         } catch {
@@ -178,6 +178,10 @@ export function startHttp(ctx: HttpContext) {
         }
         const content = typeof body.content === 'string' ? body.content.trim() : ''
         if (content.length > 2000) return json(400, { error: 'content must be at most 2000 characters' })
+        const status = typeof body.status === 'string' ? body.status.trim().toLowerCase() : undefined
+        if (status && !['idea', 'planned', 'shipped', 'declined'].includes(status)) {
+          return json(400, { error: 'status must be idea, planned, shipped or declined' })
+        }
         let embed: APIEmbed | undefined
         try {
           embed = body.embed === undefined ? undefined : parseEmbed(body.embed)
@@ -186,7 +190,7 @@ export function startHttp(ctx: HttpContext) {
         }
         if (!content && !embed) return json(400, { error: 'content or embed is required' })
         try {
-          await ctx.community.commentSuggestion(suggestionComment[1], { content: content || undefined, embed })
+          await ctx.community.commentSuggestion(suggestionComment[1], { content: content || undefined, embed, status })
           return json(200, { ok: true, threadId: suggestionComment[1] })
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error)

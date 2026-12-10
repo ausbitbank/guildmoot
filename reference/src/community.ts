@@ -41,6 +41,7 @@ export interface SuggestionView {
 export interface SuggestionComment {
   content?: string
   embed?: APIEmbed
+  status?: string
 }
 
 function suggestionBody(draft: SuggestionDraft): string {
@@ -294,6 +295,24 @@ export class CommunityService {
     const content = comment.content?.trim() || undefined
     const embeds = comment.embed ? [EmbedBuilder.from(comment.embed)] : []
     if (!content && embeds.length === 0) throw new Error('A comment or embed is required.')
+    if (comment.status !== undefined) {
+      const status = comment.status.toLowerCase()
+      if (!SUGGESTION_STATUSES.has(status)) throw new Error('Unknown suggestion status.')
+      this.store.setSuggestionStatus(channel.id, status)
+      const parent = channel.parent
+      if (parent?.type === ChannelType.GuildForum) {
+        const keep = channel.appliedTags.filter(
+          (id) => !parent.availableTags.some((tag) => tag.id === id && SUGGESTION_STATUSES.has(tag.name.toLowerCase())),
+        )
+        const tag = parent.availableTags.find((item) => item.name.toLowerCase() === status)
+        if (tag) await channel.setAppliedTags([...keep, tag.id]).catch(() => null)
+      }
+      if (status === 'shipped') {
+        await this.announceShipped(channel.guild, channel, content).catch((error: unknown) => {
+          this.log.warn(`Could not announce shipped suggestion: ${String(error)}`)
+        })
+      }
+    }
     await channel.send({ content, embeds, allowedMentions: { parse: [] } })
     return channel.id
   }
