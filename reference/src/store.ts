@@ -63,6 +63,21 @@ export interface SuggestionRecord {
   updated_at: string
 }
 
+export interface SuggestionApprovalRecord {
+  thread_id: string
+  guild_id: string
+  status: 'pending' | 'approved' | 'rejected'
+  decision_id: string | null
+  summary: string | null
+  score: string | null
+  rationale: string | null
+  message_id: string | null
+  requested_at: string
+  resolved_at: string | null
+  resolved_by: string | null
+  note: string | null
+}
+
 export interface AnnouncementRecord {
   id: number
   guild_id: string
@@ -164,6 +179,20 @@ CREATE TABLE IF NOT EXISTS suggestions (
   status TEXT NOT NULL DEFAULT 'idea',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS suggestion_approvals (
+  thread_id TEXT PRIMARY KEY,
+  guild_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  decision_id TEXT,
+  summary TEXT,
+  score TEXT,
+  rationale TEXT,
+  message_id TEXT,
+  requested_at TEXT NOT NULL,
+  resolved_at TEXT,
+  resolved_by TEXT,
+  note TEXT
 );
 CREATE TABLE IF NOT EXISTS announcements (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -422,6 +451,63 @@ export class Store {
     this.db
       .query('UPDATE suggestions SET status = ?, updated_at = ? WHERE thread_id = ? AND guild_id = ?')
       .run(status, nowIso(), threadId, this.guildId)
+  }
+
+  suggestionApproval(threadId: string): SuggestionApprovalRecord | undefined {
+    return (
+      (this.db.query('SELECT * FROM suggestion_approvals WHERE thread_id = ?').get(threadId) as
+        | SuggestionApprovalRecord
+        | null) ?? undefined
+    )
+  }
+
+  requestSuggestionApproval(input: {
+    threadId: string
+    decisionId?: string
+    summary?: string
+    score?: string
+    rationale?: string
+  }): SuggestionApprovalRecord {
+    const existing = this.suggestionApproval(input.threadId)
+    if (existing) return existing
+    const at = nowIso()
+    this.db
+      .query(
+        `INSERT INTO suggestion_approvals
+         (thread_id, guild_id, status, decision_id, summary, score, rationale, requested_at)
+         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        input.threadId,
+        this.guildId,
+        input.decisionId ?? null,
+        input.summary ?? null,
+        input.score ?? null,
+        input.rationale ?? null,
+        at,
+      )
+    return this.suggestionApproval(input.threadId)!
+  }
+
+  setSuggestionApprovalMessage(threadId: string, messageId: string): void {
+    this.db
+      .query('UPDATE suggestion_approvals SET message_id = ? WHERE thread_id = ? AND guild_id = ?')
+      .run(messageId, threadId, this.guildId)
+  }
+
+  resolveSuggestionApproval(
+    threadId: string,
+    status: 'approved' | 'rejected',
+    resolvedBy: string,
+    note?: string,
+  ): void {
+    this.db
+      .query(
+        `UPDATE suggestion_approvals
+         SET status = ?, resolved_at = ?, resolved_by = ?, note = ?
+         WHERE thread_id = ? AND guild_id = ?`,
+      )
+      .run(status, nowIso(), resolvedBy, note ?? null, threadId, this.guildId)
   }
 
   suggestionsSince(iso: string): SuggestionRecord[] {

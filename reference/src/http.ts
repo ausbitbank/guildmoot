@@ -199,6 +199,83 @@ export function startHttp(ctx: HttpContext) {
         }
       }
 
+      const approvalMatch = url.pathname.match(/^\/suggestions\/(\d{15,22})\/approval$/)
+      if (approvalMatch && (request.method === 'GET' || request.method === 'POST')) {
+        if (!ctx.config.announceToken) {
+          return json(503, { error: 'suggestions are disabled: set ANNOUNCE_TOKEN' })
+        }
+        if (!authorize(request, ctx.config.announceToken)) {
+          return json(401, { error: 'unauthorized' })
+        }
+        const threadId = approvalMatch[1]
+        if (request.method === 'GET') {
+          const approval = ctx.store.suggestionApproval(threadId)
+          return json(200, { ok: true, approval: approval ?? { status: 'none' } })
+        }
+        const length = Number.parseInt(request.headers.get('content-length') ?? '0', 10)
+        if (Number.isFinite(length) && length > 64_000) return json(413, { error: 'body too large' })
+        let body: { decisionId?: unknown; summary?: unknown; score?: unknown; rationale?: unknown }
+        try {
+          body = (await request.json()) as typeof body
+        } catch {
+          return json(400, { error: 'invalid JSON' })
+        }
+        const text = (value: unknown, name: string, max: number): string | undefined => {
+          if (value === undefined) return undefined
+          if (typeof value !== 'string') throw new Error(`${name} must be a string`)
+          const trimmed = value.trim()
+          if (trimmed.length > max) throw new Error(`${name} must be at most ${max} characters`)
+          return trimmed || undefined
+        }
+        try {
+          const approval = await ctx.community.requestApproval(threadId, {
+            decisionId: text(body.decisionId, 'decisionId', 200),
+            summary: text(body.summary, 'summary', 1500),
+            score: text(body.score, 'score', 200),
+            rationale: text(body.rationale, 'rationale', 1024),
+          })
+          return json(200, { ok: true, approval: approval ?? { status: 'none' } })
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          ctx.log.error(`HTTP suggestion approval failed: ${message}`)
+          return json(400, { error: message })
+        }
+      }
+
+      const approvalStatus = url.pathname.match(/^\/suggestions\/(\d{15,22})\/approval\/status$/)
+      if (request.method === 'POST' && approvalStatus) {
+        if (!ctx.config.announceToken) {
+          return json(503, { error: 'suggestions are disabled: set ANNOUNCE_TOKEN' })
+        }
+        if (!authorize(request, ctx.config.announceToken)) {
+          return json(401, { error: 'unauthorized' })
+        }
+        let body: { status?: unknown; note?: unknown }
+        try {
+          body = (await request.json()) as typeof body
+        } catch {
+          return json(400, { error: 'invalid JSON' })
+        }
+        const status = typeof body.status === 'string' ? body.status.trim().toLowerCase() : ''
+        if (!['approved', 'rejected'].includes(status)) {
+          return json(400, { error: 'status must be approved or rejected' })
+        }
+        const note = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : ''
+        try {
+          const approval = await ctx.community.resolveApproval(
+            approvalStatus[1],
+            status as 'approved' | 'rejected',
+            'dashboard',
+            note || undefined,
+          )
+          return json(200, { ok: true, approval: approval ?? { status } })
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          ctx.log.error(`HTTP suggestion approval update failed: ${message}`)
+          return json(400, { error: message })
+        }
+      }
+
       if (request.method !== 'POST' || url.pathname !== '/announce') {
         return json(404, { error: 'not found' })
       }

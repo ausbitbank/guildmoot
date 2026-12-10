@@ -79,6 +79,13 @@ function canModerate(interaction: Interaction): boolean {
   )
 }
 
+function canApproveSuggestion(interaction: ButtonInteraction): boolean {
+  const guild = requireGuild(interaction)
+  if (guild.ownerId === interaction.user.id) return true
+  const permissions = (interaction as { memberPermissions?: { has(bit: bigint): boolean } }).memberPermissions
+  return Boolean(permissions?.has(PermissionFlagsBits.ManageGuild) || permissions?.has(PermissionFlagsBits.Administrator))
+}
+
 function channelMentions(ctx: AppContext): Map<string, string> {
   const map = new Map<string, string>()
   for (const [key, id] of ctx.store.managedIds('channel')) {
@@ -792,6 +799,18 @@ async function handleAppealButton(interaction: ButtonInteraction, ctx: AppContex
   await respond(interaction, `Appeal #${id} marked reviewed.`)
 }
 
+async function handleSuggestionApprovalButton(interaction: ButtonInteraction, ctx: AppContext): Promise<void> {
+  requireGuild(interaction)
+  if (!canApproveSuggestion(interaction)) {
+    throw new Error('Only the project owner or a server admin can approve this build.')
+  }
+  const [, , action, threadId] = interaction.customId.split(':')
+  if (!threadId || !['approve', 'reject'].includes(action ?? '')) throw new Error('Invalid approval action.')
+  const status = action === 'approve' ? 'approved' : 'rejected'
+  await ctx.community.resolveApproval(threadId, status, interaction.user.id, 'Decided in Discord.')
+  await respond(interaction, status === 'approved' ? 'Approved. The build can start.' : 'Declined.')
+}
+
 async function handleSuggestModal(interaction: ModalSubmitInteraction, ctx: AppContext): Promise<void> {
   const guild = requireGuild(interaction)
   const key = `suggest.last:${interaction.user.id}`
@@ -836,6 +855,10 @@ export async function handleInteraction(interaction: Interaction, ctx: AppContex
     }
     if (interaction.isStringSelectMenu() && interaction.customId === 'gw:faq') {
       await handleFaqSelect(interaction, ctx)
+      return
+    }
+    if (interaction.isButton() && interaction.customId.startsWith('gw:approval:')) {
+      await handleSuggestionApprovalButton(interaction, ctx)
       return
     }
     if (interaction.isButton() && interaction.customId.startsWith('gw:report:')) {

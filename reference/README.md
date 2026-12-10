@@ -202,6 +202,9 @@ Set `HTTP_ENABLED=true` (default) and optionally `ANNOUNCE_TOKEN`.
 | `GET` | `/pulse` | Bearer | Aggregate 7-day community activity |
 | `GET` | `/suggestions` | Bearer | Read suggestion threads for an external growth loop |
 | `POST` | `/suggestions/:threadId/comment` | Bearer | Post a lifecycle update into a suggestion thread |
+| `GET` | `/suggestions/:threadId/approval` | Bearer | Read the owner approval state |
+| `POST` | `/suggestions/:threadId/approval` | Bearer | Post or reuse the owner approval prompt |
+| `POST` | `/suggestions/:threadId/approval/status` | Bearer | Sync a dashboard approval decision |
 | `POST` | `/announce` | Bearer | Post an announcement embed |
 
 ```bash
@@ -252,6 +255,24 @@ payloads. An optional `status` (`idea`, `planned`, `shipped`, `declined`) moves
 the stored suggestion and its forum tag; `shipped` also posts the normal
 announcement once. This is the integration the Banksia Growth OS uses as
 `GUILDMOOT_ANNOUNCE_TOKEN`.
+
+### Owner approvals
+
+When a plan is ready, an external loop can post an approval prompt into the
+suggestion thread:
+
+```bash
+curl -X POST http://127.0.0.1:8790/suggestions/THREAD_ID/approval \
+  -H "Authorization: Bearer $ANNOUNCE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"decisionId":"2026-12-10-faster-search.md","summary":"A small index is the smallest useful test.","score":"57.5/65 · now","rationale":"Strong signal with a small test."}'
+```
+
+The bot posts an embed with **Approve build** and **Decline** buttons. Only the
+guild owner or a member with **Manage Server** can use them. The result is
+stored and returned by `GET /suggestions/:threadId/approval`, so Growth OS can
+poll it every couple of minutes. A dashboard decision can be synced with
+`POST /suggestions/:threadId/approval/status`.
 
 The [`sources/`](../sources/) service uses the announce endpoint for RSS/Atom,
 GitHub, and authenticated webhooks.

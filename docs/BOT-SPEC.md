@@ -171,22 +171,27 @@ Constraints:
 
 ## External suggestion API
 
-A growth loop or another tool must be able to read suggestions and post lifecycle
-updates without a Discord token. The reference bot exposes two authenticated
-endpoints using the same bearer token as announcements:
+A growth loop or another tool must be able to read suggestions, post lifecycle
+updates, and ask the project owner to approve a build without a Discord token.
+The reference bot exposes these authenticated endpoints using the same bearer
+token as announcements:
 
 | Method | Path | Returns |
 | --- | --- | --- |
-| `GET` | `/suggestions?days=30&limit=50` | Suggestion threads with starter body, status, author and Discord URL |
+| `GET` | `/suggestions?days=30&limit=50` | Suggestion threads with starter body, status, author, Discord URL and approval state |
 | `POST` | `/suggestions/:threadId/comment` | Posts a plain message or a validated embed into the thread |
+| `GET` | `/suggestions/:threadId/approval` | Current owner approval state |
+| `POST` | `/suggestions/:threadId/approval` | Posts or reuses the owner approval prompt |
+| `POST` | `/suggestions/:threadId/approval/status` | Syncs a dashboard approval decision |
 
 The read endpoint must only return threads whose parent is the managed
-`suggestions` channel. The write endpoint must re-check that parent before
+`suggestions` channel. The write endpoints must re-check that parent before
 posting. Accept a small embed subset (`title`, `description`, `color`, up to 10
 `fields`, `footer.text`, ISO `timestamp`); never proxy an arbitrary Discord
 payload. An optional `status` moves the stored suggestion and its forum tag;
-`shipped` also posts the normal announcement once. This is the contract the
-Banksia Growth OS uses, with the token stored as
+`shipped` also posts the normal announcement once. Approval prompts are
+restricted to the guild owner or a member with **Manage Server**. This is the
+contract the Banksia Growth OS uses, with the token stored as
 `GUILDMOOT_ANNOUNCE_TOKEN`.
 
 ## Setup algorithm

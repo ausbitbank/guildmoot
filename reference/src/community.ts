@@ -1,4 +1,7 @@
 import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ChannelType,
   EmbedBuilder,
   type APIEmbed,
@@ -36,6 +39,12 @@ export interface SuggestionView {
   url: string
   body: string
   snippet: string
+  approval: {
+    status: 'pending' | 'approved' | 'rejected'
+    decisionId: string | null
+    resolvedBy: string | null
+    note: string | null
+  } | null
 }
 
 export interface SuggestionComment {
@@ -267,6 +276,7 @@ export class CommunityService {
       } catch {
         // The thread may be archived or deleted. Keep the stored workflow row.
       }
+      const approval = this.store.suggestionApproval(record.thread_id)
       out.push({
         id: record.thread_id,
         threadId: record.thread_id,
@@ -279,6 +289,14 @@ export class CommunityService {
         url: `https://discord.com/channels/${record.guild_id}/${record.thread_id}`,
         body,
         snippet: truncate(body, 800),
+        approval: approval
+          ? {
+              status: approval.status,
+              decisionId: approval.decision_id,
+              resolvedBy: approval.resolved_by,
+              note: approval.note,
+            }
+          : null,
       })
     }
     return out
@@ -315,6 +333,80 @@ export class CommunityService {
     }
     await channel.send({ content, embeds, allowedMentions: { parse: [] } })
     return channel.id
+  }
+
+  /** Ask the project owner to approve or decline the build in the thread. */
+  async requestApproval(
+    threadId: string,
+    input: { decisionId?: string; summary?: string; score?: string; rationale?: string },
+  ): Promise<ReturnType<Store['suggestionApproval']>> {
+    const suggestionsId = this.channelId('suggestions')
+    if (!suggestionsId) throw new Error('This server has no suggestion channel configured.')
+    const channel = await this.client.channels.fetch(threadId).catch(() => null)
+    if (!channel || !channel.isThread() || channel.parentId !== suggestionsId) {
+      throw new Error('Suggestion thread not found in the suggestions channel.')
+    }
+    const record = this.store.requestSuggestionApproval({ threadId: channel.id, ...input })
+    if (!record || record.status !== 'pending' || record.message_id) return record
+
+    const embed = new EmbedBuilder()
+      .setTitle(`Approval needed: ${truncate(channel.name, 200)}`)
+      .setColor(0xe7b24c)
+      .setDescription(input.summary ? truncate(input.summary, 1500) : 'A plan is ready for review.')
+      .addFields(
+        { name: 'Assessment', value: truncate(input.score || 'Not scored yet', 200), inline: true },
+        { name: 'Why', value: truncate(input.rationale || 'The plan is ready for a decision.', 1024), inline: false },
+        { name: 'Decision', value: input.decisionId ? `\`${input.decisionId}\`` : 'Review the plan in the thread.', inline: false },
+      )
+      .setFooter({ text: 'Guildmoot · owner approval' })
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`gw:approval:approve:${channel.id}`)
+        .setLabel('Approve build')
+        .setStyle(ButtonStyle.Success),
+      new ButtonBuilder()
+        .setCustomId(`gw:approval:reject:${channel.id}`)
+        .setLabel('Decline')
+        .setStyle(ButtonStyle.Secondary),
+    )
+    const message = await channel.send({ embeds: [embed], components: [row], allowedMentions: { parse: [] } })
+    this.store.setSuggestionApprovalMessage(channel.id, message.id)
+    return this.store.suggestionApproval(channel.id)
+  }
+
+  /** Record an owner decision and close the approval prompt. */
+  async resolveApproval(
+    threadId: string,
+    status: 'approved' | 'rejected',
+    resolvedBy: string,
+    note?: string,
+  ): Promise<ReturnType<Store['suggestionApproval']>> {
+    const suggestionsId = this.channelId('suggestions')
+    if (!suggestionsId) throw new Error('This server has no suggestion channel configured.')
+    const channel = await this.client.channels.fetch(threadId).catch(() => null)
+    if (!channel || !channel.isThread() || channel.parentId !== suggestionsId) {
+      throw new Error('Suggestion thread not found in the suggestions channel.')
+    }
+    const existing = this.store.suggestionApproval(channel.id)
+    if (!existing || existing.status === status) return existing
+    this.store.resolveSuggestionApproval(channel.id, status, resolvedBy, note)
+    const record = this.store.suggestionApproval(channel.id)
+    if (record?.message_id) {
+      const message = await channel.messages.fetch(record.message_id).catch(() => null)
+      if (message) {
+        const embed = EmbedBuilder.from(message.embeds[0] ?? new EmbedBuilder().setTitle('Approval needed'))
+          .setColor(status === 'approved' ? 0x59d39a : 0x8c97a2)
+          .setDescription(status === 'approved' ? 'Approved for build.' : 'Declined.')
+        await message.edit({ embeds: [embed], components: [] }).catch(() => null)
+      }
+    }
+    const actor = /^\d{15,22}$/.test(resolvedBy) ? `<@${resolvedBy}>` : resolvedBy
+    const content =
+      status === 'approved'
+        ? `Approved by ${actor}.`
+        : `Declined by ${actor}.${note ? ` ${note}` : ''}`
+    await channel.send({ content, allowedMentions: { parse: [] } }).catch(() => null)
+    return record
   }
 
   /** Posts a shipped suggestion to the announcement channel once, with the updates ping when present. */

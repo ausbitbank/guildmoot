@@ -13,14 +13,25 @@ const THREAD_ID = 'thread-1'
 
 function service(options: { parentId?: string; starter?: string } = {}) {
   const sent: unknown[] = []
+  const edited: unknown[] = []
   const thread = {
     id: THREAD_ID,
+    name: 'Faster search',
     isThread: () => true,
     parentId: options.parentId ?? CHANNEL_ID,
     fetchStarterMessage: async () => ({
       content: options.starter ?? '**Problem**\nSearch is slow\n\n**Proposed change**\nAdd an index',
       embeds: [],
     }),
+    messages: {
+      fetch: async () => ({
+        embeds: [{ title: 'Approval needed' }],
+        edit: async (payload: unknown) => {
+          edited.push(payload)
+          return payload
+        },
+      }),
+    },
     send: async (payload: unknown) => {
       sent.push(payload)
       return { id: 'message-1' }
@@ -38,9 +49,39 @@ function service(options: { parentId?: string; starter?: string } = {}) {
     updated_at: '2026-12-10T00:00:00.000Z',
   }
   const statusUpdates: { threadId: string; status: string }[] = []
+  let approval: Record<string, unknown> | undefined
   const store = {
     suggestionsSince: () => [record],
     managed: (kind: string, key: string) => (kind === 'channel' && key === 'suggestions' ? CHANNEL_ID : undefined),
+    suggestionApproval: () => approval,
+    requestSuggestionApproval: (input: Record<string, unknown>) => {
+      approval = approval || {
+        thread_id: input.threadId,
+        guild_id: GUILD_ID,
+        status: 'pending',
+        decision_id: input.decisionId ?? null,
+        summary: input.summary ?? null,
+        score: input.score ?? null,
+        rationale: input.rationale ?? null,
+        message_id: null,
+        requested_at: '2026-12-10T00:00:00.000Z',
+        resolved_at: null,
+        resolved_by: null,
+        note: null,
+      }
+      return approval
+    },
+    setSuggestionApprovalMessage: (_threadId: string, messageId: string) => {
+      approval = { ...approval, message_id: messageId }
+    },
+    resolveSuggestionApproval: (
+      _threadId: string,
+      status: string,
+      resolvedBy: string,
+      note?: string,
+    ) => {
+      approval = { ...approval, status, resolved_by: resolvedBy, resolved_at: '2026-12-10T00:00:00.000Z', note: note ?? null }
+    },
     setSuggestionStatus: (threadId: string, status: string) => {
       statusUpdates.push({ threadId, status })
     },
@@ -55,7 +96,9 @@ function service(options: { parentId?: string; starter?: string } = {}) {
   return {
     service: new CommunityService(client, config, loaded, store, log),
     sent,
+    edited,
     statusUpdates,
+    approval: () => approval,
   }
 }
 
@@ -95,6 +138,25 @@ describe('suggestion integration API', () => {
     const { service: community, statusUpdates } = service()
     await community.commentSuggestion(THREAD_ID, { content: 'Planned for the next pass.', status: 'planned' })
     expect(statusUpdates).toEqual([{ threadId: THREAD_ID, status: 'planned' }])
+  })
+
+  test('creates and resolves an owner approval prompt', async () => {
+    const { service: community, sent, edited, approval } = service()
+    const requested = await community.requestApproval(THREAD_ID, {
+      decisionId: '2026-12-10-faster-search.md',
+      summary: 'A small index will fix the slow search.',
+      score: '57.5/65 · now',
+      rationale: 'Strong signal with a small test.',
+    })
+    expect(requested?.status).toBe('pending')
+    expect(sent).toHaveLength(1)
+    const payload = sent[0] as { components?: unknown[] }
+    expect(payload.components).toHaveLength(1)
+
+    const resolved = await community.resolveApproval(THREAD_ID, 'approved', 'user-1', 'Looks good.')
+    expect(resolved?.status).toBe('approved')
+    expect(approval()?.resolved_by).toBe('user-1')
+    expect(edited).toHaveLength(1)
   })
 
   test('refuses to comment outside the suggestions channel', async () => {
