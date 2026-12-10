@@ -200,6 +200,8 @@ Set `HTTP_ENABLED=true` (default) and optionally `ANNOUNCE_TOKEN`.
 | --- | --- | --- | --- |
 | `GET` | `/health` | none | Liveness, preset, uptime, counts |
 | `GET` | `/pulse` | Bearer | Aggregate 7-day community activity |
+| `GET` | `/suggestions` | Bearer | Read suggestion threads for an external growth loop |
+| `POST` | `/suggestions/:threadId/comment` | Bearer | Post a lifecycle update into a suggestion thread |
 | `POST` | `/announce` | Bearer | Post an announcement embed |
 
 ```bash
@@ -223,8 +225,34 @@ Optional fields:
 automatically. Delivery is idempotent when `source` and `externalId` are set.
 Bind to loopback unless a reverse proxy terminates TLS.
 
-The [`sources/`](../sources/) service uses this endpoint for RSS/Atom, GitHub,
-and authenticated webhooks.
+### Suggestion integration API
+
+The same `ANNOUNCE_TOKEN` authorises a small read/write API for growth loops and
+other external tools. It returns the suggestion threads the bot already tracks,
+including the starter body, status and Discord URL:
+
+```bash
+curl "http://127.0.0.1:8790/suggestions?days=30&limit=50" \
+  -H "Authorization: Bearer $ANNOUNCE_TOKEN"
+```
+
+Post a lifecycle update back into a thread with a plain message or a validated
+Discord embed:
+
+```bash
+curl -X POST http://127.0.0.1:8790/suggestions/123456789012345678/comment \
+  -H "Authorization: Bearer $ANNOUNCE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"embed":{"title":"Faster search — update","description":"This is live in production.","color":5886874,"fields":[{"name":"Status","value":"Live in production","inline":true}]}}'
+```
+
+The embed validator accepts `title`, `description`, `color`, up to 10 `fields`,
+`footer.text` and an ISO `timestamp`. It never accepts arbitrary Discord API
+payloads. This is the integration the Banksia Growth OS uses as
+`GUILDMOOT_ANNOUNCE_TOKEN`.
+
+The [`sources/`](../sources/) service uses the announce endpoint for RSS/Atom,
+GitHub, and authenticated webhooks.
 
 ## Configuration
 
@@ -248,9 +276,9 @@ and authenticated webhooks.
 | `SOURCES_ADMIN_TOKEN` | — | Bearer token for that API; required with `SOURCES_URL` |
 | `ISSUE_DEFAULT_REPO` | — | Fallback repo for `/issue` when the preset lists none |
 | `ISSUE_REDACT_PATTERNS` | — | Extra regexes for transcript redaction |
-| `HTTP_ENABLED` | `true` | Health, pulse, and announce API |
+| `HTTP_ENABLED` | `true` | Health, pulse, suggestions, and announce API |
 | `HTTP_HOST` / `HTTP_PORT` | `127.0.0.1` / `8790` | Bind address |
-| `ANNOUNCE_TOKEN` | — | Bearer token; at least 24 characters |
+| `ANNOUNCE_TOKEN` | — | Bearer token for announce and suggestions; at least 24 characters |
 | `SOURCE_URL` | — | Optional source link shown by `/about` |
 
 ## Architecture

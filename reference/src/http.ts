@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
-import type { Client } from 'discord.js'
+import type { APIEmbed, Client } from 'discord.js'
 import type { AnnouncementKind, AnnouncementService } from './announce'
+import type { CommunityService } from './community'
 import type { Config } from './config'
 import type { Logger } from './logger'
 import type { LoadedPreset } from './preset'
@@ -14,6 +15,7 @@ export interface HttpContext {
   log: Logger
   startedAt: number
   announcements: AnnouncementService
+  community: CommunityService
 }
 
 function json(status: number, body: unknown): Response {
@@ -38,6 +40,58 @@ function authorize(request: Request, token: string | undefined): boolean {
 }
 
 const KINDS = new Set<AnnouncementKind>(['announcement', 'release', 'event', 'digest'])
+
+function optionalString(value: unknown, name: string, max: number): string | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string') throw new Error(`${name} must be a string`)
+  const trimmed = value.trim()
+  if (trimmed.length > max) throw new Error(`${name} must be at most ${max} characters`)
+  return trimmed || undefined
+}
+
+/** Validate a small, safe subset of Discord's embed shape for external callers. */
+export function parseEmbed(value: unknown): APIEmbed {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('embed must be an object')
+  const input = value as Record<string, unknown>
+  const embed: APIEmbed = {}
+  const title = optionalString(input.title, 'embed.title', 256)
+  const description = optionalString(input.description, 'embed.description', 4096)
+  if (title) embed.title = title
+  if (description) embed.description = description
+  if (input.color !== undefined) {
+    if (!Number.isInteger(input.color) || (input.color as number) < 0 || (input.color as number) > 0xffffff) {
+      throw new Error('embed.color must be an integer between 0 and 16777215')
+    }
+    embed.color = input.color as number
+  }
+  if (input.fields !== undefined) {
+    if (!Array.isArray(input.fields) || input.fields.length > 10) throw new Error('embed.fields must be an array of at most 10 fields')
+    embed.fields = input.fields.map((field, index) => {
+      if (!field || typeof field !== 'object' || Array.isArray(field)) throw new Error(`embed.fields[${index}] must be an object`)
+      const item = field as Record<string, unknown>
+      const name = optionalString(item.name, `embed.fields[${index}].name`, 256)
+      const value = optionalString(item.value, `embed.fields[${index}].value`, 1024)
+      if (!name || !value) throw new Error(`embed.fields[${index}] needs a name and value`)
+      if (item.inline !== undefined && typeof item.inline !== 'boolean') throw new Error(`embed.fields[${index}].inline must be boolean`)
+      return { name, value, inline: item.inline === true }
+    })
+  }
+  if (input.footer !== undefined) {
+    if (!input.footer || typeof input.footer !== 'object' || Array.isArray(input.footer)) throw new Error('embed.footer must be an object')
+    const text = optionalString((input.footer as Record<string, unknown>).text, 'embed.footer.text', 2048)
+    if (text) embed.footer = { text }
+  }
+  if (input.timestamp !== undefined) {
+    if (typeof input.timestamp !== 'string' || Number.isNaN(Date.parse(input.timestamp))) {
+      throw new Error('embed.timestamp must be an ISO date')
+    }
+    embed.timestamp = input.timestamp
+  }
+  if (!embed.title && !embed.description && !embed.fields?.length) {
+    throw new Error('embed needs a title, description or fields')
+  }
+  return embed
+}
 
 export function startHttp(ctx: HttpContext) {
   const server = Bun.serve({
@@ -82,6 +136,63 @@ export function startHttp(ctx: HttpContext) {
           openReports: reports.open,
           handledReports: reports.handled,
         })
+      }
+
+      if (request.method === 'GET' && url.pathname === '/suggestions') {
+        if (!ctx.config.announceToken) {
+          return json(503, { error: 'suggestions are disabled: set ANNOUNCE_TOKEN' })
+        }
+        if (!authorize(request, ctx.config.announceToken)) {
+          return json(401, { error: 'unauthorized' })
+        }
+        const daysRaw = Number.parseInt(url.searchParams.get('days') ?? '30', 10)
+        const days = Number.isInteger(daysRaw) && daysRaw >= 1 && daysRaw <= 90 ? daysRaw : 30
+        const limitRaw = Number.parseInt(url.searchParams.get('limit') ?? '50', 10)
+        const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 100 ? limitRaw : 50
+        const since = new Date(Date.now() - days * 86_400_000).toISOString()
+        try {
+          const suggestions = await ctx.community.listSuggestions(since, limit)
+          return json(200, { ok: true, guildId: ctx.config.guildId, suggestions })
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          ctx.log.error(`HTTP suggestions read failed: ${message}`)
+          return json(500, { error: message })
+        }
+      }
+
+      const suggestionComment = url.pathname.match(/^\/suggestions\/(\d{15,22})\/comment$/)
+      if (request.method === 'POST' && suggestionComment) {
+        if (!ctx.config.announceToken) {
+          return json(503, { error: 'suggestions are disabled: set ANNOUNCE_TOKEN' })
+        }
+        if (!authorize(request, ctx.config.announceToken)) {
+          return json(401, { error: 'unauthorized' })
+        }
+        const length = Number.parseInt(request.headers.get('content-length') ?? '0', 10)
+        if (Number.isFinite(length) && length > 64_000) return json(413, { error: 'body too large' })
+        let body: { content?: unknown; embed?: unknown }
+        try {
+          body = (await request.json()) as typeof body
+        } catch {
+          return json(400, { error: 'invalid JSON' })
+        }
+        const content = typeof body.content === 'string' ? body.content.trim() : ''
+        if (content.length > 2000) return json(400, { error: 'content must be at most 2000 characters' })
+        let embed: APIEmbed | undefined
+        try {
+          embed = body.embed === undefined ? undefined : parseEmbed(body.embed)
+        } catch (error) {
+          return json(400, { error: error instanceof Error ? error.message : String(error) })
+        }
+        if (!content && !embed) return json(400, { error: 'content or embed is required' })
+        try {
+          await ctx.community.commentSuggestion(suggestionComment[1], { content: content || undefined, embed })
+          return json(200, { ok: true, threadId: suggestionComment[1] })
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          ctx.log.error(`HTTP suggestion comment failed: ${message}`)
+          return json(400, { error: message })
+        }
       }
 
       if (request.method !== 'POST' || url.pathname !== '/announce') {

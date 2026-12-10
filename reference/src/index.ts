@@ -73,7 +73,7 @@ async function main(): Promise<void> {
 
     if (config.httpEnabled) {
       try {
-        http = startHttp({ config, loaded, store, client, log, startedAt, announcements })
+        http = startHttp({ config, loaded, store, client, log, startedAt, announcements, community })
       } catch (error) {
         log.error('Could not start the HTTP API', error)
       }

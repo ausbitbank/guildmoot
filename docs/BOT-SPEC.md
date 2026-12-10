@@ -169,6 +169,24 @@ Constraints:
 - All timestamps are UTC ISO 8601.
 - Deleting a guild cascades workflow rows. Do not cascade audit rows silently.
 
+## External suggestion API
+
+A growth loop or another tool must be able to read suggestions and post lifecycle
+updates without a Discord token. The reference bot exposes two authenticated
+endpoints using the same bearer token as announcements:
+
+| Method | Path | Returns |
+| --- | --- | --- |
+| `GET` | `/suggestions?days=30&limit=50` | Suggestion threads with starter body, status, author and Discord URL |
+| `POST` | `/suggestions/:threadId/comment` | Posts a plain message or a validated embed into the thread |
+
+The read endpoint must only return threads whose parent is the managed
+`suggestions` channel. The write endpoint must re-check that parent before
+posting. Accept a small embed subset (`title`, `description`, `color`, up to 10
+`fields`, `footer.text`, ISO `timestamp`); never proxy an arbitrary Discord
+payload. This is the contract the Banksia Growth OS uses, with the token stored
+as `GUILDMOOT_ANNOUNCE_TOKEN`.
+
 ## Setup algorithm
 
 ```text

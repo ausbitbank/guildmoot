@@ -1,4 +1,12 @@
-import { ChannelType, EmbedBuilder, type Client, type Guild, type TextChannel, type ThreadChannel } from 'discord.js'
+import {
+  ChannelType,
+  EmbedBuilder,
+  type APIEmbed,
+  type Client,
+  type Guild,
+  type TextChannel,
+  type ThreadChannel,
+} from 'discord.js'
 import type { Config } from './config'
 import type { Logger } from './logger'
 import type { LoadedPreset } from './preset'
@@ -14,6 +22,25 @@ export interface SuggestionDraft {
   change: string
   where?: string
   audience?: string
+}
+
+export interface SuggestionView {
+  id: string
+  threadId: string
+  title: string
+  status: string
+  authorId: string
+  channelId: string
+  createdAt: string
+  updatedAt: string
+  url: string
+  body: string
+  snippet: string
+}
+
+export interface SuggestionComment {
+  content?: string
+  embed?: APIEmbed
 }
 
 function suggestionBody(draft: SuggestionDraft): string {
@@ -215,6 +242,60 @@ export class CommunityService {
     })
     this.log.info(`Created suggestion thread ${thread.id} for ${authorId}`)
     return { threadId: thread.id, url: `https://discord.com/channels/${guild.id}/${thread.id}` }
+  }
+
+  /**
+   * Read suggestion threads for an external integration. The body comes from
+   * the thread starter message; the store keeps the workflow state.
+   */
+  async listSuggestions(sinceIso: string, limit = 50): Promise<SuggestionView[]> {
+    const records = this.store
+      .suggestionsSince(sinceIso)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, Math.max(1, Math.min(100, limit)))
+    const out: SuggestionView[] = []
+    for (const record of records) {
+      let body = ''
+      try {
+        const channel = await this.client.channels.fetch(record.thread_id)
+        if (channel?.isThread()) {
+          const starter = await channel.fetchStarterMessage().catch(() => null)
+          const embed = starter?.embeds?.[0]
+          body = String(starter?.content || embed?.description || '').trim()
+        }
+      } catch {
+        // The thread may be archived or deleted. Keep the stored workflow row.
+      }
+      out.push({
+        id: record.thread_id,
+        threadId: record.thread_id,
+        title: record.title,
+        status: record.status,
+        authorId: record.author_id,
+        channelId: record.channel_id,
+        createdAt: record.created_at,
+        updatedAt: record.updated_at,
+        url: `https://discord.com/channels/${record.guild_id}/${record.thread_id}`,
+        body,
+        snippet: truncate(body, 800),
+      })
+    }
+    return out
+  }
+
+  /** Post an external update into a suggestion thread, e.g. from a growth loop. */
+  async commentSuggestion(threadId: string, comment: SuggestionComment): Promise<string> {
+    const suggestionsId = this.channelId('suggestions')
+    if (!suggestionsId) throw new Error('This server has no suggestion channel configured.')
+    const channel = await this.client.channels.fetch(threadId).catch(() => null)
+    if (!channel || !channel.isThread() || channel.parentId !== suggestionsId) {
+      throw new Error('Suggestion thread not found in the suggestions channel.')
+    }
+    const content = comment.content?.trim() || undefined
+    const embeds = comment.embed ? [EmbedBuilder.from(comment.embed)] : []
+    if (!content && embeds.length === 0) throw new Error('A comment or embed is required.')
+    await channel.send({ content, embeds, allowedMentions: { parse: [] } })
+    return channel.id
   }
 
   /** Posts a shipped suggestion to the announcement channel once, with the updates ping when present. */

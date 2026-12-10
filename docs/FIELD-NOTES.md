@@ -73,6 +73,11 @@ a constraint that cost time once; check it before changing the matching area.
   link.
 - `/issue` moves thread content off Discord. Redact key-shaped strings, cap the
   transcript, and only allow repos the preset lists.
+- The suggestion integration API reads the stored suggestion rows, then fetches
+  the thread starter for the body. A deleted thread must not fail the whole
+  read; return the stored row with an empty body.
+- The same `ANNOUNCE_TOKEN` authorises announcements and suggestion updates. Keep
+  the API on loopback and let a reverse proxy add TLS if it leaves the host.
 
 ## Operations
 

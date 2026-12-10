@@ -72,7 +72,7 @@ Guildmoot packages the decisions that take a server from "created" to
 | [`docs/BOT-SPEC.md`](docs/BOT-SPEC.md) | Capability spec for a setup + moderation bot |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architecture decisions and their trade-offs |
 | [`docs/FIELD-NOTES.md`](docs/FIELD-NOTES.md) | Constraints learned from a live deployment |
-| [`reference/`](reference/) | Working Bun + discord.js bot: setup, role menus, moderation, honeypot, reports, help/suggestions/FAQ, `/suggest`, `/issue`, shipped announcements |
+| [`reference/`](reference/) | Working Bun + discord.js bot: setup, role menus, moderation, honeypot, reports, help/suggestions/FAQ, `/suggest`, `/issue`, shipped announcements, and an authenticated suggestion integration API |
 | [`sources/`](sources/) | Optional integrations bridge: RSS/Atom, X/Twitter, GitHub (poll + webhook), Hive, CI, deploys, digests, dedupe and queue |
 | [`prompts/`](prompts/) | Agent prompts for install, audit, copywriting, and incident response |
 | [`templates/`](templates/) | Fill-in server briefs, moderation policy, and incident note |
