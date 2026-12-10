@@ -18,8 +18,8 @@ map, non-negotiables, and validation commands.
 - [Audit prompt](prompts/audit-server.md) — read-only server review.
 - [Reference bot](reference/README.md) — requirements, commands, config, Docker,
   systemd.
-- [Dynamic sources](sources/README.md) — RSS/Atom, X/Twitter, GitHub, webhooks,
-  dedupe, queue, deployment.
+- [Dynamic sources](sources/README.md) — RSS/Atom, X/Twitter, GitHub polling and
+  webhooks, Hive, CI alerts, deploys, digests, queue, deployment.
 - [Preset reference](docs/PRESET-REFERENCE.md) — every field in `preset.json`.
 
 ## Presets
@@ -50,6 +50,13 @@ map, non-negotiables, and validation commands.
 - [Prompt guide](docs/AGENT-PROMPTS.md) — how to run prompts safely.
 - [Contributing](CONTRIBUTING.md) — adding presets and improving the bot.
 - [Security](SECURITY.md) — reporting and design guarantees.
+
+## Integrations
+
+Set `SOURCES_URL` and `SOURCES_ADMIN_TOKEN` in `reference/.env` to turn on
+`/digest`, `/sync`, `/queue`, and `/issue`. Feeds and write credentials stay in
+`sources/` (ADR-014). Set `GITHUB_WEBHOOK_SECRET`, `GITHUB_ISSUE_TOKEN`, and
+`ADMIN_TOKEN` in `sources/.env`.
 
 ## Checks
 

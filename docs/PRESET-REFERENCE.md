@@ -26,6 +26,7 @@ intent.
 | `cadence` | array | Weekly rhythm |
 | `copy` | object | Key → `copy/*.md` path |
 | `reference` | string | Optional `reference.json` dataset for `/lookup` |
+| `integrations` | object | Optional GitHub repositories and labels for `/issue` |
 | `notes` | string[] | Install-time guidance |
 
 ## Category
@@ -86,6 +87,7 @@ back to text and reports a warning when Community is unavailable.
 | `pingMenu` | Post the ping-role menu |
 | `interestMenu` | Post the interest-role menu |
 | `welcomeDm` | Requires the Server Members intent |
+| `welcomeMessage` | Post a short public welcome on join; also requires the Server Members intent |
 | `rulesScreening` | Requires Community |
 | `welcomeScreen` | Optional welcome screen description and 1–5 channels |
 | `nativeOnboarding` | Optional prompt, options, roles, channels, and default channels |
@@ -192,6 +194,36 @@ to the preset folder.
 `topics.md` and `roles.md` are reference documents: they are not posted
 automatically, but they keep the channel topics and role descriptions in one
 place.
+
+`faq.md` is optional. When a preset includes `"faq": "copy/faq.md"`, the bot
+registers `/faq` with a select menu. Each `## Question` heading becomes one
+entry, and the text until the next heading is the answer.
+
+## Integrations
+
+Optional, off by default. They let the bot escalate a help thread to GitHub
+without holding a write token itself.
+
+```json
+{
+  "integrations": {
+    "github": {
+      "issueRepos": [{ "name": "App", "value": "owner/app" }],
+      "issueLabels": ["triage"]
+    }
+  }
+}
+```
+
+| Field | Notes |
+| --- | --- |
+| `issueRepos` | Repositories `/issue` may target; the first is the default |
+| `issueLabels` | Extra labels for created issues; they must already exist |
+
+`/issue` is only registered when `issueRepos` is non-empty. Suggestion threads
+always add `enhancement`. Thread transcripts are redacted and sent through the
+optional `sources/` bridge, which holds `GITHUB_ISSUE_TOKEN`. Keep real
+repository names in a private local preset, not a shipped one.
 
 ## Reference dataset
 

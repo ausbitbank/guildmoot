@@ -163,10 +163,32 @@ slowmode, lock, remove, unlock, summarise.
 ### Broken announcement delivery
 
 1. Check the stored channel ID still exists and the bot can view it.
-2. Check the queue and last-sent timestamp.
+2. Check the queue and last-sent timestamp with `/queue`.
 3. Check the source (feed, webhook, manual post).
-4. Re-run the sync or flush the queue.
+4. Re-run the sync (`/sync` or `bun run sync`) or flush the queue (`/queue action:flush`).
 5. If the channel was deleted, re-run setup or set the channel ID explicitly.
+
+The queue lives in the sources bridge, not the bot. If the bot is up but nothing
+posts, check `curl http://127.0.0.1:8791/health` for `queue.pending` and
+`lastError`.
+
+### CI or deploy alert is missing
+
+1. CI alerts require a `github-ci` source and a read token.
+2. Deploy notices are `POST /deploy`; confirm the caller sends `repo` and
+   `commit`.
+3. The first successful deploy only records a baseline; the next one links a
+   compare view.
+4. Run `bun run notify:deploy -- --commit=<sha>` from `sources/` to test.
+5. Check the delivery queue: alerts are ordinary announcements.
+
+### GitHub webhook is not arriving
+
+1. The path must be in `sources.json` as a `github-webhook` source.
+2. `GITHUB_WEBHOOK_SECRET` must match GitHub's secret; a mismatch returns 401.
+3. Delivery IDs dedupe, so a replayed delivery returns 204 or 200, not 202.
+4. Bot senders (logins ending in `[bot]`) are ignored on purpose.
+5. Check the recent deliveries tab in the repository webhook settings.
 
 ### Accidental mass action
 
@@ -186,7 +208,9 @@ Log at least:
 - delivery failures with channel and reason,
 - moderation actions with actor and target,
 - AutoMod alerts (if the bot receives them),
-- queue depth and last successful poll.
+- queue depth and last successful poll,
+- poll and delivery failures per source, with the last error,
+- digest runs: window, item count, and whether the post was skipped as empty.
 
 Alert a human on:
 

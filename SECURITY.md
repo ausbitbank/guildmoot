@@ -52,6 +52,12 @@ The kit is built to avoid the worst failure modes:
 - No committed secrets or IDs, enforced by `scripts/privacy-check.mjs`.
 - HTTP announce requests require a bearer token compared in constant time.
 - The reference bot stays single-guild by design.
+- Write credentials live only in the optional sources bridge. The bot holds no
+  GitHub Issues token, webhook secret, or deploy credential.
+- GitHub webhooks are verified with HMAC-SHA256 in constant time before any
+  payload is read; delivery IDs dedupe retries.
+- `/issue` transcripts are redacted (private keys, WIF, 64-character hex) before
+  they leave Discord, and only allow-listed repositories can receive them.
 
 A contribution that weakens any of these needs a strong justification and a
 maintainer review.

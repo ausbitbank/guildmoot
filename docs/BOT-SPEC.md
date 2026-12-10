@@ -153,8 +153,13 @@ announcements(
 
 join_events(id, guild_id, member_id, joined_at)
 
-queue(id, payload, due_at, attempts, last_error, created_at)
+issue_links(
+  thread_id, guild_id, repo, issue_number, issue_url, title, created_at
+)
 ```
+
+The queue and feed baselines live in the separate sources bridge, not in the bot
+database (ADR-014).
 
 Constraints:
 
@@ -267,8 +272,9 @@ setup(guild, preset):
 | `/rules` | Short rules summary with a link to the full policy |
 | `/faq` | Short answers from a local content file |
 | `/lookup` | Reference lookup with autocomplete, when the preset ships a dataset |
-| `/report` | Modal → private report to staff |
-| `/appeal` | Modal → review request |
+| `/suggest` | Modal (problem, change, audience) → suggestion post tagged `idea` |
+| `/report` | Private report to staff, with a per-user cooldown |
+| `/appeal` | Review request, with a per-user cooldown |
 | `/stats` | Public weekly activity summary |
 | `/about` | What the bot does and where the source lives |
 
@@ -292,10 +298,12 @@ setup(guild, preset):
 | `/slowmode` | Moderate Members | Set channel slowmode |
 | `/lockdown` | Moderate Members | Pause posting in a scope |
 | `/unlock` | Moderate Members | Restore posting |
-| `/suggestion` | Manage Threads | Move status `idea → planned → shipped → declined` |
+| `/suggestion` | Manage Threads | Move status `idea → planned → shipped → declined`; shipped posts to announcements |
+| `/issue` | Manage Threads | Open a GitHub issue from a thread, when a repository is allow-listed |
 | `/announce` | Manage Guild | Post a typed announcement now |
-| `/digest` | Manage Guild | Preview or post the weekly digest |
-| `/sync` | Manage Guild | Force a source poll (if feeds exist) |
+| `/digest` | Manage Guild | Preview or post the digest through the sources bridge |
+| `/sync` | Manage Guild | Force a source poll through the sources bridge |
+| `/queue` | Manage Guild | Inspect or flush the announcement queue |
 
 Commands should use Discord's `default_member_permissions` and re-check
 permissions server-side. Never trust the client-side gate.
@@ -396,26 +404,38 @@ Bind to loopback by default.
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | `POST` | `/announce` | Bearer token | Post a typed announcement |
-| `POST` | `/sync` | Bearer token | Force a source poll |
-| `POST` | `/queue/flush` | Bearer token | Flush due queue items |
+| `GET` | `/pulse` | Bearer token | Aggregate community activity for digests |
 | `GET` | `/health` | None (loopback) | Liveness and last job times |
-| `POST` | `/webhooks/github` | HMAC | Optional source webhook |
+
+The sources bridge owns inbound feeds and write credentials (ADR-014). Its own
+HTTP surface is:
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `POST` | `/sync` | Admin bearer | Force a source poll |
+| `POST` | `/queue/flush` | Admin bearer | Deliver pending items now |
+| `POST` | `/digest` | Admin bearer | Preview or post a digest |
+| `POST` | `/issue` | Admin bearer | Create an allow-listed GitHub issue |
+| `POST` | `/deploy` | Admin bearer | Announce a deploy against a baseline |
+| `POST` | `/webhooks/github` | HMAC | Instant GitHub events |
+| `GET` | `/health` | None (loopback) | Liveness, queue, last poll |
 
 Requirements:
 
 - Constant-time token comparison.
-- HMAC verification over the raw body.
+- HMAC verification over the raw body, before parsing.
 - Request size limit.
 - No secrets in logs.
 - Bind to `127.0.0.1` unless a reverse proxy terminates TLS.
 
 ## Scheduler
 
-- Digest: weekly cron in a configured timezone.
+- Digest: weekly cron in a configured timezone, owned by the sources bridge.
 - Nudges: every 15–30 minutes.
 - Join-burst evaluation: on join, with a short window.
-- Queue: every 30 seconds.
-- Feed polls: only if the deployment uses feeds; minimum 60 seconds.
+- Queue: every 30 seconds in sources; the bot has no queue of its own.
+- Feed polls: only in the sources bridge; minimum 60 seconds.
+- Repeated-failure alerts: one per cooldown after N consecutive failures.
 
 Record `last_run_at` and `last_error` for each job and expose them in `/status`.
 

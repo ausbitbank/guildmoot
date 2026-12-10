@@ -2,6 +2,49 @@
 
 All notable changes to this project are documented here.
 
+## 0.9.0 — 2026-12-10
+
+Feature parity with a live production bot: community commands, grouped digests,
+CI and deploy alerts, Hive, and thread-to-issue escalation. Integrations stay in
+`sources/` (ADR-014).
+
+- Added `/suggest`: a modal that posts a structured suggestion to the
+  suggestions forum, tagged `idea`, with a per-user cooldown.
+- Added `/faq`: preset `copy/faq.md` is parsed into a select menu of short
+  answers. `/faq` is only registered when the copy exists; all five presets ship
+  a starter FAQ.
+- Moved suggestions now announce `shipped` work in the announcements channel
+  once, with the `updates` ping when the role exists.
+- `/report` and `/appeal` have per-user cooldowns, and reports still block
+  self-reports.
+- Added an optional public join welcome (`onboarding.welcomeMessage`) alongside
+  the existing welcome DM.
+- `/status` now reports announcement counts and, when a sources bridge is
+  configured, queue depth and last poll.
+- Setup adds missing forum tags to an existing forum instead of waiting for a
+  recreate, and warns when Discord's 20-tag limit is reached.
+- Added `/issue`: a thread-to-GitHub escalation with a preset allow-list,
+  redacted transcript, `triaged` tag, and a prefilled-link fallback. The bot
+  holds no Issues token; the sources bridge does.
+- Added `/digest`, `/sync`, and `/queue` as authenticated proxies to the sources
+  bridge, registered only when `SOURCES_URL` is set.
+- Added `GET /pulse`: aggregate 7-day community activity for digest headers.
+- Sources: added a `hive` adapter (devlog/tour/release classification, links
+  default to `https://banksia.io`), a `github-ci` adapter, and a
+  `github-webhook` source verified with HMAC-SHA256 and delivery-ID dedupe.
+- Sources: GitHub feeds now ignore bot accounts and group commits per branch.
+- Sources: digests gained a `merged-pulls` mode with label sections, contributor
+  credits, per-section caps, and an optional community pulse.
+- Sources: added `POST /sync`, `/queue/flush`, `/digest`, `/issue`, and
+  `/deploy` behind `ADMIN_TOKEN`, with `bun run sync`, `digest`, `queue:flush`,
+  and `notify:deploy` CLIs.
+- Sources: added repeated-failure alerts with a cooldown, and deploy notices
+  that link a compare view against the previous commit.
+- Added `integrations.github.issueRepos` and `issueLabels` to the preset schema
+  and validator.
+- Docs: preset reference, bot specification, operations runbook, field notes,
+  security guarantees, and ADR-014.
+
 ## 0.8.0 — 2026-12-10
 
 Reference lookups, and feeds that can be split by section.

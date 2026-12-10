@@ -92,10 +92,16 @@ Administrator to work around it.
 | `reference/` | Bun + TypeScript + discord.js implementation |
 | `reference/src/setup.ts` | Idempotent reconciler and AutoMod builder |
 | `reference/src/moderation.ts` | Warnings, reports, appeals, lockdown, honeypot |
-| `reference/src/community.ts` | Help threads, nudges, suggestions, stats |
+| `reference/src/community.ts` | Help threads, nudges, suggestions, stats, shipped announcements |
+| `reference/src/faq.ts` | Markdown FAQ parser behind `/faq` |
+| `reference/src/issues.ts` | Thread transcript, redaction, and issue drafts for `/issue` |
+| `reference/src/sources-client.ts` | Control-API client for `/digest`, `/sync`, `/queue`, `/issue` |
 | `reference/src/store.ts` | SQLite state and workflow records |
 | `reference/src/announce.ts` | Announcement embeds, dedupe, crosspost, discussion threads |
-| `sources/` | Optional RSS/Atom, GitHub, and webhook bridge with dedupe and queue |
+| `sources/` | Optional bridge: RSS/Atom, GitHub poll + webhook, Hive, CI, deploys, digests, queue |
+| `sources/src/adapters/hive.ts` | Hive account feed classification |
+| `sources/src/webhook-github.ts` | GitHub HMAC verification and event mapping |
+| `sources/src/digest.ts` | Recent and merged-PR digests with community pulse |
 | `templates/` | Fill-in briefs, moderation policy, incident note |
 
 ## Non-negotiable constraints
@@ -114,8 +120,8 @@ Administrator to work around it.
   in a repair path. Those actions need explicit human approval.
 - **Single guild.** Do not add multi-tenant architecture to the reference bot.
 - **No feed ingestion in the core.** Use the separate `sources/` service for
-  RSS/Atom, GitHub, and webhook content. Do not add adapters to the moderation
-  bot.
+  RSS/Atom, GitHub, Hive, CI, deploys, and webhooks. Do not add adapters to the
+  moderation bot. Write credentials stay in `sources/` (ADR-014).
 - **Do not weaken checks.** If a validator or privacy rule blocks you, fix the
   content, not the check. A check change needs a documented reason.
 - **Keep copy real.** Use `[PLACEHOLDERS]` instead of inventing links, prices,

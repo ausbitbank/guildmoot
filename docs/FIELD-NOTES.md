@@ -41,6 +41,8 @@ a constraint that cost time once; check it before changing the matching area.
 - Applying an `@everyone` deny needs the bot's **Mention Everyone** permission.
 - Discord allows only one Member Profile AutoMod rule per guild. Reuse it rather
   than adding a second one; keep rule names prefixed so reruns update in place.
+- A forum allows at most 20 tags. Setup adds missing tags on an existing forum
+  and warns about any that do not fit; it never removes a tag an operator added.
 - Pinning setup messages creates "pinned a message" system notices. Delete only
   messages of type `ChannelPinnedMessage` authored by the bot; that removes the
   notice without unpinning the message. Fetch channels before sweeping so the
@@ -51,6 +53,26 @@ a constraint that cost time once; check it before changing the matching area.
   accepts one to five channels and a 140-character description.
 - Rerunning `/setup` must be safe. Add or update by name/id, and only create the
   things that are missing.
+
+## Integrations and webhooks
+
+- GitHub's unauthenticated Search API is 10 requests a minute; authenticated it
+  is 30. A merged-PR digest should fail soft and log, never post twice as a
+  retry. The digest records `digest.<id>.lastAt` before it retries.
+- GitHub webhooks are HMAC-SHA256 over the raw body. Verify before parsing and
+  compare in constant time. `X-GitHub-Delivery` is the dedupe key; a replay is
+  not an error.
+- GitHub App and bot accounts end in `[bot]`. Filter them from a feed unless the
+  feed is specifically about automation.
+- A custom embed suppresses Discord's native link preview, so a Hive or YouTube
+  post that should be playable needs `native: true` instead of an embed.
+- Hive post links depend on the frontend. The default is `https://banksia.io`;
+  set `frontend` per source if the account is read through a different frontend.
+- Deploy notifications only learn the "previous" commit after one successful
+  notify. The first run records a baseline and deliberately posts no compare
+  link.
+- `/issue` moves thread content off Discord. Redact key-shaped strings, cap the
+  transcript, and only allow repos the preset lists.
 
 ## Operations
 

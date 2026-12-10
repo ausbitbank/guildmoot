@@ -156,3 +156,24 @@ rather than decoration, which is what the kit actually sells.
 `guildmoot`, `GUILDMOOT_URL`, `guildmoot.sqlite`, and `guildmoot.service`. Do not
 abbreviate to initials. The `-wright` construction is retired: a future rename
 needs the same collision check, not a synonym swap.
+
+## ADR-014 — Integrations live in the sources bridge
+
+**Context.** A live community wants GitHub activity, CI failure alerts, deploy
+notifications, Hive devlogs, and thread-to-issue escalation. Each needs a
+credential with write or deploy scope, and each is a source of inbound data.
+ADR-008 keeps feed ingestion out of the favour of the moderation bot.
+
+**Decision.** Every integration lives in `sources/`. The bot exposes only
+`GET /health`, `GET /pulse`, and `POST /announce`. Staff commands `/digest`,
+`/sync`, `/queue`, and `/issue` proxy to authenticated control endpoints on the
+sources service. The bot never holds a GitHub Issues token, a webhook secret, or
+deploy credentials. The sources bridge can run without a Discord token, and the
+bot can run without feeds.
+
+**Consequences.** One more optional service to deploy for the richer features.
+`SOURCES_URL` and `SOURCES_ADMIN_TOKEN` enable the proxy commands; without them
+the bot is exactly the smaller reference implementation. Secrets stay split:
+`GITHUB_TOKEN` (read), `GITHUB_ISSUE_TOKEN` (issues write),
+`GITHUB_WEBHOOK_SECRET` (HMAC), and `ADMIN_TOKEN` (control API). Do not move feed
+polling or write credentials back into the bot.

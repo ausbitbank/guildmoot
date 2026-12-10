@@ -72,8 +72,8 @@ Guildmoot packages the decisions that take a server from "created" to
 | [`docs/BOT-SPEC.md`](docs/BOT-SPEC.md) | Capability spec for a setup + moderation bot |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architecture decisions and their trade-offs |
 | [`docs/FIELD-NOTES.md`](docs/FIELD-NOTES.md) | Constraints learned from a live deployment |
-| [`reference/`](reference/) | Working Bun + discord.js bot: setup, role menus, moderation, honeypot, reports, help/suggestions |
-| [`sources/`](sources/) | Optional dynamic-content bridge: RSS/Atom, X/Twitter, GitHub, webhooks, dedupe and queue |
+| [`reference/`](reference/) | Working Bun + discord.js bot: setup, role menus, moderation, honeypot, reports, help/suggestions/FAQ, `/suggest`, `/issue`, shipped announcements |
+| [`sources/`](sources/) | Optional integrations bridge: RSS/Atom, X/Twitter, GitHub (poll + webhook), Hive, CI, deploys, digests, dedupe and queue |
 | [`prompts/`](prompts/) | Agent prompts for install, audit, copywriting, and incident response |
 | [`templates/`](templates/) | Fill-in server briefs, moderation policy, and incident note |
 | [`scripts/`](scripts/) | Preset validator, privacy check, init wizard, language-room generator |
@@ -147,8 +147,10 @@ permissions, commands, HTTP API, Docker deployment, and security notes.
 ### 5. Add dynamic content (optional)
 
 The bot is the moderation and community layer. The optional
-[`sources/`](sources/) service adds RSS/Atom, X/Twitter, GitHub, and
-authenticated webhook posts, with dedupe, queueing, and scheduled digests:
+[`sources/`](sources/) service adds RSS/Atom, X/Twitter, GitHub polling and
+webhooks, Hive, CI failure alerts, deploy notices, and authenticated webhook
+posts, with dedupe, queueing, digests, and failure alerts. It also holds the
+write credentials for `/issue`, so the bot never does (ADR-014):
 
 ```bash
 cd sources
@@ -160,8 +162,10 @@ bun run start
 ```
 
 It posts to the bot's `POST /announce` endpoint and never holds a Discord token.
-See [`sources/README.md`](sources/README.md) for adapters, channel keys, webhook
-auth, and deployment.
+Set `SOURCES_URL` and `SOURCES_ADMIN_TOKEN` in `reference/.env` to enable the
+bot's `/digest`, `/sync`, `/queue`, and `/issue` commands. See
+[`sources/README.md`](sources/README.md) for adapters, channel keys, the control
+API, webhook auth, and deployment.
 
 ### 6. Or run the whole stack in Docker
 
