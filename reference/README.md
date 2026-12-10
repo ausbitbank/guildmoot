@@ -240,7 +240,7 @@ Post a lifecycle update back into a thread with a plain message or a validated
 Discord embed:
 
 ```bash
-curl -X POST http://127.0.0.1:8790/suggestions/123456789012345678/comment \
+curl -X POST http://127.0.0.1:8790/suggestions/THREAD_ID/comment \
   -H "Authorization: Bearer $ANNOUNCE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"status":"shipped","embed":{"title":"Faster search — update","description":"This is live in production.","color":5886874,"fields":[{"name":"Status","value":"Live in production","inline":true}]}}'

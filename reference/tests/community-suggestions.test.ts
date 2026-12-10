@@ -7,9 +7,9 @@ import type { Logger } from '../src/logger'
 import type { LoadedPreset } from '../src/preset'
 import type { Store, SuggestionRecord } from '../src/store'
 
-const GUILD_ID = '123456789012345678'
-const CHANNEL_ID = '223456789012345678'
-const THREAD_ID = '323456789012345678'
+const GUILD_ID = 'guild-1'
+const CHANNEL_ID = 'channel-1'
+const THREAD_ID = 'thread-1'
 
 function service(options: { parentId?: string; starter?: string } = {}) {
   const sent: unknown[] = []
@@ -23,7 +23,7 @@ function service(options: { parentId?: string; starter?: string } = {}) {
     }),
     send: async (payload: unknown) => {
       sent.push(payload)
-      return { id: '423456789012345678' }
+      return { id: 'message-1' }
     },
   } as unknown as ThreadChannel
 
@@ -31,7 +31,7 @@ function service(options: { parentId?: string; starter?: string } = {}) {
     thread_id: THREAD_ID,
     guild_id: GUILD_ID,
     channel_id: CHANNEL_ID,
-    author_id: '523456789012345678',
+    author_id: 'user-1',
     title: 'Faster search',
     status: 'idea',
     created_at: '2026-12-10T00:00:00.000Z',
@@ -47,7 +47,7 @@ function service(options: { parentId?: string; starter?: string } = {}) {
   } as unknown as Store
   const client = {
     channels: { fetch: async () => thread },
-    user: { id: '623456789012345678' },
+    user: { id: 'bot-1' },
   } as unknown as Client
   const config = {} as Config
   const loaded = {} as LoadedPreset
@@ -68,7 +68,7 @@ describe('suggestion integration API', () => {
       threadId: THREAD_ID,
       title: 'Faster search',
       status: 'idea',
-      authorId: '523456789012345678',
+      authorId: 'user-1',
       url: `https://discord.com/channels/${GUILD_ID}/${THREAD_ID}`,
     })
     expect(suggestions[0]!.body).toContain('Add an index')
@@ -98,7 +98,7 @@ describe('suggestion integration API', () => {
   })
 
   test('refuses to comment outside the suggestions channel', async () => {
-    const { service: community } = service({ parentId: '723456789012345678' })
+    const { service: community } = service({ parentId: 'other-channel' })
     await expect(community.commentSuggestion(THREAD_ID, { content: 'hello' })).rejects.toThrow(
       'Suggestion thread not found',
     )
