@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import { ChannelType, PermissionFlagsBits } from 'discord.js'
-import { channelOverwrites, colorToInt, compatibleType, permissionBits, staffOverwrites } from '../src/permissions'
+import {
+  channelOverwrites,
+  colorToInt,
+  compatibleType,
+  desiredRolePositions,
+  permissionBits,
+  staffOverwrites,
+  stripMemberBits,
+} from '../src/permissions'
 
 describe('permissions', () => {
   test('converts hex colors', () => {
@@ -95,5 +103,45 @@ describe('permissions', () => {
     expect(compatibleType(ChannelType.GuildText, 'announcement')).toBe(true)
     expect(compatibleType(ChannelType.GuildVoice, 'text')).toBe(false)
     expect(compatibleType(ChannelType.GuildText, 'voice')).toBe(false)
+  })
+})
+
+describe('member permissions and role order', () => {
+  test('strips member pin and slowmode bypass but keeps the rest', () => {
+    const start =
+      PermissionFlagsBits.ViewChannel |
+      PermissionFlagsBits.SendMessages |
+      PermissionFlagsBits.PinMessages |
+      PermissionFlagsBits.BypassSlowmode
+    const result = stripMemberBits(start)
+    expect(result & PermissionFlagsBits.PinMessages).toBe(0n)
+    expect(result & PermissionFlagsBits.BypassSlowmode).toBe(0n)
+    expect(result & PermissionFlagsBits.ViewChannel).toBeTruthy()
+    expect(result & PermissionFlagsBits.SendMessages).toBeTruthy()
+  })
+
+  test('leaves a clean bitfield untouched', () => {
+    const start = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages
+    expect(stripMemberBits(start)).toBe(start)
+  })
+
+  test('puts the bot on top and keeps preset order below it', () => {
+    const positions = desiredRolePositions({
+      presetRoleIds: ['maintainer', 'releases', 'author'],
+      otherRoleIds: ['booster'],
+      botId: 'bot',
+    })
+    expect(positions).toEqual([
+      { id: 'bot', position: 5 },
+      { id: 'maintainer', position: 4 },
+      { id: 'releases', position: 3 },
+      { id: 'author', position: 2 },
+      { id: 'booster', position: 1 },
+    ])
+  })
+
+  test('never assigns position 0, which belongs to @everyone', () => {
+    const positions = desiredRolePositions({ presetRoleIds: ['one'], otherRoleIds: [], botId: 'bot' })
+    expect(Math.min(...positions.map((entry) => entry.position))).toBeGreaterThan(0)
   })
 })

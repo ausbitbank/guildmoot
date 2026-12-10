@@ -464,6 +464,13 @@
           "maxItems": 10,
           "uniqueItems": true
         },
+        "exemptChannels": {
+          "type": "array",
+          "description": "Channel keys this rule ignores, for example a showcase where invite links are welcome.",
+          "items": { "$ref": "#/$defs/key" },
+          "maxItems": 50,
+          "uniqueItems": true
+        },
         "enabled": { "type": "boolean" },
         "rationale": {
           "type": "string",

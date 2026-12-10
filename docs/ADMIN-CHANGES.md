@@ -48,6 +48,8 @@ It records every ID it creates or adopts.
 | Changed permissions on a role without `updatePermissions` | Left alone. The preset only sets them when the role is first created. |
 | Renamed a managed role | Keeps your name. Setup matches by stored ID, so a role rename survives. New roles still use the preset name. |
 | Moved a staff role below ping roles | Moves it back above them when the bot has permission. |
+| Reordered managed roles, or a Discord update left every role tied at one position | Rewrites absolute positions: the bot on top, preset roles directly below it in preset order, unmanaged roles below those in their existing order. |
+| Granted Pin Messages or Bypass Slowmode to `@everyone` | Removes both. The preset model treats pinning as staff work and expects slowmode to apply. Set `MODERATION_ENABLED=false` if you want to keep them. |
 | Edited a starter post | Replaces the text with the current preset copy and re-pins it. Add a new message instead of editing the starter. |
 | Deleted a starter post or role menu | Recreates and re-pins it. Role menus are deleted and re-posted on every setup, so their message IDs change. |
 | Changed the server description, verification level, or explicit-content filter | Re-applies the preset values. |
@@ -58,7 +60,9 @@ It records every ID it creates or adopts.
 
 Setup **does not delete** a managed entity you renamed, moved, or changed type.
 It creates a compatible replacement when needed and warns. You remove the old
-one.
+one. A text channel that was created because Community was off is never upgraded
+in place: `doctor` reports it once Community is enabled, and you delete it so
+setup can create the real forum or announcement channel.
 
 ## What will break the bot
 

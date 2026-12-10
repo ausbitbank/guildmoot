@@ -157,6 +157,7 @@ back to text and reports a warning when Community is unavailable.
 | `timeoutSeconds` | Required for timeout; 60–2419200 |
 | `customMessage` | Tell the member what to do next |
 | `exemptRoles` | Role keys; staff and integrations are also exempt |
+| `exemptChannels` | Channel keys this rule ignores, for example `["showcase"]` |
 | `enabled` | Defaults to true |
 | `rationale` | Why the rule exists |
 | `falsePositiveRisk` | `low`, `medium`, `high` |

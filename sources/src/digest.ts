@@ -251,7 +251,9 @@ export class DigestService {
   ): Promise<{ posted: boolean; count: number; summary: string; since: Date }> {
     const now = options.now ?? new Date()
     const { summary, count, since } = await this.render(digest, options)
-    if (!summary.trim()) {
+    // A pulse makes the summary non-empty even when nothing shipped. Posting an
+    // empty digest is noise, and on a fresh install it happens on the first tick.
+    if (count === 0 || !summary.trim()) {
       this.store.set(`digest.${digest.id}.lastAt`, now.toISOString())
       return { posted: false, count, summary, since }
     }
@@ -281,7 +283,7 @@ export class DigestService {
         if (result.posted) {
           queued += 1
           this.log.info(`Digest ${digest.id}: queued ${result.count} item(s)`)
-        } else if (!result.summary.trim()) {
+        } else if (result.count === 0 || !result.summary.trim()) {
           this.log.info(`Digest ${digest.id}: no items in the window`)
         } else {
           this.log.warn(`Digest ${digest.id}: duplicate for this window`)

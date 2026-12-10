@@ -577,6 +577,18 @@ export function validatePreset(preset, options = {}) {
             if (!roleKeys.has(roleKey)) err(`${path}.exemptRoles`, `unknown role "${roleKey}"`)
           }
         }
+        if (Array.isArray(rule.exemptChannels)) {
+          for (const channelKey of rule.exemptChannels) {
+            if (!channelKeys.has(channelKey)) {
+              err(`${path}.exemptChannels`, `unknown channel "${channelKey}"`)
+              continue
+            }
+            const channel = channelKeys.get(channelKey)
+            if (channel.type !== 'text' && channel.type !== 'announcement') {
+              warn(`${path}.exemptChannels`, `"${channelKey}" is a ${channel.type} channel; AutoMod only applies to text`)
+            }
+          }
+        }
         if (rule.key === 'security-vocabulary' && (actions.has('block') || actions.has('timeout'))) {
           err(path, 'security vocabulary must be alert-only; blocking it breaks legitimate safety conversation')
         }

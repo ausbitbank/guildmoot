@@ -746,12 +746,20 @@ async function handleReportButton(interaction: ButtonInteraction, ctx: AppContex
 
   if (action === 'claim') {
     ctx.store.claimReport(id, interaction.user.id)
+    if (report.status === 'open') {
+      const reporter = await interaction.client.users.fetch(report.reporter_id).catch(() => null)
+      await reporter
+        ?.send(`A moderator has picked up your report #${report.id} in **${guild.name}**.`)
+        .catch(() => null)
+    }
   } else if (action === 'resolve') {
     ctx.store.resolveReport(id, interaction.user.id)
-    const reporter = await interaction.client.users.fetch(report.reporter_id).catch(() => null)
-    await reporter
-      ?.send(`Your report #${report.id} in **${guild.name}** has been resolved.`)
-      .catch(() => null)
+    if (report.status !== 'resolved') {
+      const reporter = await interaction.client.users.fetch(report.reporter_id).catch(() => null)
+      await reporter
+        ?.send(`Your report #${report.id} in **${guild.name}** has been resolved.`)
+        .catch(() => null)
+    }
   } else {
     throw new Error('Unknown report action.')
   }

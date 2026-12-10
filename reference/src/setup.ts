@@ -26,10 +26,10 @@ import {
 import { autoModRuleName, duplicateAutoModRules, findAutoModRule } from './automod'
 import type { Config } from './config'
 import type { Logger } from './logger'
-import { permissionBits, channelOverwrites, staffOverwrites, colorToInt, CHANNEL_TYPES, compatibleType } from './permissions'
+import { permissionBits, channelOverwrites, staffOverwrites, colorToInt, CHANNEL_TYPES, compatibleType, desiredRolePositions, stripMemberBits, MEMBER_BITS_TO_REMOVE } from './permissions'
 import type { LoadedPreset } from './preset'
 import type { Store } from './store'
-import type { AutoModRuleSpec, CategorySpec, ChannelSpec, MenuKind, RoleSpec } from './types'
+import type { AutoModRuleSpec, CategorySpec, ChannelSpec, MenuKind, Preset, RoleSpec } from './types'
 import { linkChannels, placeholdersIn, titleFromMarkdown, truncate } from './util/text'
 
 export class SetupError extends Error {
@@ -86,6 +86,31 @@ async function fetchChannel(guild: Guild, id: string): Promise<GuildBasedChannel
   return guild.channels.cache.get(id) ?? (await guild.channels.fetch(id).catch(() => null))
 }
 
+/**
+ * Channels a member will not see in their sidebar because Community Onboarding
+ * never assigned them. Discord gives every member a personalised channel list;
+ * ViewChannel alone does not put a channel in it.
+ */
+export function onboardingGaps(preset: Preset): { roleMenuHidden: boolean; channels: string[] } {
+  const native = preset.onboarding.nativeOnboarding
+  if (!native?.enabled) return { roleMenuHidden: false, channels: [] }
+  const assigned = new Set<string>([
+    ...(native.defaultChannels ?? []),
+    ...(native.options ?? []).flatMap((option) => option.channels ?? []),
+  ])
+  const honeypot = preset.automod.honeypotChannel
+  const channels = preset.channels
+    .filter(
+      (channel) =>
+        channel.access !== 'staff' &&
+        channel.key !== honeypot &&
+        channel.key !== preset.onboarding.roleMenuChannel &&
+        !assigned.has(channel.key),
+    )
+    .map((channel) => channel.name)
+  return { roleMenuHidden: !assigned.has(preset.onboarding.roleMenuChannel), channels }
+}
+
 export function buildAutoModRule(input: {
   spec: AutoModRuleSpec
   guildName: string
@@ -93,6 +118,7 @@ export function buildAutoModRule(input: {
   staffRoleIds: readonly string[]
   adminRoleIds: readonly string[]
   exemptRoleIds: readonly string[]
+  exemptChannelIds?: readonly string[]
   canTimeout: boolean
 }): Parameters<Guild['autoModerationRules']['create']>[0] {
   const { spec } = input
@@ -151,6 +177,7 @@ export function buildAutoModRule(input: {
     triggerMetadata,
     actions,
     exemptRoles,
+    exemptChannels: [...new Set(input.exemptChannelIds ?? [])].filter(Boolean),
     enabled: spec.enabled !== false,
     reason: 'Guildmoot moderation policy',
   } as Parameters<Guild['autoModerationRules']['create']>[0]
@@ -255,23 +282,48 @@ export class SetupService {
 
   private async arrangeRoles(guild: Guild, warnings: string[]): Promise<void> {
     const me = guild.members.me ?? (await guild.members.fetchMe())
-    const pingPositions = this.preset.roles
-      .filter((role) => role.kind === 'ping')
-      .map((role) => guild.roles.cache.get(this.store.managed('role', role.key) ?? '')?.position ?? 0)
-    const target = Math.min(me.roles.highest.position - 1, Math.max(...pingPositions, 0) + 1)
-    for (const spec of this.preset.roles.filter((role) => role.kind === 'staff')) {
-      const role = guild.roles.cache.get(this.store.managed('role', spec.key) ?? '')
-      if (role && role.position < target) {
-        await role.setPosition(target, { reason: 'Guildmoot setup' }).catch((error: unknown) => {
-          warnings.push(`Could not move "${spec.name}" above the ping roles: ${String(error)}`)
-        })
-      }
+    if (!me.permissions.has(PermissionFlagsBits.ManageRoles)) {
+      warnings.push('Role order was not normalised: grant Manage Roles and rerun setup.')
+      return
     }
-    for (const spec of this.preset.roles) {
-      const role = guild.roles.cache.get(this.store.managed('role', spec.key) ?? '')
-      if (role && role.position >= me.roles.highest.position) {
-        warnings.push(`The bot role is not above "${spec.name}". Move it up in Server Settings → Roles.`)
-      }
+    const presetRoleIds = this.preset.roles
+      .map((spec) => this.store.managed('role', spec.key))
+      .filter((id): id is string => Boolean(id))
+    if (presetRoleIds.length === 0) return
+    const managed = new Set(presetRoleIds)
+    const botId = me.roles.highest.id
+    const otherRoleIds = [...guild.roles.cache.values()]
+      .filter((role) => role.id !== guild.roles.everyone.id && role.id !== botId && !managed.has(role.id))
+      .sort((a, b) => b.rawPosition - a.rawPosition)
+      .map((role) => role.id)
+    const wanted = desiredRolePositions({ presetRoleIds, otherRoleIds, botId })
+    const stale = wanted.filter(({ id, position }) => guild.roles.cache.get(id)?.rawPosition !== position)
+    if (stale.length === 0) return
+    await guild.roles
+      .setPositions(wanted.map(({ id, position }) => ({ role: id, position })))
+      .catch((error: unknown) => {
+        warnings.push(`Could not normalise role positions: ${String(error)}`)
+      })
+  }
+
+  /**
+   * Discord's default `@everyone` set now includes Pin Messages and Bypass
+   * Slowmode. Both contradict the preset model, so setup narrows them. It never
+   * adds a permission, and it only runs when moderation is enabled.
+   */
+  private async arrangeMemberPermissions(guild: Guild, warnings: string[]): Promise<void> {
+    const everyone = guild.roles.everyone
+    const current = everyone.permissions.bitfield
+    const next = stripMemberBits(current)
+    if (next === current) return
+    const removed = MEMBER_BITS_TO_REMOVE.filter((bit) => (current & bit) !== 0n)
+      .map((bit) => (bit === PermissionFlagsBits.PinMessages ? 'Pin Messages' : 'Bypass Slowmode'))
+      .join(' and ')
+    try {
+      await everyone.setPermissions(next, 'Guildmoot moderation policy')
+      this.log.info(`Removed ${removed} from @everyone`)
+    } catch (error) {
+      warnings.push(`Could not remove ${removed} from @everyone: ${String(error)}`)
     }
   }
 
@@ -363,6 +415,16 @@ export class SetupService {
     if (existing && !compatibleType(existing.type, spec.type)) {
       warnings.push(`Channel #${spec.name} exists but has type ${existing.type}; creating a compatible channel instead.`)
       existing = null
+    }
+    if (
+      existing &&
+      community &&
+      existing.type === ChannelType.GuildText &&
+      (spec.type === 'forum' || spec.type === 'announcement')
+    ) {
+      warnings.push(
+        `#${spec.name} is still a text fallback from a Community-off install; delete the channel and rerun setup to create a ${spec.type}.`,
+      )
     }
     if (!existing) {
       existing =
@@ -680,6 +742,9 @@ export class SetupService {
       const exemptRoleIds = (spec.exemptRoles ?? [])
         .map((key) => this.store.managed('role', key))
         .filter((id): id is string => Boolean(id))
+      const exemptChannelIds = (spec.exemptChannels ?? [])
+        .map((key) => this.store.managed('channel', key))
+        .filter((id): id is string => Boolean(id))
       const options = buildAutoModRule({
         spec,
         guildName: guild.name,
@@ -687,6 +752,7 @@ export class SetupService {
         staffRoleIds,
         adminRoleIds,
         exemptRoleIds,
+        exemptChannelIds,
         canTimeout,
       })
       if (options.actions.length === 0) {
@@ -715,7 +781,14 @@ export class SetupService {
           results.push(`created:${options.name}`)
         }
       } catch (error) {
-        warnings.push(`AutoMod rule "${spec.name}" failed: ${String(error)}`)
+        const code = (error as { code?: number }).code
+        if (spec.trigger === 'member-profile' && (code === 50001 || code === 50013) && !guild.features.includes('COMMUNITY')) {
+          warnings.push(
+            `AutoMod rule "${spec.name}" needs Community: enable it in Server Settings and rerun setup.`,
+          )
+        } else {
+          warnings.push(`AutoMod rule "${spec.name}" failed: ${String(error)}`)
+        }
       }
     }
 
@@ -805,6 +878,44 @@ export class SetupService {
     return result
   }
 
+  /**
+   * Community Onboarding gives each member a personalised channel list. A
+   * channel that is not a default or an answer is invisible in the sidebar even
+   * when ViewChannel is allowed, so name the ones members will have to browse.
+   */
+  private reportOnboardingGaps(warnings: string[]): void {
+    const gaps = onboardingGaps(this.preset)
+    if (gaps.roleMenuHidden) {
+      const key = this.preset.onboarding.roleMenuChannel
+      const channel = this.preset.channels.find((spec) => spec.key === key)
+      warnings.push(
+        `#${channel?.name ?? key} is the role menu but is not in onboarding; new members will not see it. Add it to default channels.`,
+      )
+    }
+    if (gaps.channels.length > 0) {
+      warnings.push(
+        `Not in onboarding, so new members will only find them via Browse Channels: ${gaps.channels.map((name) => `#${name}`).join(', ')}.`,
+      )
+    }
+  }
+
+  /**
+   * Presets declare the commands they expect. Registration also depends on
+   * copy, a reference dataset, or a sources bridge, so a missing input silently
+   * removes a command. Warn instead of leaving the operator to notice.
+   */
+  private warnMissingCommandData(warnings: string[]): void {    const declared = new Set((this.preset.commands ?? []).map((command) => command.name))
+    if (declared.has('faq') && !this.loaded.copy.has('faq')) {
+      warnings.push('The preset lists /faq but has no copy.faq; the command will not be registered.')
+    }
+    if (declared.has('lookup') && !this.loaded.reference) {
+      warnings.push('The preset lists /lookup but has no reference dataset; the command will not be registered.')
+    }
+    if (['digest', 'sync', 'queue', 'issue'].some((name) => declared.has(name)) && !this.config.sourcesUrl) {
+      warnings.push('The preset lists sources commands but SOURCES_URL is unset; they will not be registered.')
+    }
+  }
+
   async setupGuild(guild: Guild): Promise<SetupResult> {
     if (guild.id !== this.config.guildId) throw new SetupError('The bot is connected to a different guild than DISCORD_GUILD_ID.')
     const me = guild.members.me ?? (await guild.members.fetchMe())
@@ -824,6 +935,7 @@ export class SetupService {
     const reused: string[] = []
     const warnings: string[] = []
     const roles: Record<string, string> = {}
+    this.warnMissingCommandData(warnings)
     if (!this.canMentionEveryone) {
       warnings.push(
         'The bot lacks Mention Everyone, so managed channels could not deny @everyone mentions. Grant Mention Everyone to the bot role (or re-invite with it) and rerun setup.',
@@ -836,6 +948,9 @@ export class SetupService {
     }
     this.log.debug('Arranging role positions')
     await this.arrangeRoles(guild, warnings)
+    if (this.config.moderationEnabled) {
+      await this.arrangeMemberPermissions(guild, warnings)
+    }
 
     const categories: Record<string, string> = {}
     for (const spec of this.preset.categories) {
@@ -857,6 +972,7 @@ export class SetupService {
 
     await this.arrangeChannels(guild, warnings)
     await this.setupOnboarding(guild, warnings)
+    this.reportOnboardingGaps(warnings)
     await this.postStarterContent(guild, warnings)
     const autoModRules = await this.setupAutoModeration(guild, warnings)
     const roleMenuMessageIds = await this.postRoleMenus(guild, warnings)

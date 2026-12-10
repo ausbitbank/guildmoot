@@ -155,3 +155,38 @@ export function compatibleType(actual: ChannelType, expected: ChannelTypeName): 
   if (wanted === ChannelType.GuildForum && actual === ChannelType.GuildText) return true
   return false
 }
+
+/**
+ * Discord now grants these to `@everyone` on a new guild, even though they are
+ * not part of the member access model. Pinning belongs to staff, and a member
+ * who bypasses slowmode makes `/slowmode` decorative during a raid.
+ */
+export const MEMBER_BITS_TO_REMOVE: readonly bigint[] = [
+  PermissionFlagsBits.PinMessages,
+  PermissionFlagsBits.BypassSlowmode,
+]
+
+/** Remove the member-level bits above. Never adds: setup only narrows. */
+export function stripMemberBits(bitfield: bigint): bigint {
+  return MEMBER_BITS_TO_REMOVE.reduce((bits, bit) => bits & ~bit, bitfield)
+}
+
+export interface RoleOrderInput {
+  /** Managed role ids in preset order, highest first. */
+  presetRoleIds: readonly string[]
+  /** Every other non-`@everyone` role, highest first. */
+  otherRoleIds: readonly string[]
+  /** The bot's own managed role; it must stay above everything it manages. */
+  botId: string
+}
+
+/**
+ * Absolute positions for the role list: bot on top, preset roles directly below
+ * it in preset order, unmanaged roles below those in their existing order.
+ * `@everyone` keeps position 0, so the highest position equals the role count.
+ */
+export function desiredRolePositions(input: RoleOrderInput): { id: string; position: number }[] {
+  const ids = [input.botId, ...input.presetRoleIds, ...input.otherRoleIds]
+  const top = ids.length
+  return ids.map((id, index) => ({ id, position: top - index }))
+}
