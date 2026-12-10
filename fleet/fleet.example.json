@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "guildmootRef": null,
+  "imageTag": "guildmoot-local",
+  "servers": {
+    "example": {
+      "botPort": 8800,
+      "sourcesPort": 8801,
+      "preset": "servers/example/preset",
+      "sourcesConfig": "servers/example/sources.json",
+      "botEnv": "servers/example/bot.env",
+      "sourcesEnv": "servers/example/sources.env",
+      "dataDir": "data/example",
+      "backupDir": "backups/example"
+    }
+  }
+}

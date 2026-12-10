@@ -99,6 +99,7 @@ Administrator to work around it.
 | `reference/src/store.ts` | SQLite state and workflow records |
 | `reference/src/announce.ts` | Announcement embeds, dedupe, crosspost, discussion threads |
 | `sources/` | Optional bridge: RSS/Atom, GitHub poll + webhook, Hive, CI, deploys, digests, queue |
+| `fleet/` | Fleet CLI and compose: one image, one single-guild container per server |
 | `sources/src/adapters/hive.ts` | Hive account feed classification |
 | `sources/src/webhook-github.ts` | GitHub HMAC verification and event mapping |
 | `sources/src/digest.ts` | Recent and merged-PR digests with community pulse |
@@ -119,6 +120,8 @@ Administrator to work around it.
 - **Setup is non-destructive.** Never delete, rename, move, or purge in setup or
   in a repair path. Those actions need explicit human approval.
 - **Single guild.** Do not add multi-tenant architecture to the reference bot.
+  `fleet/` is deployment tooling: it runs one single-guild container per server
+  from a private configuration directory. It is not multi-tenancy.
 - **No feed ingestion in the core.** Use the separate `sources/` service for
   RSS/Atom, GitHub, Hive, CI, deploys, and webhooks. Do not add adapters to the
   moderation bot. Write credentials stay in `sources/` (ADR-014).

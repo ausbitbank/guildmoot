@@ -20,6 +20,8 @@ map, non-negotiables, and validation commands.
   systemd.
 - [Dynamic sources](sources/README.md) — RSS/Atom, X/Twitter, GitHub polling and
   webhooks, Hive, CI alerts, deploys, digests, queue, deployment.
+- [Fleet](fleet/README.md) — one image, one single-guild container per server,
+  configuration-only fleet directory, build/apply/backup commands.
 - [Preset reference](docs/PRESET-REFERENCE.md) — every field in `preset.json`.
 
 ## Presets

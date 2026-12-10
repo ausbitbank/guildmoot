@@ -74,6 +74,7 @@ Guildmoot packages the decisions that take a server from "created" to
 | [`docs/FIELD-NOTES.md`](docs/FIELD-NOTES.md) | Constraints learned from a live deployment |
 | [`reference/`](reference/) | Working Bun + discord.js bot: setup, role menus, moderation, honeypot, reports, help/suggestions/FAQ, `/suggest`, `/issue`, shipped announcements, and an authenticated suggestion integration API |
 | [`sources/`](sources/) | Optional integrations bridge: RSS/Atom, X/Twitter, GitHub (poll + webhook), Hive, CI, deploys, digests, dedupe and queue |
+| [`fleet/`](fleet/) | Run several servers from one image and a private configuration directory |
 | [`prompts/`](prompts/) | Agent prompts for install, audit, copywriting, and incident response |
 | [`templates/`](templates/) | Fill-in server briefs, moderation policy, and incident note |
 | [`scripts/`](scripts/) | Preset validator, privacy check, init wizard, language-room generator |
@@ -188,6 +189,21 @@ mounted.
 
 Setup is a one-time event. [`docs/PLAYBOOK.md`](docs/PLAYBOOK.md) and
 [`docs/MODERATION.md`](docs/MODERATION.md) are what you use every week.
+
+### 7. Or run several servers from one build
+
+The [`fleet/`](fleet/) CLI builds one bot image and one sources image, then runs
+a single-guild container per server from a configuration directory:
+
+```bash
+node fleet/cli.mjs --root ../guildmoot-fleet validate all
+node fleet/cli.mjs --root ../guildmoot-fleet build
+node fleet/cli.mjs --root ../guildmoot-fleet apply all
+```
+
+The fleet directory holds presets, source configs, secrets, and databases — not
+code. See [`fleet/README.md`](fleet/README.md) for the layout, the environment
+contract, and backups.
 
 ## Design principles
 

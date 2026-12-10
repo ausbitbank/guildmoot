@@ -1,0 +1,38 @@
+# One server from the fleet. The CLI supplies every variable below.
+services:
+  bot:
+    image: guildmoot-bot:${IMAGE_TAG}
+    env_file:
+      - ${SERVER_DIR}/bot.env
+    environment:
+      PRESET_PATH: /app/preset/preset.json
+      DATABASE_PATH: /app/data/guildmoot.sqlite
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: "8796"
+      SOURCES_URL: http://sources:8797
+    volumes:
+      - ${PRESET_DIR}:/app/preset:ro
+      - ${DATA_DIR}/bot:/app/data
+      - ${BACKUP_DIR}:/app/backups
+    ports:
+      - "127.0.0.1:${BOT_PORT}:8796"
+    restart: unless-stopped
+
+  sources:
+    image: guildmoot-sources:${IMAGE_TAG}
+    env_file:
+      - ${SERVER_DIR}/sources.env
+    environment:
+      GUILDMOOT_URL: http://bot:8796
+      HTTP_HOST: 0.0.0.0
+      SOURCES_CONFIG: /app/sources.json
+      SOURCES_DATABASE: /app/data/sources.sqlite
+    volumes:
+      - ${SOURCES_CONFIG}:/app/sources.json:ro
+      - ${DATA_DIR}/sources:/app/data
+      - ${BACKUP_DIR}:/app/backups
+    ports:
+      - "127.0.0.1:${SOURCES_PORT}:8797"
+    depends_on:
+      - bot
+    restart: unless-stopped
