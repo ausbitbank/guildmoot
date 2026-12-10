@@ -275,7 +275,8 @@ function commandValidate(fleet, arg) {
 function commandBuild(fleet, options) {
   const expected = fleet.guildmootRef
   const current = gitRef(kitRoot)
-  if (expected && current && expected !== current && !options.force) {
+  const matches = expected && current ? current.startsWith(expected) || expected.startsWith(current) : true
+  if (expected && current && !matches && !options.force) {
     console.error(`fleet.json pins guildmoot ${expected}, this checkout is ${current}. Pass --force to build anyway.`)
     process.exitCode = 1
     return
