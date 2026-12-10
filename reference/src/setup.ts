@@ -29,7 +29,7 @@ import type { Logger } from './logger'
 import { permissionBits, channelOverwrites, staffOverwrites, colorToInt, CHANNEL_TYPES, compatibleType, desiredRolePositions, stripMemberBits, MEMBER_BITS_TO_REMOVE } from './permissions'
 import type { LoadedPreset } from './preset'
 import type { Store } from './store'
-import type { AutoModRuleSpec, CategorySpec, ChannelSpec, MenuKind, RoleSpec } from './types'
+import type { AutoModRuleSpec, CategorySpec, ChannelSpec, MenuKind, Preset, RoleSpec } from './types'
 import { linkChannels, placeholdersIn, titleFromMarkdown, truncate } from './util/text'
 
 export class SetupError extends Error {
@@ -84,6 +84,31 @@ export function mergeForumTags(
 
 async function fetchChannel(guild: Guild, id: string): Promise<GuildBasedChannel | null> {
   return guild.channels.cache.get(id) ?? (await guild.channels.fetch(id).catch(() => null))
+}
+
+/**
+ * Channels a member will not see in their sidebar because Community Onboarding
+ * never assigned them. Discord gives every member a personalised channel list;
+ * ViewChannel alone does not put a channel in it.
+ */
+export function onboardingGaps(preset: Preset): { roleMenuHidden: boolean; channels: string[] } {
+  const native = preset.onboarding.nativeOnboarding
+  if (!native?.enabled) return { roleMenuHidden: false, channels: [] }
+  const assigned = new Set<string>([
+    ...(native.defaultChannels ?? []),
+    ...(native.options ?? []).flatMap((option) => option.channels ?? []),
+  ])
+  const honeypot = preset.automod.honeypotChannel
+  const channels = preset.channels
+    .filter(
+      (channel) =>
+        channel.access !== 'staff' &&
+        channel.key !== honeypot &&
+        channel.key !== preset.onboarding.roleMenuChannel &&
+        !assigned.has(channel.key),
+    )
+    .map((channel) => channel.name)
+  return { roleMenuHidden: !assigned.has(preset.onboarding.roleMenuChannel), channels }
 }
 
 export function buildAutoModRule(input: {
@@ -854,12 +879,32 @@ export class SetupService {
   }
 
   /**
+   * Community Onboarding gives each member a personalised channel list. A
+   * channel that is not a default or an answer is invisible in the sidebar even
+   * when ViewChannel is allowed, so name the ones members will have to browse.
+   */
+  private reportOnboardingGaps(warnings: string[]): void {
+    const gaps = onboardingGaps(this.preset)
+    if (gaps.roleMenuHidden) {
+      const key = this.preset.onboarding.roleMenuChannel
+      const channel = this.preset.channels.find((spec) => spec.key === key)
+      warnings.push(
+        `#${channel?.name ?? key} is the role menu but is not in onboarding; new members will not see it. Add it to default channels.`,
+      )
+    }
+    if (gaps.channels.length > 0) {
+      warnings.push(
+        `Not in onboarding, so new members will only find them via Browse Channels: ${gaps.channels.map((name) => `#${name}`).join(', ')}.`,
+      )
+    }
+  }
+
+  /**
    * Presets declare the commands they expect. Registration also depends on
    * copy, a reference dataset, or a sources bridge, so a missing input silently
    * removes a command. Warn instead of leaving the operator to notice.
    */
-  private warnMissingCommandData(warnings: string[]): void {
-    const declared = new Set((this.preset.commands ?? []).map((command) => command.name))
+  private warnMissingCommandData(warnings: string[]): void {    const declared = new Set((this.preset.commands ?? []).map((command) => command.name))
     if (declared.has('faq') && !this.loaded.copy.has('faq')) {
       warnings.push('The preset lists /faq but has no copy.faq; the command will not be registered.')
     }
@@ -927,6 +972,7 @@ export class SetupService {
 
     await this.arrangeChannels(guild, warnings)
     await this.setupOnboarding(guild, warnings)
+    this.reportOnboardingGaps(warnings)
     await this.postStarterContent(guild, warnings)
     const autoModRules = await this.setupAutoModeration(guild, warnings)
     const roleMenuMessageIds = await this.postRoleMenus(guild, warnings)

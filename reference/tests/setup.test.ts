@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { buildAutoModRule, mergeForumTags } from '../src/setup'
+import { buildAutoModRule, mergeForumTags, onboardingGaps } from '../src/setup'
 
 describe('mergeForumTags', () => {
   test('adds only missing tags', () => {
@@ -71,5 +71,60 @@ describe('buildAutoModRule', () => {
     })
     expect(rule.exemptChannels).toEqual([])
     expect(rule.exemptRoles).toEqual(['staff', 'admin'])
+  })
+})
+
+describe('onboardingGaps', () => {
+  const base = {
+    onboarding: {
+      roleMenuChannel: 'bot',
+      nativeOnboarding: {
+        enabled: true,
+        promptTitle: 'Why are you here?',
+        defaultChannels: ['welcome', 'rules', 'general', 'help', 'showcase', 'devchat', 'announcements'],
+        options: [{ title: 'Looking around', channels: ['general'] }],
+      },
+    },
+    automod: { honeypotChannel: 'trap' },
+    channels: [
+      { key: 'bot', name: 'bot', access: 'read-only' },
+      { key: 'trap', name: 'spam-trap', access: 'open' },
+      { key: 'general', name: 'general', access: 'open' },
+      { key: 'presets', name: 'preset-design', access: 'open' },
+      { key: 'staffchat', name: 'staff-chat', access: 'staff' },
+    ],
+  }
+
+  test('flags a role-menu channel that onboarding never assigns', () => {
+    const gaps = onboardingGaps(base as never)
+    expect(gaps.roleMenuHidden).toBe(true)
+  })
+
+  test('lists unassigned member channels but ignores staff and the honeypot', () => {
+    const gaps = onboardingGaps(base as never)
+    expect(gaps.channels).toEqual(['preset-design'])
+  })
+
+  test('reports nothing when every member channel is assigned', () => {
+    const preset = {
+      ...base,
+      onboarding: {
+        ...base.onboarding,
+        nativeOnboarding: {
+          ...base.onboarding.nativeOnboarding,
+          defaultChannels: [...base.onboarding.nativeOnboarding.defaultChannels, 'bot', 'presets'],
+        },
+      },
+    }
+    const gaps = onboardingGaps(preset as never)
+    expect(gaps).toEqual({ roleMenuHidden: false, channels: [] })
+  })
+
+  test('reports nothing when onboarding is disabled', () => {
+    const preset = {
+      ...base,
+      onboarding: { ...base.onboarding, nativeOnboarding: { ...base.onboarding.nativeOnboarding, enabled: false } },
+    }
+    expect(onboardingGaps(preset as never)).toEqual({ roleMenuHidden: false, channels: [] })
   })
 })

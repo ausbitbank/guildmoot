@@ -38,6 +38,20 @@ a constraint that cost time once; check it before changing the matching area.
 
 ## Moderation and setup
 
+- Community Onboarding gives every member a **personalised channel list**.
+  Access is not the same as visibility: a channel with `ViewChannel` allowed is
+  still absent from the sidebar unless it is a default channel or assigned by an
+  onboarding answer. Members find unassigned channels only through **Channels &
+  Roles → Browse Channels**, which most never open.
+- Check the role-menu channel first. A role menu that is not in onboarding is
+  invisible to every new member, and the failure looks like "the role menu does
+  not work" rather than "the channel is not shown".
+- Bots ignore onboarding, so a honeypot channel stays reachable to bots while it
+  is invisible to members. That is useful, but verify the trap with a direct
+  channel link rather than expecting it in the sidebar.
+- Changing default channels does not push them to existing members; they have to
+  use Browse Channels or reset their onboarding answers.
+
 - Applying an `@everyone` deny needs the bot's **Mention Everyone** permission.
 - Discord allows only one Member Profile AutoMod rule per guild. Reuse it rather
   than adding a second one; keep rule names prefixed so reruns update in place.
