@@ -46,9 +46,14 @@ Other commands:
 
 ```bash
 node fleet/cli.mjs --root <fleet> backup all       # consistent SQLite copies
+node fleet/cli.mjs --root <fleet> doctor urbimus   # one-off audit; stop the bot first
+node fleet/cli.mjs --root <fleet> setup urbimus    # first install, before apply
 node fleet/cli.mjs --root <fleet> logs urbimus bot
 node fleet/cli.mjs --root <fleet> down urbimus     # stop, keep volumes
 ```
+
+`doctor` and `setup` log in with the same token as the running bot, so stop that
+server first; Discord allows one gateway session per bot.
 
 `build` refuses to run when the checkout does not match `guildmootRef`; pass
 `--force` to override deliberately.

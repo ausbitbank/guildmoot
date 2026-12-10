@@ -335,6 +335,13 @@ function commandBackup(fleet, arg) {
   }
 }
 
+function commandOneOff(fleet, arg, script) {
+  for (const server of selectServers(fleet, arg)) {
+    console.log(`\n${script} for ${server.name} (one-off container, no deps)`)
+    compose(server, imageTagFor(fleet), ['run', '--rm', '--no-deps', 'bot', 'bun', 'run', script])
+  }
+}
+
 function commandDown(fleet, arg) {
   for (const server of selectServers(fleet, arg)) {
     console.log(`stopping ${server.name} (volumes are kept)`)
@@ -369,6 +376,8 @@ function usage() {
   node fleet/cli.mjs --root <fleet> apply [all|<server>]
   node fleet/cli.mjs --root <fleet> status [all|<server>]
   node fleet/cli.mjs --root <fleet> backup [all|<server>]
+  node fleet/cli.mjs --root <fleet> doctor [all|<server>]
+  node fleet/cli.mjs --root <fleet> setup [all|<server>]
   node fleet/cli.mjs --root <fleet> logs <server> [bot|sources]
   node fleet/cli.mjs --root <fleet> down [all|<server>]
 `)
@@ -399,6 +408,12 @@ export async function main(argv = process.argv.slice(2)) {
       break
     case 'backup':
       commandBackup(fleet, target)
+      break
+    case 'doctor':
+      commandOneOff(fleet, target, 'doctor')
+      break
+    case 'setup':
+      commandOneOff(fleet, target, 'setup')
       break
     case 'logs':
       commandLogs(fleet, target, extra)
