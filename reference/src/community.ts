@@ -338,7 +338,7 @@ export class CommunityService {
   /** Ask the project owner to approve or decline the build in the thread. */
   async requestApproval(
     threadId: string,
-    input: { decisionId?: string; summary?: string; score?: string; rationale?: string },
+    input: { decisionId?: string; summary?: string; score?: string; rationale?: string; progress?: string },
   ): Promise<ReturnType<Store['suggestionApproval']>> {
     const suggestionsId = this.channelId('suggestions')
     if (!suggestionsId) throw new Error('This server has no suggestion channel configured.')
@@ -356,6 +356,7 @@ export class CommunityService {
       .addFields(
         { name: 'Assessment', value: truncate(input.score || 'Not scored yet', 200), inline: true },
         { name: 'Why', value: truncate(input.rationale || 'The plan is ready for a decision.', 1024), inline: false },
+        ...(input.progress ? [{ name: 'Progress', value: truncate(input.progress, 500), inline: false }] : []),
         { name: 'Decision', value: input.decisionId ? `\`${input.decisionId}\`` : 'Review the plan in the thread.', inline: false },
       )
       .setFooter({ text: 'Guildmoot · owner approval' })

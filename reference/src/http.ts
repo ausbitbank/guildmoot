@@ -214,7 +214,7 @@ export function startHttp(ctx: HttpContext) {
         }
         const length = Number.parseInt(request.headers.get('content-length') ?? '0', 10)
         if (Number.isFinite(length) && length > 64_000) return json(413, { error: 'body too large' })
-        let body: { decisionId?: unknown; summary?: unknown; score?: unknown; rationale?: unknown }
+        let body: { decisionId?: unknown; summary?: unknown; score?: unknown; rationale?: unknown; progress?: unknown }
         try {
           body = (await request.json()) as typeof body
         } catch {
@@ -233,6 +233,7 @@ export function startHttp(ctx: HttpContext) {
             summary: text(body.summary, 'summary', 1500),
             score: text(body.score, 'score', 200),
             rationale: text(body.rationale, 'rationale', 1024),
+            progress: text(body.progress, 'progress', 500),
           })
           return json(200, { ok: true, approval: approval ?? { status: 'none' } })
         } catch (error) {
