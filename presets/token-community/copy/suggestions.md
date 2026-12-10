@@ -1,14 +1,16 @@
 # How to suggest a change
 
-Start with the problem, not the token price.
+One line is enough: tell us what you would like to change. The team works out
+the rest, including whether it is worth doing.
 
-**A useful suggestion has**
+**Optional, if you want to add more**
 
 - The task or decision you are trying to improve.
 - What is awkward, missing, or risky today.
-- Who it affects: user, builder, delegate, or operator.
-- The smallest version that would be useful.
+- The smallest version that would help.
 - A link or screenshot if one exists.
+
+You do not need to size an audience or prove demand.
 
 **What happens next**
 

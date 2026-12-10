@@ -1,20 +1,22 @@
 # How to request a feature
 
-Start with the problem, not the implementation. A clear problem is easier to
-plan around than a pet solution.
+One line is enough: tell us what you would like. The team works out the rest,
+including whether it is worth building.
 
-**A useful request has**
+**Optional, if you want to add more**
 
-- The task you are trying to do.
-- What is awkward or missing today.
-- Who it helps: user, contributor, operator, or maintainer.
-- The smallest version that would be useful.
-- A link or screenshot if one exists.
+- What you are trying to do, and where it stops working today.
+- The smallest version that would help.
+- A screenshot, preset diff, or link, if one exists.
+
+You do not need to size an audience or prove demand. A single clear use case is
+a valid reason to look at something small and reversible.
 
 **What happens next**
 
 Requests are triaged with the tags `idea → planned → shipped`, or `declined`
-with a reason. A request is not a promise or a date.
+with a reason. A request is not a promise or a date. Progress updates are posted
+in the thread.
 
 **Before posting**
 

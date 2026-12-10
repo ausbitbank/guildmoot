@@ -322,26 +322,18 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
       ),
       new ActionRowBuilder<TextInputBuilder>().addComponents(
         new TextInputBuilder()
-          .setCustomId('problem')
-          .setLabel('What problem does this solve?')
+          .setCustomId('request')
+          .setLabel('What would you like?')
           .setStyle(TextInputStyle.Paragraph)
           .setMaxLength(1000)
           .setRequired(true),
       ),
       new ActionRowBuilder<TextInputBuilder>().addComponents(
         new TextInputBuilder()
-          .setCustomId('change')
-          .setLabel('What should change?')
+          .setCustomId('detail')
+          .setLabel('Anything else? (optional)')
           .setStyle(TextInputStyle.Paragraph)
           .setMaxLength(1000)
-          .setRequired(true),
-      ),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
-        new TextInputBuilder()
-          .setCustomId('audience')
-          .setLabel('Who does this help?')
-          .setStyle(TextInputStyle.Short)
-          .setMaxLength(200)
           .setRequired(false),
       ),
     )
@@ -822,9 +814,8 @@ async function handleSuggestModal(interaction: ModalSubmitInteraction, ctx: AppC
   }
   const draft = {
     title: interaction.fields.getTextInputValue('title'),
-    problem: interaction.fields.getTextInputValue('problem'),
-    change: interaction.fields.getTextInputValue('change'),
-    audience: interaction.fields.getTextInputValue('audience') || undefined,
+    request: interaction.fields.getTextInputValue('request'),
+    detail: interaction.fields.getTextInputValue('detail') || undefined,
   }
   await interaction.deferReply({ flags: MessageFlags.Ephemeral })
   const result = await ctx.community.createSuggestion(guild, interaction.user.id, draft)
