@@ -54,8 +54,10 @@ export interface SuggestionComment {
 function suggestionBody(draft: SuggestionDraft): string {
   // One line is enough. The request is the wish; gathering evidence is the
   // system's job, so no problem statement or audience justification is asked
-  // for here.
-  const parts = [`**What I'd like**\n${draft.request.trim()}`]
+  // for here. The author is named in createSuggestion, because the post itself
+  // is authored by the bot and must not read as the bot speaking in first
+  // person.
+  const parts = [draft.request.trim()]
   if (draft.detail?.trim()) parts.push(`**More context**\n${draft.detail.trim()}`)
   return truncate(parts.join('\n\n'), 1900)
 }
@@ -220,10 +222,10 @@ export class CommunityService {
     const channel = await this.client.channels.fetch(suggestionsId).catch(() => null)
     if (!channel) throw new Error('The suggestion channel no longer exists. Run `/setup`.')
 
-    // Name the requester in the starter message and notify them. The thread is
-    // created by the bot, so without this the confirmation is only the
-    // ephemeral reply and the post is easy to miss in the forum list.
-    const content = `${suggestionBody(draft)}\n\n— suggested by <@${authorId}>`
+    // The thread is authored by the bot, so attribute the report at the top and
+    // notify the author. Without this the post reads as the bot speaking in
+    // first person and the confirmation is easy to miss.
+    const content = `**Suggestion from <@${authorId}>**\n\n${suggestionBody(draft)}`
     const name = truncate(draft.title.trim() || 'Suggestion', 90)
     let thread: ThreadChannel | null = null
 

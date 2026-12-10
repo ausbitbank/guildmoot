@@ -153,7 +153,7 @@ describe('suggestion integration API', () => {
     )
 
     expect(created).toHaveLength(1)
-    expect(created[0]!.message.content).toBe("**What I'd like**\nSearch should be faster.\n\n— suggested by <@user-1>")
+    expect(created[0]!.message.content).toBe("**Suggestion from <@user-1>**\n\nSearch should be faster.")
   })
 
   test('posts a lifecycle embed into the suggestion thread', async () => {
