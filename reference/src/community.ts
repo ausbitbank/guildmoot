@@ -21,10 +21,8 @@ const SUGGESTION_STATUSES = new Set(['idea', 'planned', 'shipped', 'declined'])
 
 export interface SuggestionDraft {
   title: string
-  problem: string
-  change: string
-  where?: string
-  audience?: string
+  request: string
+  detail?: string
 }
 
 export interface SuggestionView {
@@ -54,9 +52,11 @@ export interface SuggestionComment {
 }
 
 function suggestionBody(draft: SuggestionDraft): string {
-  const parts = [`**Problem**\n${draft.problem.trim()}`, `**Proposed change**\n${draft.change.trim()}`]
-  if (draft.where?.trim()) parts.push(`**Where**\n${draft.where.trim()}`)
-  if (draft.audience?.trim()) parts.push(`**Who it helps**\n${draft.audience.trim()}`)
+  // One line is enough. The request is the wish; gathering evidence is the
+  // system's job, so no problem statement or audience justification is asked
+  // for here.
+  const parts = [`**What I'd like**\n${draft.request.trim()}`]
+  if (draft.detail?.trim()) parts.push(`**More context**\n${draft.detail.trim()}`)
   return truncate(parts.join('\n\n'), 1900)
 }
 
@@ -338,7 +338,7 @@ export class CommunityService {
   /** Ask the project owner to approve or decline the build in the thread. */
   async requestApproval(
     threadId: string,
-    input: { decisionId?: string; summary?: string; score?: string; rationale?: string; progress?: string; kind?: string },
+    input: { decisionId?: string; summary?: string; rationale?: string; progress?: string; kind?: string },
   ): Promise<ReturnType<Store['suggestionApproval']>> {
     const suggestionsId = this.channelId('suggestions')
     if (!suggestionsId) throw new Error('This server has no suggestion channel configured.')
@@ -354,11 +354,8 @@ export class CommunityService {
       .setColor(0xe7b24c)
       .setDescription(input.summary ? truncate(input.summary, 1500) : 'A plan is ready for review.')
       .addFields(
-        { name: 'Assessment', value: truncate(input.score || 'Not scored yet', 200), inline: true },
         { name: 'Why', value: truncate(input.rationale || 'The plan is ready for a decision.', 1024), inline: false },
         ...(input.progress ? [{ name: 'Progress', value: truncate(input.progress, 500), inline: false }] : []),
-        { name: 'Kind', value: input.kind || 'code', inline: true },
-        { name: 'Decision', value: input.decisionId ? `\`${input.decisionId}\`` : 'Review the plan in the thread.', inline: false },
       )
       .setFooter({ text: 'Guildmoot · owner approval' })
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(

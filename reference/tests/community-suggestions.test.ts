@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import type { Client, ThreadChannel } from 'discord.js'
+import { ChannelType } from 'discord.js'
+import type { Client, Guild, ThreadChannel } from 'discord.js'
 import { CommunityService } from '../src/community'
 import type { Config } from '../src/config'
 import { parseEmbed } from '../src/http'
@@ -118,6 +119,43 @@ describe('suggestion integration API', () => {
     expect(suggestions[0]!.snippet).toContain('Search is slow')
   })
 
+  test('a suggestion needs only a title and one line', async () => {
+    const created: { name: string; message: { content: string } }[] = []
+    const forum = {
+      id: CHANNEL_ID,
+      type: ChannelType.GuildForum,
+      availableTags: [{ id: 'tag-idea', name: 'idea' }],
+      threads: {
+        create: async (payload: { name: string; message: { content: string } }) => {
+          created.push(payload)
+          return { id: THREAD_ID }
+        },
+      },
+    }
+    const store = {
+      managed: (kind: string, key: string) => (kind === 'channel' && key === 'suggestions' ? CHANNEL_ID : undefined),
+      createSuggestion: () => {},
+    }
+    const client = { channels: { fetch: async () => forum } }
+    const log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} }
+    const community = new CommunityService(
+      client as unknown as Client,
+      {} as Config,
+      {} as LoadedPreset,
+      store as unknown as Store,
+      log as unknown as Logger,
+    )
+
+    await community.createSuggestion(
+      { id: GUILD_ID } as Guild,
+      'user-1',
+      { title: 'Faster search', request: 'Search should be faster.' },
+    )
+
+    expect(created).toHaveLength(1)
+    expect(created[0]!.message.content).toBe("**What I'd like**\nSearch should be faster.")
+  })
+
   test('posts a lifecycle embed into the suggestion thread', async () => {
     const { service: community, sent } = service()
     await community.commentSuggestion(THREAD_ID, {
@@ -145,13 +183,18 @@ describe('suggestion integration API', () => {
     const requested = await community.requestApproval(THREAD_ID, {
       decisionId: '2026-12-10-faster-search.md',
       summary: 'A small index will fix the slow search.',
-      score: '57.5/65 · now',
       rationale: 'Strong signal with a small test.',
     })
     expect(requested?.status).toBe('pending')
     expect(sent).toHaveLength(1)
     const payload = sent[0] as { components?: unknown[] }
     expect(payload.components).toHaveLength(1)
+
+    const embed = (sent[0] as { embeds: { data: { fields: { name: string }[] } }[] }).embeds[0]?.data
+    const names = embed?.fields.map(field => field.name) ?? []
+    expect(names).toContain('Why')
+    expect(names).not.toContain('Assessment')
+    expect(names).not.toContain('Kind')
 
     const resolved = await community.resolveApproval(THREAD_ID, 'approved', 'user-1', 'Looks good.')
     expect(resolved?.status).toBe('approved')

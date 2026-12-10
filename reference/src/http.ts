@@ -214,7 +214,7 @@ export function startHttp(ctx: HttpContext) {
         }
         const length = Number.parseInt(request.headers.get('content-length') ?? '0', 10)
         if (Number.isFinite(length) && length > 64_000) return json(413, { error: 'body too large' })
-        let body: { decisionId?: unknown; summary?: unknown; score?: unknown; rationale?: unknown; progress?: unknown; kind?: unknown }
+        let body: { decisionId?: unknown; summary?: unknown; rationale?: unknown; progress?: unknown; kind?: unknown }
         try {
           body = (await request.json()) as typeof body
         } catch {
@@ -231,7 +231,6 @@ export function startHttp(ctx: HttpContext) {
           const approval = await ctx.community.requestApproval(threadId, {
             decisionId: text(body.decisionId, 'decisionId', 200),
             summary: text(body.summary, 'summary', 1500),
-            score: text(body.score, 'score', 200),
             rationale: text(body.rationale, 'rationale', 1024),
             progress: text(body.progress, 'progress', 500),
             kind: text(body.kind, 'kind', 20),

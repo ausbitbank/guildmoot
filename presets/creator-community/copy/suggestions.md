@@ -1,13 +1,14 @@
 # How to suggest an idea
 
-Start with what you want to see, and why it would be good.
+One line is enough: tell us what you would like to see. The team works out the
+rest, including whether it is worth doing.
 
-**A useful idea has**
+**Optional, if you want to add more**
 
-- The topic, format, or event you want.
-- Who it is for.
-- Why the current schedule or format does not cover it.
-- One example if you have one.
+- Who it is for and what you are trying to do.
+- One example, if you have one.
+
+You do not need to size an audience or prove demand.
 
 **What happens next**
 
