@@ -82,6 +82,22 @@ describe('digest', () => {
     expect(await digests.runDue(new Date('2026-12-09T10:00:00Z'))).toBe(0)
     expect(store.get('digest.weekly.lastAt')).toBeTruthy()
   })
+
+  test('does not post a digest whose only content is the pulse', async () => {
+    const config: DigestConfig = {
+      id: 'weekly',
+      title: 'Weekly update',
+      channelKey: 'announcements',
+      intervalHours: 168,
+      windowHours: 168,
+      includeCommunityPulse: true,
+    }
+    const digests = new DigestService([config], store, queue, { info: () => {}, warn: () => {} })
+    digests.render = async () => ({ summary: '**Community pulse**\nJoins 0', count: 0, since: new Date() })
+    expect(await digests.runDue(new Date('2026-12-09T10:00:00Z'))).toBe(0)
+    expect(queue.drain(10, new Date('2026-12-09T10:00:01Z'))).toHaveLength(0)
+    expect(store.get('digest.weekly.lastAt')).toBeTruthy()
+  })
 })
 
 describe('merged-PR digest', () => {
