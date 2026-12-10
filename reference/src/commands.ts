@@ -264,6 +264,9 @@ function announceCommand(channels: readonly { key: string; name: string }[] = []
     )
     .addStringOption((option) => option.setName('url').setDescription('Optional canonical link').setRequired(false))
     .addStringOption((option) =>
+      option.setName('image').setDescription('Optional absolute image URL').setRequired(false),
+    )
+    .addStringOption((option) =>
       option
         .setName('channel')
         .setDescription('Which channel to post in (default: announcements)')

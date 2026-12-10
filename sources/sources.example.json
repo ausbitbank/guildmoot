@@ -29,7 +29,6 @@
       "title": "Weekly update",
       "channelKey": "announcements",
       "kind": "digest",
-      "intervalHours": 168,
       "windowHours": 168,
       "maxItems": 8,
       "mode": "merged-pulls",
@@ -67,7 +66,9 @@
             "dependencies"
           ]
         }
-      ]
+      ],
+      "cron": "0 9 * * 1",
+      "timezone": "Europe/Berlin"
     }
   ],
   "sources": [
@@ -94,7 +95,10 @@
       "channelKey": "github",
       "kind": "announcement",
       "limit": 10,
-      "groupCommits": true
+      "groupCommits": true,
+      "ignoredActors": [
+        "ci-bot"
+      ]
     },
     {
       "id": "repository-events",

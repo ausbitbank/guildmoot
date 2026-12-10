@@ -131,6 +131,7 @@ feeds, podcasts, Substack, Ghost, and most CMS feeds.
   "events": ["release", "commit", "issue", "pull"],
   "branch": "main",
   "labels": ["release"],
+  "ignoredActors": ["ci-bot"],
   "channelKey": "github",
   "kind": "announcement",
   "limit": 10
@@ -141,7 +142,9 @@ feeds, podcasts, Substack, Ghost, and most CMS feeds.
 - `labels` filters issues and pulls by label.
 - `groupCommits` (default `true`) posts one message per branch per poll instead
   of one per commit. Set it to `false` for a per-commit feed.
-- Bot accounts (logins ending in `[bot]`) are ignored.
+- Bot accounts (logins ending in `[bot]`) are ignored. `ignoredActors` adds
+  logins to skip, matched case-insensitively; useful for a human account that
+  automation posts as.
 - Public repositories work without a token at a lower rate limit. Set
   `GITHUB_TOKEN` for normal use.
 - The first poll baselines existing items. Change `baselineOnFirstRun` or use
@@ -286,7 +289,8 @@ A digest groups recent activity into one post. There are two modes.
       "title": "Weekly update",
       "channelKey": "announcements",
       "kind": "digest",
-      "intervalHours": 168,
+      "cron": "0 9 * * 1",
+      "timezone": "Europe/Berlin",
       "windowHours": 168,
       "maxItems": 8,
       "sources": ["project-blog", "repository"]
@@ -317,6 +321,12 @@ A digest groups recent activity into one post. There are two modes.
 ```
 
 - The first run is immediate; later runs wait `intervalHours`.
+- `cron` replaces the interval with a five-field schedule (minute, hour,
+  day-of-month, month, day-of-week) in the given `timezone` (IANA name, default
+  `UTC`). Names, `L`, and `W` are not supported. When `cron` is set,
+  `intervalHours` is ignored.
+- `ignoredActors` drops those pull-request authors from a `merged-pulls` digest,
+  in addition to `[bot]` accounts.
 - `sources` limits a `recent` digest to specific source IDs.
 - `merged-pulls` lists contributors (up to 20) and puts unmatched PRs in
   "Other".

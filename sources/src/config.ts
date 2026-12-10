@@ -1,3 +1,4 @@
+import { validateCron, validateTimezone } from './schedule'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { AnnouncementKind, DigestConfig, DigestSection, Source, SourcesConfig } from './types'
@@ -157,6 +158,14 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
       if (entry.groupCommits !== undefined && typeof entry.groupCommits !== 'boolean') {
         problems.push(`${pathName}.groupCommits must be a boolean`)
       }
+      if (entry.ignoredActors !== undefined) {
+        if (
+          !Array.isArray(entry.ignoredActors) ||
+          entry.ignoredActors.some((actor: unknown) => typeof actor !== 'string' || !actor.trim() || actor.length > 60)
+        ) {
+          problems.push(`${pathName}.ignoredActors must be an array of GitHub logins`)
+        }
+      }
     }
 
     if (type === 'x') {
@@ -306,12 +315,39 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
             }
           }
         }
+        let cron: string | undefined
+        if (entry.cron !== undefined) {
+          if (typeof entry.cron !== 'string' || !entry.cron.trim()) {
+            problems.push(`${pathName}.cron must be a cron string`)
+          } else {
+            const problem = validateCron(entry.cron)
+            if (problem) problems.push(`${pathName}.cron: ${problem}`)
+            else cron = entry.cron.trim()
+          }
+        }
+        let timezone: string | undefined
+        if (entry.timezone !== undefined) {
+          if (typeof entry.timezone !== 'string' || !entry.timezone.trim()) {
+            problems.push(`${pathName}.timezone must be an IANA timezone`)
+          } else {
+            const problem = validateTimezone(entry.timezone)
+            if (problem) problems.push(`${pathName}.timezone: ${problem}`)
+            else timezone = entry.timezone.trim()
+          }
+        }
+        const ignoredActors = Array.isArray(entry.ignoredActors)
+          ? entry.ignoredActors.map((actor: unknown) => String(actor))
+          : undefined
+
         digests.push({
           id,
           title: String(entry.title ?? ''),
           channelKey: String(entry.channelKey ?? ''),
           kind: entry.kind as AnnouncementKind | undefined,
           intervalHours,
+          cron,
+          timezone,
+          ignoredActors,
           windowHours,
           sources: Array.isArray(entry.sources) ? entry.sources.map(String) : undefined,
           maxItems,

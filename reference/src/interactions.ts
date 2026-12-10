@@ -240,6 +240,7 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
     const title = interaction.options.getString('title', true)
     const summary = interaction.options.getString('summary', true)
     const url = interaction.options.getString('url') ?? undefined
+    const image = interaction.options.getString('image') ?? undefined
     const channelKey = interaction.options.getString('channel') ?? 'announcements'
     const kind = (interaction.options.getString('kind') ?? 'announcement') as AnnouncementKind
     const thread = interaction.options.getBoolean('thread') ?? false
@@ -252,6 +253,13 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
         throw new Error('The URL must be absolute, for example https://example.com/post')
       }
     }
+    if (image) {
+      try {
+        new URL(image)
+      } catch {
+        throw new Error('The image must be an absolute URL, for example https://example.com/image.png')
+      }
+    }
     let roleKey: string | undefined
     if (mention) {
       for (const [key] of ctx.loaded.roles) {
@@ -259,7 +267,7 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
       }
     }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral })
-    const result = await ctx.announcements.post(guild, { title, summary, url, channelKey, kind, thread, roleKey })
+    const result = await ctx.announcements.post(guild, { title, summary, url, image, channelKey, kind, thread, roleKey })
     await interaction.editReply({
       content: result.skipped
         ? 'That announcement was already posted.'

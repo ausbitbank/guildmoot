@@ -122,7 +122,7 @@ Commands are registered in the configured guild on startup
 | `/setup` | Manage Server | Reconcile the preset |
 | `/status` | Manage Server | Preset, uptime, counts, lockdown state |
 | `/roles` | Manage Server | Repost and pin the role menus |
-| `/announce` | Manage Server | Post an announcement, release, event, or digest now |
+| `/announce` | Manage Server | Post an announcement, release, event, or digest now; optional image URL |
 | `/help` | Everyone | Where to read, ask, and report |
 | `/rules` | Everyone | Show the rules copy |
 | `/suggest` | Everyone | Open a modal and post a structured suggestion |

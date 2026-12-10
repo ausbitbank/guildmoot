@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { fetchGithub, mapCommit, mapIssue, mapPull, mapRelease } from '../src/adapters/github'
+import { fetchGithub, groupCommits, mapCommit, mapIssue, mapPull, mapRelease } from '../src/adapters/github'
 import type { GithubSource } from '../src/types'
 
 const source: GithubSource = {
@@ -135,5 +135,30 @@ describe('GitHub adapter', () => {
     expect(items).toHaveLength(1)
     expect(calls).toHaveLength(1)
     expect(calls[0]).toContain('/repos/owner/name/releases')
+  })
+})
+
+describe('ignored actors', () => {
+  const commit = (sha: string, login: string) => ({
+    sha,
+    html_url: `https://github.com/owner/name/commit/${sha}`,
+    commit: { message: `change ${sha}`, author: { name: login, date: '2026-12-09T10:00:00Z' } },
+    author: { login },
+  })
+
+  test('skips the configured logins in a grouped commit post', () => {
+    const item = groupCommits(
+      { ...source, ignoredActors: ['noisy-bot'] },
+      [commit('1111111', 'ada'), commit('2222222', 'noisy-bot'), commit('3333333', 'renovate[bot]')],
+    )
+    expect(item?.title).toContain('1 commit')
+    expect(item?.summary).toContain('— ada')
+    expect(item?.summary).not.toContain('noisy-bot')
+    expect(item?.summary).not.toContain('renovate')
+  })
+
+  test('matches the ignore list case-insensitively', () => {
+    const item = groupCommits({ ...source, ignoredActors: ['ADA'] }, [commit('1111111', 'ada')])
+    expect(item).toBeNull()
   })
 })

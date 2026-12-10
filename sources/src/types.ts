@@ -30,6 +30,8 @@ export interface GithubSource extends BaseSource {
   labels?: string[]
   limit?: number
   tokenEnv?: string
+  /** Logins to skip in addition to GitHub's own `[bot]` accounts. */
+  ignoredActors?: string[]
   /** Group a poll's commits into one post per branch. Defaults to true. */
   groupCommits?: boolean
 }
@@ -109,6 +111,12 @@ export interface DigestConfig {
   maxPerSection?: number
   /** Append a community pulse fetched from the bot. */
   includeCommunityPulse?: boolean
+  /** Cron expression for the run time. When set, intervalHours is ignored. */
+  cron?: string
+  /** IANA timezone for cron, for example Europe/Berlin. Defaults to UTC. */
+  timezone?: string
+  /** Pull-request authors to omit from the digest, in addition to `[bot]`. */
+  ignoredActors?: string[]
 }
 
 export interface AlertConfig {

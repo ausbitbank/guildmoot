@@ -1,6 +1,7 @@
 import type { Queue } from './queue'
 import type { Store } from './store'
 import type { DigestConfig, DigestSection } from './types'
+import { cronMatches, minuteKey, parseCron, type ParsedCron } from './schedule'
 import { firstLine, truncate } from './format'
 
 export interface PullRequestSummary {
@@ -202,14 +203,21 @@ export class DigestService {
         pull_request?: { merged_at?: string | null }
       }[]
     }
-    return (data.items ?? []).map((item) => ({
-      number: item.number,
-      title: item.title,
-      url: item.html_url,
-      author: item.user?.login ?? 'unknown',
-      labels: (item.labels ?? []).map((label) => label.name),
-      mergedAt: item.pull_request?.merged_at ?? undefined,
-    }))
+    const ignored = new Set((digest.ignoredActors ?? []).map((actor) => actor.toLowerCase()))
+    return (data.items ?? [])
+      .map((item) => ({
+        number: item.number,
+        title: item.title,
+        url: item.html_url,
+        author: item.user?.login ?? 'unknown',
+        labels: (item.labels ?? []).map((label) => label.name),
+        mergedAt: item.pull_request?.merged_at ?? undefined,
+      }))
+      .filter(
+        (pull) =>
+          pull.author === 'unknown' ||
+          (!/\[bot\]$/i.test(pull.author) && !ignored.has(pull.author.toLowerCase())),
+      )
   }
 
   /** Builds a digest body without posting. Used by previews and tests. */
@@ -272,11 +280,29 @@ export class DigestService {
     return { posted: result.queued, count, summary, since }
   }
 
+  private readonly cronCache = new Map<string, ParsedCron>()
+
+  private cron(digest: DigestConfig): ParsedCron {
+    const expression = digest.cron ?? ''
+    let parsed = this.cronCache.get(expression)
+    if (!parsed) {
+      parsed = parseCron(expression)
+      this.cronCache.set(expression, parsed)
+    }
+    return parsed
+  }
+
   async runDue(now = new Date()): Promise<number> {
     let queued = 0
     for (const digest of this.digests) {
       const last = this.store.get(`digest.${digest.id}.lastAt`)
-      if (last && now.getTime() - Date.parse(last) < digest.intervalHours * 3_600_000) continue
+      if (digest.cron) {
+        if (!cronMatches(now, this.cron(digest), digest.timezone)) continue
+        // The scheduler ticks every minute; never fire twice in the same one.
+        if (last && minuteKey(new Date(last)) === minuteKey(now)) continue
+      } else if (last && now.getTime() - Date.parse(last) < digest.intervalHours * 3_600_000) {
+        continue
+      }
 
       try {
         const result = await this.post(digest, { now })

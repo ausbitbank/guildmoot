@@ -94,3 +94,46 @@ describe('sources config', () => {
     }
   })
 })
+
+describe('digest scheduling and ignored actors', () => {
+  const withDigest = (digest: Record<string, unknown>, github: Record<string, unknown> = {}) => ({
+    ...base,
+    sources: [{ ...base.sources[0], ...github }],
+    digests: [
+      {
+        id: 'weekly',
+        title: 'Weekly',
+        channelKey: 'announcements',
+        intervalHours: 168,
+        windowHours: 168,
+        mode: 'merged-pulls',
+        repo: 'owner/name',
+        ...digest,
+      },
+    ],
+  })
+
+  test('accepts cron, timezone, and ignored actors', () => {
+    const { path, dir } = configFile(withDigest({ cron: '0 9 * * 1', timezone: 'Europe/Berlin', ignoredActors: ['dependabot[bot]'] }, { ignoredActors: ['renovate[bot]'] }))
+    try {
+      const config = loadSourcesConfig(path, { ANNOUNCE_TOKEN: 'token' })
+      expect(config.digests[0]?.cron).toBe('0 9 * * 1')
+      expect(config.digests[0]?.timezone).toBe('Europe/Berlin')
+      expect(config.digests[0]?.ignoredActors).toEqual(['dependabot[bot]'])
+      expect((config.sources[0] as { ignoredActors?: string[] }).ignoredActors).toEqual(['renovate[bot]'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('rejects an invalid cron and timezone', () => {
+    for (const digest of [{ cron: '0 9 * *' }, { timezone: 'Mars/Olympus' }, { cron: 'nope 9 * * 1' }]) {
+      const { path, dir } = configFile(withDigest(digest))
+      try {
+        expect(() => loadSourcesConfig(path, { ANNOUNCE_TOKEN: 'token' })).toThrow()
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+  })
+})

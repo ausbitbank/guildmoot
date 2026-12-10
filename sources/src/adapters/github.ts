@@ -58,6 +58,13 @@ function isBotLogin(login: string | undefined): boolean {
   return Boolean(login && /\[bot\]$/i.test(login))
 }
 
+/** Bot accounts plus the per-source ignore list, matched case-insensitively. */
+function isIgnoredActor(source: GithubSource, login: string | undefined): boolean {
+  if (isBotLogin(login)) return true
+  if (!login) return false
+  return Boolean(source.ignoredActors?.some((actor) => actor.toLowerCase() === login.toLowerCase()))
+}
+
 function common(source: GithubSource) {
   return {
     source: source.id,
@@ -102,7 +109,7 @@ export function mapCommit(source: GithubSource, commit: GhCommit): Announcement 
  * posts once instead of once per commit.
  */
 export function groupCommits(source: GithubSource, commits: GhCommit[]): Announcement | null {
-  const usable = commits.filter((commit) => !isBotLogin(commit.author?.login))
+  const usable = commits.filter((commit) => !isIgnoredActor(source, commit.author?.login))
   if (usable.length === 0) return null
   const branch = source.branch ?? 'main'
   const newest = usable[0]!
@@ -124,7 +131,7 @@ export function groupCommits(source: GithubSource, commits: GhCommit[]): Announc
 
 export function mapIssue(source: GithubSource, issue: GhIssue): Announcement | null {
   if (issue.pull_request) return null
-  if (isBotLogin(issue.user?.login)) return null
+  if (isIgnoredActor(source, issue.user?.login)) return null
   if (!labelsMatch(source, issue.labels)) return null
   const labels = issue.labels.map((label) => label.name).join(', ')
   const summary = [issue.body?.trim(), `State: ${issue.state}${labels ? ` · Labels: ${labels}` : ''}`]
@@ -141,7 +148,7 @@ export function mapIssue(source: GithubSource, issue: GhIssue): Announcement | n
 }
 
 export function mapPull(source: GithubSource, pull: GhPull): Announcement | null {
-  if (isBotLogin(pull.user?.login)) return null
+  if (isIgnoredActor(source, pull.user?.login)) return null
   if (!labelsMatch(source, pull.labels)) return null
   const state = pull.merged_at ? 'merged' : pull.state
   const labels = pull.labels.map((label) => label.name).join(', ')
@@ -199,7 +206,7 @@ export async function fetchGithub(
     )
     if (source.groupCommits === false) {
       for (const commit of commits) {
-        if (!isBotLogin(commit.author?.login)) out.push(mapCommit(source, commit))
+        if (!isIgnoredActor(source, commit.author?.login)) out.push(mapCommit(source, commit))
       }
     } else {
       const grouped = groupCommits(source, commits)

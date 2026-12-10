@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+- Digests can run on a restricted five-field `cron` schedule in an IANA
+  `timezone`, instead of only `intervalHours`.
+- GitHub sources accept `ignoredActors`, and merged-PR digests accept the same,
+  to drop automation accounts beyond `[bot]`.
+- `/announce` takes an optional `image` URL, matching the HTTP API.
+- Added `fleet/`: one image, one single-guild container per server, with
+  configuration kept in a private directory. The reference bot stays
+  single-guild.
+
 ## 0.9.0 — 2026-12-10
 
 Feature parity with a live production bot: community commands, grouped digests,

@@ -149,3 +149,38 @@ describe('merged-PR digest', () => {
     expect(markdown).toContain('Help 5/6 solved')
   })
 })
+
+describe('cron scheduling', () => {
+  test('fires on the matching minute only once', async () => {
+    const config: DigestConfig = {
+      id: 'weekly',
+      title: 'Weekly update',
+      channelKey: 'announcements',
+      intervalHours: 168,
+      windowHours: 168,
+      cron: '0 9 * * 1',
+      timezone: 'UTC',
+    }
+    seed('one', 'Monday post', new Date('2026-01-05T08:00:00Z'))
+    const digests = new DigestService([config], store, queue, { info: () => {}, warn: () => {} })
+    const monday = new Date('2026-01-05T09:00:00Z')
+    expect(await digests.runDue(monday)).toBe(1)
+    expect(await digests.runDue(new Date(monday.getTime() + 30_000))).toBe(0)
+    expect(store.get('digest.weekly.lastAt')).toBeTruthy()
+  })
+
+  test('does not fire outside the cron minute', async () => {
+    const config: DigestConfig = {
+      id: 'weekly',
+      title: 'Weekly update',
+      channelKey: 'announcements',
+      intervalHours: 168,
+      windowHours: 168,
+      cron: '0 9 * * 1',
+      timezone: 'UTC',
+    }
+    seed('one', 'Monday post', new Date('2026-01-05T08:00:00Z'))
+    const digests = new DigestService([config], store, queue, { info: () => {}, warn: () => {} })
+    expect(await digests.runDue(new Date('2026-01-05T09:01:00Z'))).toBe(0)
+  })
+})
