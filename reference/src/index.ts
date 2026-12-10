@@ -3,12 +3,15 @@ import { AnnouncementService } from './announce'
 import { commandData } from './commands'
 import { CommunityService } from './community'
 import { loadConfig } from './config'
+import { parseFaq } from './faq'
 import { handleInteraction, type AppContext } from './interactions'
 import { startHttp } from './http'
+import { issueRepos } from './issues'
 import { Logger } from './logger'
 import { ModerationService } from './moderation'
 import { loadPreset } from './preset'
 import { SetupService } from './setup'
+import { SourcesClient } from './sources-client'
 import { Store } from './store'
 
 async function main(): Promise<void> {
@@ -19,7 +22,7 @@ async function main(): Promise<void> {
   const store = new Store(config.databasePath, config.guildId)
 
   const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildMessages]
-  if (config.joinAlertsEnabled || loaded.preset.onboarding.welcomeDm) {
+  if (config.joinAlertsEnabled || loaded.preset.onboarding.welcomeDm || loaded.preset.onboarding.welcomeMessage) {
     intents.push(GatewayIntentBits.GuildMembers)
   }
 
@@ -28,7 +31,10 @@ async function main(): Promise<void> {
   const moderation = new ModerationService(config, loaded, store, log)
   const community = new CommunityService(client, config, loaded, store, log)
   const announcements = new AnnouncementService(client, loaded, store, log)
-  const ctx: AppContext = { config, loaded, store, log, setup, moderation, community, announcements, startedAt }
+  const sources = config.sourcesUrl
+    ? new SourcesClient({ baseUrl: config.sourcesUrl, token: config.sourcesToken })
+    : undefined
+  const ctx: AppContext = { config, loaded, store, log, setup, moderation, community, announcements, sources, startedAt }
 
   let http: ReturnType<typeof startHttp> | undefined
   let nudgeTimer: ReturnType<typeof setInterval> | undefined
@@ -43,7 +49,15 @@ async function main(): Promise<void> {
     }
 
     if (config.registerCommands) {
-      const data = commandData({ reference: Boolean(loaded.reference) })
+      const repos = issueRepos(loaded.preset, config.issueDefaultRepo)
+      const data = commandData({
+        reference: Boolean(loaded.reference),
+        faq: Boolean(loaded.copy.get('faq') && parseFaq(loaded.copy.get('faq')!).length > 0),
+        suggest: loaded.channels.has('suggestions'),
+        issue: repos.length > 0,
+        issueRepos: repos,
+        sources: Boolean(sources),
+      })
       await guild.commands.set(data).catch((error: unknown) => {
         log.error('Could not register slash commands', error)
       })

@@ -57,6 +57,33 @@ export function startHttp(ctx: HttpContext) {
         })
       }
 
+      if (request.method === 'GET' && url.pathname === '/pulse') {
+        // Aggregate community activity for the sources digest. No member data.
+        if (!ctx.config.announceToken) {
+          return json(503, { error: 'pulse is disabled: set ANNOUNCE_TOKEN' })
+        }
+        if (!authorize(request, ctx.config.announceToken)) {
+          return json(401, { error: 'unauthorized' })
+        }
+        const daysRaw = Number.parseInt(url.searchParams.get('days') ?? '7', 10)
+        const days = Number.isInteger(daysRaw) && daysRaw >= 1 && daysRaw <= 30 ? daysRaw : 7
+        const stats = ctx.store.stats(days)
+        const reports = ctx.store.reportCounts()
+        const since = new Date(Date.now() - days * 86_400_000).toISOString()
+        return json(200, {
+          ok: true,
+          windowDays: days,
+          joins: stats.joins,
+          helpPosts: stats.helpPosts,
+          helpSolved: stats.helpSolved,
+          suggestions: stats.suggestions,
+          suggestionStatuses: ctx.store.suggestionCountsSince(since),
+          warnings: stats.warnings,
+          openReports: reports.open,
+          handledReports: reports.handled,
+        })
+      }
+
       if (request.method !== 'POST' || url.pathname !== '/announce') {
         return json(404, { error: 'not found' })
       }

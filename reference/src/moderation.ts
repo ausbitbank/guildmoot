@@ -76,6 +76,31 @@ export class ModerationService {
     if (channel) await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => null)
   }
 
+  /**
+   * A short public welcome for a new member. Only enabled when the preset sets
+   * `onboarding.welcomeMessage`, because it needs the privileged Server Members
+   * intent and some teams prefer to keep joins quiet.
+   */
+  async postPublicWelcome(member: GuildMember): Promise<void> {
+    const channel = await this.channelByKey(member.guild, this.loaded.preset.onboarding.welcomeChannel)
+    if (!isWritable(channel)) return
+    const rules = this.store.managed('channel', this.loaded.preset.onboarding.rulesChannel)
+    const help = this.store.managed('channel', 'help')
+    const roles = this.store.managed('channel', this.loaded.preset.onboarding.roleMenuChannel)
+    const lines = [
+      `Welcome, <@${member.id}>.`,
+      rules ? `Start with the rules in <#${rules}>.` : 'Start with the rules.',
+      roles ? `Pick your roles in <#${roles}>.` : '',
+      help ? `Ask anything in <#${help}>.` : '',
+    ].filter(Boolean)
+    await channel
+      .send({
+        content: lines.join(' '),
+        allowedMentions: { users: [member.id] },
+      })
+      .catch(() => null)
+  }
+
   async warn(guild: Guild, targetId: string, moderatorId: string, reason: string): Promise<{ id: number; count: number }> {
     const id = this.store.addWarning(targetId, moderatorId, reason)
     const count = this.store.warningCount(targetId)
@@ -293,6 +318,11 @@ export class ModerationService {
           .send({ content: truncate(welcome, 1900), allowedMentions: { parse: [] } })
           .catch(() => null)
       }
+    }
+    if (this.loaded.preset.onboarding.welcomeMessage) {
+      await this.postPublicWelcome(member).catch((error: unknown) => {
+        this.log.warn(`Could not post the public welcome: ${String(error)}`)
+      })
     }
     if (!this.config.joinAlertsEnabled) return
     this.store.addJoin(member.id)

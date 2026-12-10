@@ -58,6 +58,30 @@ function isForum(channel: GuildBasedChannel | null | undefined): channel is Foru
   return Boolean(channel && channel.type === ChannelType.GuildForum)
 }
 
+/**
+ * Forum tags are additive on an existing channel. Discord caps a forum at 20
+ * tags, so this reports tags that could not be added rather than throwing.
+ */
+export function mergeForumTags(
+  existing: readonly { id?: string; name: string }[],
+  wanted: readonly string[],
+  limit = 20,
+): { added: string[]; skipped: string[] } {
+  const have = new Set(existing.map((tag) => tag.name.toLowerCase()))
+  const added: string[] = []
+  const skipped: string[] = []
+  for (const name of wanted) {
+    if (have.has(name.toLowerCase())) continue
+    if (existing.length + added.length >= limit) {
+      skipped.push(name)
+      continue
+    }
+    added.push(name)
+    have.add(name.toLowerCase())
+  }
+  return { added, skipped }
+}
+
 async function fetchChannel(guild: Guild, id: string): Promise<GuildBasedChannel | null> {
   return guild.channels.cache.get(id) ?? (await guild.channels.fetch(id).catch(() => null))
 }
@@ -365,6 +389,29 @@ export class SetupService {
       }
       if (spec.slowmodeSeconds !== undefined && typeof anyChannel.setRateLimitPerUser === 'function') {
         await anyChannel.setRateLimitPerUser(spec.slowmodeSeconds, 'Guildmoot setup').catch(() => null)
+      }
+      if (spec.forumTags?.length && existing.type === ChannelType.GuildForum) {
+        const forum = existing as ForumChannel
+        const { added, skipped } = mergeForumTags(forum.availableTags, spec.forumTags)
+        if (added.length > 0) {
+          await forum
+            .setAvailableTags(
+              [
+                ...forum.availableTags.map((tag) => ({
+                  id: tag.id,
+                  name: tag.name,
+                  moderated: tag.moderated,
+                  emoji: tag.emoji ?? undefined,
+                })),
+                ...added.map((name) => ({ name })),
+              ],
+              'Guildmoot setup',
+            )
+            .catch((error: unknown) => warnings.push(`Could not add forum tags to #${spec.name}: ${String(error)}`))
+        }
+        if (skipped.length > 0) {
+          warnings.push(`#${spec.name} is at Discord's 20-tag limit; missing tags: ${skipped.join(', ')}.`)
+        }
       }
       if (spec.type === 'announcement' && existing.type === ChannelType.GuildText) {
         warnings.push(`#${spec.name} is a text channel. Enable Community and convert it to an announcement channel for crossposts.`)

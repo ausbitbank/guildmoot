@@ -121,6 +121,8 @@ export interface Preset {
     pingMenu?: boolean
     interestMenu?: boolean
     welcomeDm?: boolean
+    /** Post a short public welcome in the welcome channel when someone joins. */
+    welcomeMessage?: boolean
     rulesScreening?: boolean
     welcomeScreen?: {
       description: string
@@ -159,5 +161,13 @@ export interface Preset {
   cadence?: { when: string; action: string; owner?: string }[]
   copy: Record<string, string>
   reference?: string
+  integrations?: {
+    github?: {
+      /** Repositories that `/issue` may target, shown as a picker. */
+      issueRepos?: { name: string; value: string }[]
+      /** Extra labels applied to created issues; they must already exist. */
+      issueLabels?: string[]
+    }
+  }
   notes?: string[]
 }

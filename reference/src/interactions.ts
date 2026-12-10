@@ -1,13 +1,20 @@
 import {
+  ActionRowBuilder,
   ChannelType,
   EmbedBuilder,
   MessageFlags,
+  ModalBuilder,
   PermissionFlagsBits,
+  StringSelectMenuBuilder,
+  StringSelectMenuOptionBuilder,
+  TextInputBuilder,
+  TextInputStyle,
   type AutocompleteInteraction,
   type ButtonInteraction,
   type ChatInputCommandInteraction,
   type Guild,
   type Interaction,
+  type ModalSubmitInteraction,
   type NewsChannel,
   type StringSelectMenuInteraction,
   type TextBasedChannel,
@@ -17,12 +24,22 @@ import {
 import type { AnnouncementKind, AnnouncementService } from './announce'
 import type { Config } from './config'
 import type { CommunityService } from './community'
+import { faqChoices, parseFaq, type FaqEntry } from './faq'
+import {
+  buildIssueBody,
+  issueDraftUrl,
+  issueLabels,
+  issueRepos,
+  redactionPatterns,
+  type TranscriptMessage,
+} from './issues'
 import type { Logger } from './logger'
 import { entryLabel, lookupChoices, resolveLookup } from './lookup'
 import { entryEmbed, listEmbed, missEmbed } from './lookup-view'
 import type { ModerationService } from './moderation'
 import type { LoadedPreset } from './preset'
 import type { SetupService } from './setup'
+import { parseSourcesHealth, type SourcesClient } from './sources-client'
 import type { Store } from './store'
 import type { MenuKind } from './types'
 import { linkChannels, parseDuration, truncate } from './util/text'
@@ -36,10 +53,15 @@ export interface AppContext {
   moderation: ModerationService
   community: CommunityService
   announcements: AnnouncementService
+  sources?: SourcesClient
   startedAt: number
 }
 
 type WritableChannel = TextChannel | NewsChannel | ThreadChannel
+
+const REPORT_COOLDOWN_MS = 60_000
+const APPEAL_COOLDOWN_MS = 300_000
+const SUGGEST_COOLDOWN_MS = 300_000
 
 function isWritable(channel: TextBasedChannel | null): boolean {
   return Boolean(
@@ -82,6 +104,23 @@ function requireGuild(interaction: Interaction): Guild {
   return interaction.guild
 }
 
+/**
+ * Per-user cooldown backed by the settings table. Returns false when the user is
+ * still inside the cooldown window, so reports and appeals cannot flood staff.
+ */
+function withinCooldown(ctx: AppContext, key: string, cooldownMs: number): boolean {
+  const last = ctx.store.get(key)
+  if (last) {
+    const at = Date.parse(last)
+    if (Number.isFinite(at) && Date.now() - at < cooldownMs) return true
+  }
+  return false
+}
+
+function markCooldown(ctx: AppContext, key: string): void {
+  ctx.store.set(key, new Date().toISOString())
+}
+
 function helpText(ctx: AppContext): string {
   const rules = ctx.store.managed('channel', ctx.loaded.preset.onboarding.rulesChannel)
   const help = ctx.store.managed('channel', 'help')
@@ -89,11 +128,19 @@ function helpText(ctx: AppContext): string {
   const parts = [
     rules ? `Read the rules in <#${rules}>.` : 'Read the rules first.',
     help ? `Ask a question in <#${help}>.` : 'Ask a question in the support channel.',
-    suggestions ? `Suggest a change in <#${suggestions}>.` : '',
+    suggestions ? `Suggest a change in <#${suggestions}>, or use \`/suggest\`.` : '',
     ctx.loaded.reference ? 'Look up a building, good, or rule with `/lookup`.' : '',
+    ctx.loaded.copy.get('faq') ? 'Browse quick answers with `/faq`.' : '',
     'Use `/report` for a private report to the moderators.',
   ].filter(Boolean)
   return parts.join('\n')
+}
+
+function faqEmbed(entry: FaqEntry): EmbedBuilder {
+  return new EmbedBuilder()
+    .setTitle(truncate(entry.question, 250))
+    .setDescription(truncate(entry.answer, 4000))
+    .setColor(0x2f81f7)
 }
 
 async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppContext): Promise<void> {
@@ -154,8 +201,27 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
         { name: 'Handled reports', value: String(reports.handled), inline: true },
         { name: 'Warnings (7d)', value: String(stats.warnings), inline: true },
         { name: 'Lockdown', value: lockdown ? 'active' : 'none', inline: true },
+        { name: 'Announcements', value: String(ctx.store.announcementCount()), inline: true },
       )
       .setColor(0x2f81f7)
+
+    if (ctx.sources) {
+      const health = parseSourcesHealth((await ctx.sources.health()).body)
+      const queue = health.queue
+      embed.addFields({
+        name: 'Sources',
+        value: health.ok
+          ? [
+              `${health.sources ?? 0} source(s), ${health.digests ?? 0} digest(s)`,
+              queue ? `queue: ${queue.pending} pending · ${queue.dead} dead` : '',
+              health.lastPollAt ? `last poll: <t:${Math.floor(Date.parse(health.lastPollAt) / 1000)}:R>` : '',
+            ]
+              .filter(Boolean)
+              .join('\n')
+          : `unreachable: ${health.error ?? ctx.config.sourcesUrl}`,
+      })
+    }
+
     await respond(interaction, '', [embed])
     return
   }
@@ -202,6 +268,69 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
     return
   }
 
+  if (name === 'faq') {
+    const copy = ctx.loaded.copy.get('faq')
+    if (!copy) throw new Error('This server has no FAQ configured.')
+    const entries = parseFaq(copy)
+    if (entries.length === 0) throw new Error('The FAQ copy has no questions yet.')
+    const select = new StringSelectMenuBuilder()
+      .setCustomId('gw:faq')
+      .setPlaceholder('Choose a question')
+      .addOptions(faqChoices(entries).map((choice) => new StringSelectMenuOptionBuilder().setLabel(choice.label).setValue(choice.value)))
+    const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)
+    const embed = new EmbedBuilder()
+      .setTitle('Frequently asked questions')
+      .setDescription('Pick a question to see a short answer.')
+      .setColor(0x2f81f7)
+    await interaction
+      .reply({ embeds: [embed], components: [row], flags: MessageFlags.Ephemeral })
+      .catch(() => null)
+    return
+  }
+
+  if (name === 'suggest') {
+    if (withinCooldown(ctx, `suggest.last:${interaction.user.id}`, SUGGEST_COOLDOWN_MS)) {
+      throw new Error('You just submitted a suggestion. Give the moderators a moment before sending another.')
+    }
+    const modal = new ModalBuilder().setCustomId('gw:suggest').setTitle('Suggest an improvement')
+    modal.addComponents(
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('title')
+          .setLabel('Short title')
+          .setStyle(TextInputStyle.Short)
+          .setMaxLength(90)
+          .setRequired(true),
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('problem')
+          .setLabel('What problem does this solve?')
+          .setStyle(TextInputStyle.Paragraph)
+          .setMaxLength(1000)
+          .setRequired(true),
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('change')
+          .setLabel('What should change?')
+          .setStyle(TextInputStyle.Paragraph)
+          .setMaxLength(1000)
+          .setRequired(true),
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('audience')
+          .setLabel('Who does this help?')
+          .setStyle(TextInputStyle.Short)
+          .setMaxLength(200)
+          .setRequired(false),
+      ),
+    )
+    await interaction.showModal(modal)
+    return
+  }
+
   if (name === 'help') {
     await respond(interaction, helpText(ctx))
     return
@@ -216,6 +345,10 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
   if (name === 'report') {
     const target = interaction.options.getUser('member', true)
     if (target.id === interaction.user.id) throw new Error('You cannot report yourself.')
+    const key = `report.last:${interaction.user.id}`
+    if (withinCooldown(ctx, key, REPORT_COOLDOWN_MS)) {
+      throw new Error('You just sent a report. Wait a moment before sending another.')
+    }
     const reason = interaction.options.getString('reason', true)
     const link = interaction.options.getString('link') ?? undefined
     const report = ctx.store.createReport({
@@ -224,18 +357,24 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
       reason,
       link,
     })
+    markCooldown(ctx, key)
     await ctx.moderation.postReport(guild, report)
     await respond(interaction, `Report #${report.id} sent to the moderators.`)
     return
   }
 
   if (name === 'appeal') {
+    const key = `appeal.last:${interaction.user.id}`
+    if (withinCooldown(ctx, key, APPEAL_COOLDOWN_MS)) {
+      throw new Error('You just sent an appeal. Wait a few minutes before sending another.')
+    }
     const reason = interaction.options.getString('reason', true)
     const appeal = ctx.store.createAppeal({
       memberId: interaction.user.id,
       action: 'Moderation action',
       reason,
     })
+    markCooldown(ctx, key)
     await ctx.moderation.postAppeal(guild, appeal)
     await respond(interaction, `Appeal #${appeal.id} sent to the moderators.`)
     return
@@ -254,8 +393,52 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
     if (!channel?.isThread()) throw new Error('Use `/suggestion` inside a suggestion thread.')
     const status = interaction.options.getString('status', true)
     const note = interaction.options.getString('note') ?? undefined
-    await ctx.community.setSuggestionStatus(channel, status, note)
+    await ctx.community.setSuggestionStatus(channel, status, note, guild)
     await respond(interaction, `Suggestion moved to **${status}**.`)
+    return
+  }
+
+  if (name === 'issue') {
+    await openIssueModal(interaction, ctx)
+    return
+  }
+
+  if (name === 'digest') {
+    if (!ctx.sources) throw new Error('No sources bridge is configured (set SOURCES_URL).')
+    const id = interaction.options.getString('id') ?? undefined
+    const preview = interaction.options.getBoolean('preview') ?? false
+    const days = interaction.options.getInteger('days') ?? undefined
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral })
+    const result = await ctx.sources.digest({ id, preview, days })
+    await interaction.editReply({ content: describeSourcesResult(result, preview ? 'Digest preview' : 'Digest') })
+    return
+  }
+
+  if (name === 'sync') {
+    if (!ctx.sources) throw new Error('No sources bridge is configured (set SOURCES_URL).')
+    const source = interaction.options.getString('source') ?? 'all'
+    const backfill = interaction.options.getBoolean('backfill') ?? false
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral })
+    const result = await ctx.sources.sync({ source, backfill })
+    await interaction.editReply({ content: describeSourcesResult(result, 'Sync') })
+    return
+  }
+
+  if (name === 'queue') {
+    if (!ctx.sources) throw new Error('No sources bridge is configured (set SOURCES_URL).')
+    const action = interaction.options.getString('action', true)
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral })
+    if (action === 'flush') {
+      const result = await ctx.sources.flush({})
+      await interaction.editReply({ content: describeSourcesResult(result, 'Queue flush') })
+      return
+    }
+    const health = parseSourcesHealth((await ctx.sources.health()).body)
+    await interaction.editReply({
+      content: health.ok
+        ? `Queue: ${health.queue?.pending ?? 0} pending, ${health.queue?.sent ?? 0} sent, ${health.queue?.dead ?? 0} dead.`
+        : `Sources unreachable: ${health.error ?? 'unknown error'}`,
+    })
     return
   }
 
@@ -346,6 +529,158 @@ async function handleCommand(interaction: ChatInputCommandInteraction, ctx: AppC
   throw new Error(`Unknown command "${name}".`)
 }
 
+function describeSourcesResult(result: { ok: boolean; error?: string; body?: unknown }, label: string): string {
+  if (!result.ok) return `${label} failed: ${result.error ?? 'unknown error'}`
+  const body = result.body && typeof result.body === 'object' ? (result.body as Record<string, unknown>) : {}
+  const summary = body.summary ?? body.message
+  if (typeof summary === 'string' && summary.trim()) return truncate(`${label}: ${summary}`, 1900)
+  return truncate(`${label}: ${JSON.stringify(body)}`, 1900)
+}
+
+async function openIssueModal(interaction: ChatInputCommandInteraction, ctx: AppContext): Promise<void> {
+  const channel = interaction.channel
+  if (!channel?.isThread()) throw new Error('Use `/issue` inside a thread.')
+  const repos = issueRepos(ctx.loaded.preset, ctx.config.issueDefaultRepo)
+  if (repos.length === 0) throw new Error('This preset has no repositories configured for `/issue`.')
+  const requested = interaction.options.getString('repo') ?? repos[0]!.value
+  const repo = repos.find((entry) => entry.value === requested)
+  if (!repo) throw new Error('That repository is not on the allow-list.')
+  if (ctx.store.issueLink(channel.id)) throw new Error('This thread already has an issue. Reuse it instead of opening another.')
+  const existing = ctx.loaded.copy.get('issue') ?? ''
+  const modal = new ModalBuilder().setCustomId(`gw:issue:${repo.value}`).setTitle(`Issue for ${repo.value}`.slice(0, 45))
+  modal.addComponents(
+    new ActionRowBuilder<TextInputBuilder>().addComponents(
+      new TextInputBuilder()
+        .setCustomId('title')
+        .setLabel('Issue title')
+        .setValue(truncate(channel.name.replace(/^✅\s*/, ''), 200))
+        .setStyle(TextInputStyle.Short)
+        .setMaxLength(250)
+        .setRequired(true),
+    ),
+    new ActionRowBuilder<TextInputBuilder>().addComponents(
+      new TextInputBuilder()
+        .setCustomId('summary')
+        .setLabel('Summary')
+        .setValue(existing ? truncate(existing, 1000) : '')
+        .setStyle(TextInputStyle.Paragraph)
+        .setMaxLength(2000)
+        .setRequired(true),
+    ),
+    new ActionRowBuilder<TextInputBuilder>().addComponents(
+      new TextInputBuilder()
+        .setCustomId('steps')
+        .setLabel('Steps to reproduce (optional)')
+        .setStyle(TextInputStyle.Paragraph)
+        .setMaxLength(1000)
+        .setRequired(false),
+    ),
+  )
+  await interaction.showModal(modal)
+}
+
+async function transcriptFor(thread: ThreadChannel): Promise<TranscriptMessage[]> {
+  const messages = await thread.messages.fetch({ limit: 100 }).catch(() => null)
+  if (!messages) return []
+  return [...messages.values()]
+    .filter((message) => !message.author.bot && message.system === false)
+    .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
+    .map((message) => ({
+      authorName: message.member?.displayName ?? message.author.username,
+      content: message.content,
+      createdAt: message.createdAt.toISOString(),
+      url: message.url,
+      attachments: [...message.attachments.values()].map((attachment) => attachment.url),
+    }))
+}
+
+async function handleIssueModal(interaction: ModalSubmitInteraction, ctx: AppContext): Promise<void> {
+  const guild = requireGuild(interaction)
+  const channel = interaction.channel
+  if (!channel?.isThread()) throw new Error('Use `/issue` inside a thread.')
+  const [, , repoRaw] = interaction.customId.split(':')
+  const repos = issueRepos(ctx.loaded.preset, ctx.config.issueDefaultRepo)
+  const repo = repos.find((entry) => entry.value === repoRaw)
+  if (!repo) throw new Error('That repository is not on the allow-list.')
+
+  const draft = {
+    title: interaction.fields.getTextInputValue('title').trim(),
+    summary: interaction.fields.getTextInputValue('summary').trim(),
+    steps: interaction.fields.getTextInputValue('steps').trim(),
+    repo: repo.value,
+  }
+  if (!draft.title) throw new Error('An issue needs a title.')
+  if (!draft.summary) throw new Error('An issue needs a summary.')
+
+  // Acknowledge first: fetching a transcript can take longer than the 3s modal
+  // window when the thread has many messages.
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral })
+
+  const suggestion = /suggest|idea|feature/i.test(channel.parent?.name ?? '')
+  const labels = issueLabels(ctx.loaded.preset, suggestion)
+  const patterns = redactionPatterns(ctx.config.issueRedactPatterns)
+  const body = buildIssueBody(draft, await transcriptFor(channel), { patterns })
+
+  if (!ctx.sources) {
+    const url = issueDraftUrl(repo.value, draft.title, body, labels)
+    await interaction.editReply({
+      content: `No sources bridge is configured, so I cannot open the issue. Open it here instead:\n${url}`,
+    })
+    return
+  }
+
+  const result = await ctx.sources.issue({
+    repo: repo.value,
+    title: draft.title,
+    body,
+    labels,
+    externalId: `discord:${guild.id}:${channel.id}`,
+  })
+
+  if (!result.ok) {
+    const url = issueDraftUrl(repo.value, draft.title, body, labels)
+    await interaction.editReply({
+      content: `I could not open the issue (${result.error ?? 'unknown error'}). Open it here instead:\n${url}`,
+    })
+    return
+  }
+
+  const data = result.body && typeof result.body === 'object' ? (result.body as Record<string, unknown>) : {}
+  const issueUrl = typeof data.url === 'string' ? data.url : undefined
+  const issueNumber = typeof data.number === 'number' ? data.number : undefined
+  if (issueUrl) {
+    ctx.store.recordIssueLink({
+      threadId: channel.id,
+      repo: repo.value,
+      issueNumber,
+      issueUrl,
+      title: draft.title,
+    })
+    await channel.setAppliedTags?.([...channel.appliedTags, ...triagedTags(channel)]).catch(() => null)
+    await channel
+      .send({ content: `Opened **${repo.value}${issueNumber ? `#${issueNumber}` : ''}**: ${issueUrl}`, allowedMentions: { parse: [] } })
+      .catch(() => null)
+  }
+  await interaction.editReply({
+    content: issueUrl ? `Opened the issue: ${issueUrl}` : `Issue created in ${repo.value}.`,
+  })
+}
+
+function triagedTags(thread: ThreadChannel): string[] {
+  const parent = thread.parent
+  if (!parent || parent.type !== ChannelType.GuildForum) return []
+  const tag = parent.availableTags.find((entry) => entry.name.toLowerCase() === 'triaged')
+  return tag ? [tag.id] : []
+}
+
+async function handleFaqSelect(interaction: StringSelectMenuInteraction, ctx: AppContext): Promise<void> {
+  const copy = ctx.loaded.copy.get('faq')
+  if (!copy) throw new Error('This server has no FAQ configured.')
+  const entry = parseFaq(copy).find((item) => item.id === interaction.values[0])
+  if (!entry) throw new Error('That question is no longer available.')
+  await respond(interaction, '', [faqEmbed(entry)])
+}
+
 async function handleRoleMenu(interaction: StringSelectMenuInteraction, ctx: AppContext): Promise<void> {
   const guild = requireGuild(interaction)
   const kind = interaction.customId.split(':')[2] as MenuKind
@@ -400,7 +735,8 @@ async function handleAutocomplete(interaction: AutocompleteInteraction, ctx: App
   await interaction.respond(choices).catch(() => null)
 }
 
-async function handleReportButton(interaction: ButtonInteraction, ctx: AppContext): Promise<void> {  const guild = requireGuild(interaction)
+async function handleReportButton(interaction: ButtonInteraction, ctx: AppContext): Promise<void> {
+  const guild = requireGuild(interaction)
   if (!canModerate(interaction)) throw new Error('You need Moderate Members to manage reports.')
   const [, , action, idRaw] = interaction.customId.split(':')
   const id = Number.parseInt(idRaw ?? '', 10)
@@ -440,11 +776,39 @@ async function handleAppealButton(interaction: ButtonInteraction, ctx: AppContex
   await respond(interaction, `Appeal #${id} marked reviewed.`)
 }
 
+async function handleSuggestModal(interaction: ModalSubmitInteraction, ctx: AppContext): Promise<void> {
+  const guild = requireGuild(interaction)
+  const key = `suggest.last:${interaction.user.id}`
+  if (withinCooldown(ctx, key, SUGGEST_COOLDOWN_MS)) {
+    throw new Error('You just submitted a suggestion. Give the moderators a moment before sending another.')
+  }
+  const draft = {
+    title: interaction.fields.getTextInputValue('title'),
+    problem: interaction.fields.getTextInputValue('problem'),
+    change: interaction.fields.getTextInputValue('change'),
+    audience: interaction.fields.getTextInputValue('audience') || undefined,
+  }
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral })
+  const result = await ctx.community.createSuggestion(guild, interaction.user.id, draft)
+  markCooldown(ctx, key)
+  await interaction.editReply({ content: `Thanks. Your suggestion is here: <#${result.threadId}>` })
+}
+
 export async function handleInteraction(interaction: Interaction, ctx: AppContext): Promise<void> {
   try {
     if (interaction.isAutocomplete()) {
       await handleAutocomplete(interaction, ctx)
       return
+    }
+    if (interaction.isModalSubmit()) {
+      if (interaction.customId === 'gw:suggest') {
+        await handleSuggestModal(interaction, ctx)
+        return
+      }
+      if (interaction.customId.startsWith('gw:issue:')) {
+        await handleIssueModal(interaction, ctx)
+        return
+      }
     }
     if (interaction.isChatInputCommand()) {
       await handleCommand(interaction, ctx)
@@ -452,6 +816,10 @@ export async function handleInteraction(interaction: Interaction, ctx: AppContex
     }
     if (interaction.isStringSelectMenu() && interaction.customId.startsWith('gw:roles:')) {
       await handleRoleMenu(interaction, ctx)
+      return
+    }
+    if (interaction.isStringSelectMenu() && interaction.customId === 'gw:faq') {
+      await handleFaqSelect(interaction, ctx)
       return
     }
     if (interaction.isButton() && interaction.customId.startsWith('gw:report:')) {

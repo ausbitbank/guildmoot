@@ -21,6 +21,13 @@ export interface Config {
   httpPort: number
   announceToken?: string
   sourceUrl?: string
+  /** Optional control API of the sources bridge (ADR-008 keeps feeds out of the bot). */
+  sourcesUrl?: string
+  sourcesToken?: string
+  /** Extra regexes applied to `/issue` transcripts before they leave Discord. */
+  issueRedactPatterns?: string
+  /** Fallback repository for `/issue` when the preset does not list any. */
+  issueDefaultRepo?: string
   channelOverrides: Record<string, string>
   roleOverrides: Record<string, string>
 }
@@ -116,6 +123,10 @@ export function loadConfig(env: Env = process.env): Config {
     httpPort: int('HTTP_PORT', 8790, 1, 65535),
     announceToken: read('ANNOUNCE_TOKEN'),
     sourceUrl: read('SOURCE_URL'),
+    sourcesUrl: read('SOURCES_URL'),
+    sourcesToken: read('SOURCES_ADMIN_TOKEN'),
+    issueRedactPatterns: read('ISSUE_REDACT_PATTERNS'),
+    issueDefaultRepo: read('ISSUE_DEFAULT_REPO'),
     channelOverrides,
     roleOverrides,
   }
@@ -133,6 +144,22 @@ export function loadConfig(env: Env = process.env): Config {
     } catch {
       problems.push('SOURCE_URL must be an absolute URL')
     }
+  }
+  if (config.sourcesUrl) {
+    try {
+      const parsed = new URL(config.sourcesUrl)
+      if (!['http:', 'https:'].includes(parsed.protocol)) problems.push('SOURCES_URL must use http or https')
+    } catch {
+      problems.push('SOURCES_URL must be an absolute URL')
+    }
+    if (!config.sourcesToken) {
+      problems.push('SOURCES_ADMIN_TOKEN is required when SOURCES_URL is set')
+    } else if (config.sourcesToken.length < 24) {
+      problems.push('SOURCES_ADMIN_TOKEN should be at least 24 characters')
+    }
+  }
+  if (config.issueDefaultRepo && !/^[\w.-]+\/[\w.-]+$/.test(config.issueDefaultRepo)) {
+    problems.push('ISSUE_DEFAULT_REPO must look like owner/name')
   }
   if (config.httpEnabled && !config.announceToken) {
     // The health endpoint still works; announcing stays disabled.

@@ -86,6 +86,16 @@ export interface Stats {
   joins: number
 }
 
+export interface IssueLinkRecord {
+  thread_id: string
+  guild_id: string
+  repo: string
+  issue_number: number | null
+  issue_url: string
+  title: string
+  created_at: string
+}
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
@@ -177,6 +187,15 @@ CREATE TABLE IF NOT EXISTS joins (
   joined_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS joins_time ON joins (guild_id, joined_at);
+CREATE TABLE IF NOT EXISTS issue_links (
+  thread_id TEXT PRIMARY KEY,
+  guild_id TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  issue_number INTEGER,
+  issue_url TEXT NOT NULL,
+  title TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 `
 
 export class Store {
@@ -469,6 +488,42 @@ export class Store {
       .query('SELECT COUNT(*) AS count FROM joins WHERE guild_id = ? AND joined_at >= ?')
       .get(this.guildId, iso) as { count: number }
     return row.count
+  }
+
+  recordIssueLink(input: {
+    threadId: string
+    repo: string
+    issueNumber?: number
+    issueUrl: string
+    title: string
+  }): void {
+    this.db
+      .query(
+        `INSERT INTO issue_links (thread_id, guild_id, repo, issue_number, issue_url, title, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(thread_id) DO UPDATE SET
+           repo = excluded.repo,
+           issue_number = excluded.issue_number,
+           issue_url = excluded.issue_url,
+           title = excluded.title`,
+      )
+      .run(
+        input.threadId,
+        this.guildId,
+        input.repo,
+        input.issueNumber ?? null,
+        input.issueUrl,
+        input.title,
+        nowIso(),
+      )
+  }
+
+  issueLink(threadId: string): IssueLinkRecord | undefined {
+    return (
+      (this.db
+        .query('SELECT * FROM issue_links WHERE thread_id = ? AND guild_id = ?')
+        .get(threadId, this.guildId) as IssueLinkRecord | null) ?? undefined
+    )
   }
 
   stats(days: number): Stats {

@@ -23,9 +23,10 @@ against a test server before using it on a community you care about.
 | Safety | Preset validation, dry-run audit, no Administrator, no Message Content intent |
 
 It deliberately does **not** include external source feeds, a web dashboard,
-tickets, music, economy, or leveling. RSS/Atom, GitHub, and webhook ingestion live
-in the optional [`sources/`](../sources/) companion, so the bot can run without
-feeds and the bridge can run without a Discord token.
+tickets, music, economy, or leveling. RSS/Atom, GitHub, Hive, CI, deploys, and
+webhook ingestion live in the optional [`sources/`](../sources/) companion, so
+the bot can run without feeds and the bridge can run without a Discord token
+(ADR-014).
 
 ## Requirements
 
@@ -124,10 +125,14 @@ Commands are registered in the configured guild on startup
 | `/announce` | Manage Server | Post an announcement, release, event, or digest now |
 | `/help` | Everyone | Where to read, ask, and report |
 | `/rules` | Everyone | Show the rules copy |
-| `/lookup` | Everyone | Look up an entry in the preset’s reference dataset || `/report` | Everyone | Private report with claim/resolve buttons |
+| `/suggest` | Everyone | Open a modal and post a structured suggestion |
+| `/faq` | Everyone | Browse short answers from `copy/faq.md` |
+| `/lookup` | Everyone | Look up an entry in the preset’s reference dataset |
+| `/report` | Everyone | Private report with claim/resolve buttons |
 | `/appeal` | Everyone | Request a moderation review |
 | `/solved` | Thread owner / staff | Close a help thread |
-| `/suggestion` | Manage Threads | Move a suggestion through statuses |
+| `/suggestion` | Manage Threads | Move a suggestion through statuses; shipped posts to announcements |
+| `/issue` | Manage Threads | Open a GitHub issue from a thread (allow-listed repos) |
 | `/warn` | Moderate Members | Log a warning and DM the member |
 | `/warnings` | Moderate Members | Show warning history |
 | `/timeout` | Moderate Members | Time out a member |
@@ -135,6 +140,9 @@ Commands are registered in the configured guild on startup
 | `/slowmode` | Moderate Members | Set channel slowmode |
 | `/lockdown` / `/unlock` | Moderate Members | Pause or restore posting |
 | `/stats` | Everyone | Last 7 days of activity |
+| `/digest` | Manage Guild | Preview or post the digest via the sources bridge |
+| `/sync` | Manage Guild | Poll sources now via the sources bridge |
+| `/queue` | Manage Guild | Inspect or flush the sources queue |
 | `/about` | Everyone | Preset and source information |
 
 Lockdown, unlock, and slowmode are authorised with **Moderate Members** but
@@ -191,6 +199,7 @@ Set `HTTP_ENABLED=true` (default) and optionally `ANNOUNCE_TOKEN`.
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/health` | none | Liveness, preset, uptime, counts |
+| `GET` | `/pulse` | Bearer | Aggregate 7-day community activity |
 | `POST` | `/announce` | Bearer | Post an announcement embed |
 
 ```bash
@@ -235,7 +244,11 @@ and authenticated webhooks.
 | `JOIN_BURST_WINDOW_SECONDS` | `60` | Join-burst window |
 | `HELP_NUDGE_ENABLED` | `true` | Nudge unanswered help threads |
 | `HELP_NUDGE_HOURS` | `24` | Hours before the nudge |
-| `HTTP_ENABLED` | `true` | Health and announce API |
+| `SOURCES_URL` | — | Optional sources control API; enables `/digest`, `/sync`, `/queue`, `/issue` |
+| `SOURCES_ADMIN_TOKEN` | — | Bearer token for that API; required with `SOURCES_URL` |
+| `ISSUE_DEFAULT_REPO` | — | Fallback repo for `/issue` when the preset lists none |
+| `ISSUE_REDACT_PATTERNS` | — | Extra regexes for transcript redaction |
+| `HTTP_ENABLED` | `true` | Health, pulse, and announce API |
 | `HTTP_HOST` / `HTTP_PORT` | `127.0.0.1` / `8790` | Bind address |
 | `ANNOUNCE_TOKEN` | — | Bearer token; at least 24 characters |
 | `SOURCE_URL` | — | Optional source link shown by `/about` |
@@ -251,11 +264,14 @@ src/
   setup.ts          idempotent reconciler + AutoMod builder
   announce.ts       embeds, dedupe, crosspost, discussion threads
   commands.ts       slash command definitions
-  interactions.ts   command, menu, and button routing
-  moderation.ts     warnings, reports, lockdown, honeypot, join bursts
-  community.ts      help/suggestion lifecycle, nudges, stats
+  interactions.ts   command, menu, button, and modal routing
+  moderation.ts     warnings, reports, lockdown, honeypot, join bursts, welcome
+  community.ts      help/suggestion lifecycle, nudges, shipped announcements, stats
+  faq.ts            markdown FAQ parser for /faq
+  issues.ts         thread transcript, redaction, and issue drafts for /issue
+  sources-client.ts control-API client for /digest, /sync, /queue, /issue
   store.ts          SQLite state and workflow records
-  http.ts           health and announcement API
+  http.ts           health, pulse, and announcement API
   setup-cli.ts      setup/audit entry point
   doctor.ts         read-only checks
 ```

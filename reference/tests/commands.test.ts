@@ -34,4 +34,29 @@ describe('command registration', () => {
       expect(command.description?.length ?? 0).toBeGreaterThan(0)
     }
   })
+
+  test('registers /faq only when FAQ copy exists', () => {
+    expect(names()).not.toContain('faq')
+    expect(names({ faq: true })).toContain('faq')
+  })
+
+  test('registers /suggest only when a suggestions channel exists', () => {
+    expect(names()).not.toContain('suggest')
+    expect(names({ suggest: true })).toContain('suggest')
+  })
+
+  test('registers /issue with repository choices', () => {
+    expect(names()).not.toContain('issue')
+    const data = commandData({ issue: true, issueRepos: [{ name: 'App', value: 'owner/app' }] })
+    const issue = data.find((command) => command.name === 'issue')
+    const repo = issue?.options?.find((option) => option.name === 'repo') as
+      | { choices?: { name: string; value: string }[] }
+      | undefined
+    expect(repo?.choices).toEqual([{ name: 'App', value: 'owner/app' }])
+  })
+
+  test('registers sources commands only when a bridge is configured', () => {
+    expect(names()).not.toContain('digest')
+    expect(names({ sources: true })).toEqual(expect.arrayContaining(['digest', 'sync', 'queue']))
+  })
 })

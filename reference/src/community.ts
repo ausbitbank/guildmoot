@@ -1,11 +1,27 @@
-import { ChannelType, type Client, type ThreadChannel } from 'discord.js'
+import { ChannelType, EmbedBuilder, type Client, type Guild, type TextChannel, type ThreadChannel } from 'discord.js'
 import type { Config } from './config'
 import type { Logger } from './logger'
 import type { LoadedPreset } from './preset'
 import type { Stats, Store } from './store'
 import { nowIso } from './util/time'
+import { truncate } from './util/text'
 
 const SUGGESTION_STATUSES = new Set(['idea', 'planned', 'shipped', 'declined'])
+
+export interface SuggestionDraft {
+  title: string
+  problem: string
+  change: string
+  where?: string
+  audience?: string
+}
+
+function suggestionBody(draft: SuggestionDraft): string {
+  const parts = [`**Problem**\n${draft.problem.trim()}`, `**Proposed change**\n${draft.change.trim()}`]
+  if (draft.where?.trim()) parts.push(`**Where**\n${draft.where.trim()}`)
+  if (draft.audience?.trim()) parts.push(`**Who it helps**\n${draft.audience.trim()}`)
+  return truncate(parts.join('\n\n'), 1900)
+}
 
 export class CommunityService {
   constructor(
@@ -131,7 +147,7 @@ export class CommunityService {
     return nudged
   }
 
-  async setSuggestionStatus(thread: ThreadChannel, status: string, note?: string): Promise<void> {
+  async setSuggestionStatus(thread: ThreadChannel, status: string, note?: string, guild?: Guild): Promise<void> {
     const suggestionsId = this.channelId('suggestions')
     if (!suggestionsId || thread.parentId !== suggestionsId) throw new Error('Use `/suggestion` inside a suggestion thread.')
     if (!SUGGESTION_STATUSES.has(status)) throw new Error('Unknown suggestion status.')
@@ -148,6 +164,105 @@ export class CommunityService {
       ? `Status: **${status}**. ${note.trim()}`
       : `Status: **${status}**.`
     await thread.send({ content: message }).catch(() => null)
+
+    if (status === 'shipped' && guild) {
+      await this.announceShipped(guild, thread, note).catch((error: unknown) => {
+        this.log.warn(`Could not announce shipped suggestion: ${String(error)}`)
+      })
+    }
+  }
+
+  /**
+   * Creates a suggestion post from the `/suggest` modal. Forums get a thread
+   * tagged `idea`; text-only servers get a thread started from a message, so the
+   * status workflow still works.
+   */
+  async createSuggestion(guild: Guild, authorId: string, draft: SuggestionDraft): Promise<{ threadId: string; url: string }> {
+    const suggestionsId = this.channelId('suggestions')
+    if (!suggestionsId) throw new Error('This server has no suggestion channel configured.')
+    const channel = await this.client.channels.fetch(suggestionsId).catch(() => null)
+    if (!channel) throw new Error('The suggestion channel no longer exists. Run `/setup`.')
+
+    const content = suggestionBody(draft)
+    const name = truncate(draft.title.trim() || 'Suggestion', 90)
+    let thread: ThreadChannel | null = null
+
+    if (channel.type === ChannelType.GuildForum) {
+      const ideaTag = channel.availableTags.find((tag) => tag.name.toLowerCase() === 'idea')
+      thread = await channel.threads.create({
+        name,
+        message: { content, allowedMentions: { parse: [] } },
+        appliedTags: ideaTag ? [ideaTag.id] : [],
+        reason: 'Suggestion from /suggest',
+      })
+    } else if (channel.type === ChannelType.GuildText) {
+      const message = await (channel as TextChannel).send({
+        content: `**${name}**\n\n${content}`,
+        allowedMentions: { parse: [] },
+      })
+      thread = await message
+        .startThread({ name, reason: 'Suggestion from /suggest' })
+        .catch(() => null)
+    }
+
+    if (!thread) throw new Error('I could not start a suggestion thread here.')
+
+    this.store.createSuggestion({
+      threadId: thread.id,
+      channelId: suggestionsId,
+      authorId,
+      title: name,
+    })
+    this.log.info(`Created suggestion thread ${thread.id} for ${authorId}`)
+    return { threadId: thread.id, url: `https://discord.com/channels/${guild.id}/${thread.id}` }
+  }
+
+  /** Posts a shipped suggestion to the announcement channel once, with the updates ping when present. */
+  async announceShipped(guild: Guild, thread: ThreadChannel, note?: string): Promise<boolean> {
+    const announcementsId = this.channelId('announcements')
+    if (!announcementsId) return false
+    const source = 'suggestion'
+    const externalId = `${thread.id}:shipped`
+    if (this.store.wasAnnounced(source, externalId)) return false
+
+    const channel = await this.client.channels.fetch(announcementsId).catch(() => null)
+    if (!channel || (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement)) return false
+
+    const updatesRole = this.store.managed('role', 'updates')
+    const url = `https://discord.com/channels/${guild.id}/${thread.id}`
+    const embed = new EmbedBuilder()
+      .setTitle(truncate(thread.name, 250))
+      .setURL(url)
+      .setColor(0x2ea44f)
+      .setDescription(
+        truncate(
+          [note?.trim(), `Suggested and tracked in <#${this.channelId('suggestions')}>.`]
+            .filter(Boolean)
+            .join('\n\n'),
+          2000,
+        ),
+      )
+      .setTimestamp(new Date())
+
+    const message = await (channel as TextChannel).send({
+      content: updatesRole ? `<@&${updatesRole}>` : undefined,
+      embeds: [embed],
+      allowedMentions: updatesRole ? { roles: [updatesRole] } : { parse: [] },
+    })
+    if (channel.type === ChannelType.GuildAnnouncement) {
+      await message.crosspost().catch(() => null)
+    }
+    this.store.recordAnnouncement({
+      source,
+      externalId,
+      kind: 'announcement',
+      title: thread.name,
+      url,
+      channelId: channel.id,
+      messageId: message.id,
+    })
+    this.log.info(`Announced shipped suggestion ${thread.id}`)
+    return true
   }
 
   stats(days = 7): Stats {

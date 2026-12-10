@@ -55,7 +55,8 @@ export const baseCommandBuilders = [
     .addRoleOption((option) => option.setName('mention').setDescription('Optional role to ping').setRequired(false))
     .addBooleanOption((option) => option.setName('thread').setDescription('Open a discussion thread').setRequired(false)),
   new SlashCommandBuilder().setName('help').setDescription('Where to read, ask, and report'),
-  new SlashCommandBuilder().setName('rules').setDescription('Show the server rules'),  new SlashCommandBuilder()
+  new SlashCommandBuilder().setName('rules').setDescription('Show the server rules'),
+  new SlashCommandBuilder()
     .setName('report')
     .setDescription('Privately report a member or message to the moderators')
     .addUserOption((option) => option.setName('member').setDescription('The member to report').setRequired(true))
@@ -170,6 +171,16 @@ export const baseCommandBuilders = [
 export interface CommandOptions {
   /** Register `/lookup` when the preset provides a reference dataset. */
   reference?: boolean
+  /** Register `/faq` when the preset provides FAQ copy. */
+  faq?: boolean
+  /** Register `/suggest` when the preset has a suggestions channel. */
+  suggest?: boolean
+  /** Register `/issue` when the preset allow-lists repositories. */
+  issue?: boolean
+  /** Repositories offered by `/issue`, from the preset. */
+  issueRepos?: { name: string; value: string }[]
+  /** Register `/digest`, `/sync`, and `/queue` when a sources bridge is configured. */
+  sources?: boolean
 }
 
 function lookupCommand() {
@@ -187,11 +198,105 @@ function lookupCommand() {
     )
 }
 
+function faqCommand() {
+  return new SlashCommandBuilder()
+    .setName('faq')
+    .setDescription('Browse short answers to common questions')
+}
+
+function suggestCommand() {
+  return new SlashCommandBuilder()
+    .setName('suggest')
+    .setDescription('Suggest a feature or improvement')
+}
+
+function issueCommand(repos: { name: string; value: string }[]) {
+  const command = new SlashCommandBuilder()
+    .setName('issue')
+    .setDescription('Create a GitHub issue from this thread')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageThreads)
+  if (repos.length > 0) {
+    command.addStringOption((option) =>
+      option
+        .setName('repo')
+        .setDescription('Target repository')
+        .setRequired(false)
+        .addChoices(...repos.slice(0, 25).map((repo) => ({ name: repo.name.slice(0, 100), value: repo.value }))),
+    )
+  }
+  return command
+}
+
+function digestCommand() {
+  return new SlashCommandBuilder()
+    .setName('digest')
+    .setDescription('Preview or post the configured digest')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addStringOption((option) =>
+      option.setName('id').setDescription('Digest id (default: the first configured digest)').setRequired(false),
+    )
+    .addBooleanOption((option) => option.setName('preview').setDescription('Preview without posting').setRequired(false))
+    .addIntegerOption((option) =>
+      option.setName('days').setDescription('Window in days (default: the digest window)').setRequired(false).setMinValue(1).setMaxValue(30),
+    )
+}
+
+function syncCommand() {
+  return new SlashCommandBuilder()
+    .setName('sync')
+    .setDescription('Poll the configured sources now')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addStringOption((option) =>
+      option
+        .setName('source')
+        .setDescription('Which feed to poll')
+        .setRequired(false)
+        .addChoices(
+          { name: 'All sources', value: 'all' },
+          { name: 'GitHub', value: 'github' },
+          { name: 'RSS', value: 'rss' },
+          { name: 'Hive', value: 'hive' },
+          { name: 'X', value: 'x' },
+        ),
+    )
+    .addBooleanOption((option) =>
+      option.setName('backfill').setDescription('Post existing items instead of baselining').setRequired(false),
+    )
+}
+
+function queueCommand() {
+  return new SlashCommandBuilder()
+    .setName('queue')
+    .setDescription('Inspect or flush the announcement queue')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addStringOption((option) =>
+      option
+        .setName('action')
+        .setDescription('What to do')
+        .setRequired(true)
+        .addChoices(
+          { name: 'Status', value: 'status' },
+          { name: 'Flush', value: 'flush' },
+        ),
+    )
+}
+
 export function commandBuilders(options: CommandOptions = {}) {
   const commands = [...baseCommandBuilders]
-  if (options.reference) {
-    const index = commands.findIndex((command) => command.name === 'rules')
-    commands.splice(index + 1, 0, lookupCommand())
+  const rulesIndex = commands.findIndex((command) => command.name === 'rules')
+  if (options.reference) commands.splice(rulesIndex + 1, 0, lookupCommand())
+  if (options.faq) commands.splice(rulesIndex + 1, 0, faqCommand())
+  if (options.suggest) {
+    const index = commands.findIndex((command) => command.name === 'report')
+    commands.splice(index, 0, suggestCommand())
+  }
+  if (options.issue) {
+    const index = commands.findIndex((command) => command.name === 'suggestion')
+    commands.splice(index + 1, 0, issueCommand(options.issueRepos ?? []))
+  }
+  if (options.sources) {
+    const index = commands.findIndex((command) => command.name === 'stats')
+    commands.splice(index, 0, digestCommand(), syncCommand(), queueCommand())
   }
   return commands
 }
@@ -199,4 +304,3 @@ export function commandBuilders(options: CommandOptions = {}) {
 export function commandData(options: CommandOptions = {}) {
   return commandBuilders(options).map((command) => command.toJSON())
 }
-
