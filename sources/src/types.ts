@@ -2,7 +2,7 @@ export type AnnouncementKind = 'announcement' | 'release' | 'event' | 'digest'
 
 export interface BaseSource {
   id: string
-  type: 'rss' | 'github' | 'x' | 'webhook'
+  type: 'rss' | 'github' | 'x' | 'webhook' | 'hive' | 'github-ci' | 'github-webhook'
   enabled?: boolean
   channelKey?: string
   kind?: AnnouncementKind
@@ -30,6 +30,8 @@ export interface GithubSource extends BaseSource {
   labels?: string[]
   limit?: number
   tokenEnv?: string
+  /** Group a poll's commits into one post per branch. Defaults to true. */
+  groupCommits?: boolean
 }
 
 export interface XSource extends BaseSource {
@@ -48,7 +50,48 @@ export interface WebhookSource extends BaseSource {
   tokenEnv?: string
 }
 
-export type Source = RssSource | GithubSource | XSource | WebhookSource
+/** GitHub push/PR/issue/release events with HMAC signature verification. */
+export interface GithubWebhookSource extends BaseSource {
+  type: 'github-webhook'
+  path: string
+  secretEnv: string
+  repo?: string
+  events?: ('release' | 'commit' | 'pull' | 'issue')[]
+}
+
+export type HivePostType = 'devlog' | 'tour' | 'release' | 'post'
+
+export interface HiveSource extends BaseSource {
+  type: 'hive'
+  account: string
+  /** Post kinds to announce; defaults to devlog, tour and release. */
+  types?: HivePostType[]
+  limit?: number
+  api?: string
+  /** Frontend used to build post links. Defaults to https://banksia.io */
+  frontend?: string
+}
+
+export interface GithubCiSource extends BaseSource {
+  type: 'github-ci'
+  repo: string
+  branch?: string
+  tokenEnv?: string
+}
+
+export type Source =
+  | RssSource
+  | GithubSource
+  | XSource
+  | WebhookSource
+  | GithubWebhookSource
+  | HiveSource
+  | GithubCiSource
+
+export interface DigestSection {
+  name: string
+  labels: string[]
+}
 
 export interface DigestConfig {
   id: string
@@ -59,6 +102,22 @@ export interface DigestConfig {
   windowHours: number
   sources?: string[]
   maxItems?: number
+  /** `recent` summarises delivered items; `merged-pulls` queries GitHub. */
+  mode?: 'recent' | 'merged-pulls'
+  repo?: string
+  sections?: DigestSection[]
+  maxPerSection?: number
+  /** Append a community pulse fetched from the bot. */
+  includeCommunityPulse?: boolean
+}
+
+export interface AlertConfig {
+  /** Channel key for ops alerts, for example devchat. */
+  channelKey?: string
+  /** Consecutive failures before alerting. */
+  afterFailures?: number
+  /** Minimum seconds between alerts. */
+  cooldownSeconds?: number
 }
 
 export interface SourcesConfig {
@@ -73,6 +132,7 @@ export interface SourcesConfig {
     enabled: boolean
     host: string
     port: number
+    adminToken?: string
   }
   databasePath: string
   pollSeconds: number
@@ -83,6 +143,9 @@ export interface SourcesConfig {
   baselineOnFirstRun: boolean
   sources: Source[]
   digests: DigestConfig[]
+  alerts?: AlertConfig
+  /** Bearer token for control endpoints (/sync, /digest, /queue/flush, /issue, /deploy). */
+  adminToken?: string
 }
 
 export interface Announcement {

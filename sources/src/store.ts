@@ -72,6 +72,10 @@ export class Store {
       .run(key, value)
   }
 
+  delete(key: string): void {
+    this.db.query('DELETE FROM state WHERE key = ?').run(key)
+  }
+
   enqueue(item: Announcement, dueAt: string): boolean {
     const result = this.db
       .query(
@@ -115,6 +119,25 @@ export class Store {
          LIMIT ?`,
       )
       .all(now, limit) as ItemRow[]
+    return rows.map((row) => ({
+      ...(JSON.parse(row.payload) as Announcement),
+      id: row.id,
+      attempts: row.attempts,
+      dueAt: row.due_at,
+    }))
+  }
+
+  /** Pending items regardless of their scheduled time; used by an explicit flush. */
+  flushDue(limit: number): QueuedItem[] {
+    const rows = this.db
+      .query(
+        `SELECT id, payload, attempts, due_at
+         FROM items
+         WHERE sent_at IS NULL AND dead_at IS NULL
+         ORDER BY due_at ASC
+         LIMIT ?`,
+      )
+      .all(limit) as ItemRow[]
     return rows.map((row) => ({
       ...(JSON.parse(row.payload) as Announcement),
       id: row.id,

@@ -18,6 +18,11 @@
   "maxPerRun": 5,
   "maxAttempts": 5,
   "baselineOnFirstRun": true,
+  "alerts": {
+    "channelKey": "devchat",
+    "afterFailures": 3,
+    "cooldownSeconds": 3600
+  },
   "digests": [
     {
       "id": "weekly",
@@ -26,7 +31,43 @@
       "kind": "digest",
       "intervalHours": 168,
       "windowHours": 168,
-      "maxItems": 8
+      "maxItems": 8,
+      "mode": "merged-pulls",
+      "repo": "owner/name",
+      "includeCommunityPulse": true,
+      "maxPerSection": 8,
+      "sections": [
+        {
+          "name": "Features",
+          "labels": [
+            "feature",
+            "enhancement"
+          ]
+        },
+        {
+          "name": "Fixes",
+          "labels": [
+            "bug",
+            "fix"
+          ]
+        },
+        {
+          "name": "Docs",
+          "labels": [
+            "documentation",
+            "docs"
+          ]
+        },
+        {
+          "name": "Under the hood",
+          "labels": [
+            "chore",
+            "refactor",
+            "ci",
+            "dependencies"
+          ]
+        }
+      ]
     }
   ],
   "sources": [
@@ -43,11 +84,40 @@
       "id": "repository",
       "type": "github",
       "repo": "owner/name",
-      "events": ["release", "commit", "issue", "pull"],
+      "events": [
+        "release",
+        "commit",
+        "issue",
+        "pull"
+      ],
       "branch": "main",
       "channelKey": "github",
       "kind": "announcement",
-      "limit": 10
+      "limit": 10,
+      "groupCommits": true
+    },
+    {
+      "id": "repository-events",
+      "type": "github-webhook",
+      "path": "/webhooks/github",
+      "secretEnv": "GITHUB_WEBHOOK_SECRET",
+      "repo": "owner/name",
+      "events": [
+        "commit",
+        "pull",
+        "issue",
+        "release"
+      ],
+      "channelKey": "github",
+      "kind": "announcement"
+    },
+    {
+      "id": "ci",
+      "type": "github-ci",
+      "repo": "owner/name",
+      "branch": "main",
+      "channelKey": "devchat",
+      "kind": "announcement"
     },
     {
       "id": "tweets",
@@ -58,6 +128,30 @@
       "thread": true,
       "limit": 10,
       "native": true
+    },
+    {
+      "id": "hive-devlog",
+      "type": "hive",
+      "account": "example-io",
+      "types": [
+        "devlog"
+      ],
+      "channelKey": "announcements",
+      "kind": "announcement",
+      "thread": true,
+      "limit": 10
+    },
+    {
+      "id": "hive-tours",
+      "type": "hive",
+      "account": "example-io",
+      "types": [
+        "tour"
+      ],
+      "channelKey": "announcements",
+      "kind": "announcement",
+      "thread": false,
+      "limit": 10
     },
     {
       "id": "deploys",

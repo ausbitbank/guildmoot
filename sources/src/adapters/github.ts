@@ -53,6 +53,11 @@ function labelsMatch(source: GithubSource, labels: { name: string }[]): boolean 
   return labels.some((label) => wanted.has(label.name.toLowerCase()))
 }
 
+/** GitHub App and bot accounts end in `[bot]`; they are usually noise in a feed. */
+function isBotLogin(login: string | undefined): boolean {
+  return Boolean(login && /\[bot\]$/i.test(login))
+}
+
 function common(source: GithubSource) {
   return {
     source: source.id,
@@ -91,8 +96,35 @@ export function mapCommit(source: GithubSource, commit: GhCommit): Announcement 
   }
 }
 
+/**
+ * Groups a poll's commits into one post per branch. The newest SHA is the
+ * dedupe key, so a poll with no new commits is skipped and a poll with new work
+ * posts once instead of once per commit.
+ */
+export function groupCommits(source: GithubSource, commits: GhCommit[]): Announcement | null {
+  const usable = commits.filter((commit) => !isBotLogin(commit.author?.login))
+  if (usable.length === 0) return null
+  const branch = source.branch ?? 'main'
+  const newest = usable[0]!
+  const shown = usable.slice(0, 10)
+  const lines = shown.map((commit) => {
+    const author = commit.author?.login ?? commit.commit.author?.name ?? 'unknown'
+    return `[\`${commit.sha.slice(0, 7)}\`](${commit.html_url}) ${firstLine(commit.commit.message ?? '', 100)} — ${author}`
+  })
+  if (usable.length > shown.length) lines.push(`_and ${usable.length - shown.length} more…_`)
+  return {
+    ...common(source),
+    externalId: `commits:${branch}:${newest.sha}`,
+    title: truncate(`${branch}: ${usable.length} commit${usable.length === 1 ? '' : 's'}`, 250),
+    summary: truncate(lines.join('\n'), 1800),
+    url: `https://github.com/${source.repo}/commits/${encodeURIComponent(branch)}`,
+    publishedAt: newest.commit.author?.date,
+  }
+}
+
 export function mapIssue(source: GithubSource, issue: GhIssue): Announcement | null {
   if (issue.pull_request) return null
+  if (isBotLogin(issue.user?.login)) return null
   if (!labelsMatch(source, issue.labels)) return null
   const labels = issue.labels.map((label) => label.name).join(', ')
   const summary = [issue.body?.trim(), `State: ${issue.state}${labels ? ` · Labels: ${labels}` : ''}`]
@@ -109,6 +141,7 @@ export function mapIssue(source: GithubSource, issue: GhIssue): Announcement | n
 }
 
 export function mapPull(source: GithubSource, pull: GhPull): Announcement | null {
+  if (isBotLogin(pull.user?.login)) return null
   if (!labelsMatch(source, pull.labels)) return null
   const state = pull.merged_at ? 'merged' : pull.state
   const labels = pull.labels.map((label) => label.name).join(', ')
@@ -164,7 +197,14 @@ export async function fetchGithub(
       token,
       fetchImpl,
     )
-    for (const commit of commits) out.push(mapCommit(source, commit))
+    if (source.groupCommits === false) {
+      for (const commit of commits) {
+        if (!isBotLogin(commit.author?.login)) out.push(mapCommit(source, commit))
+      }
+    } else {
+      const grouped = groupCommits(source, commits)
+      if (grouped) out.push(grouped)
+    }
   }
 
   if (source.events.includes('issue')) {

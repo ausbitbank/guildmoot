@@ -1,6 +1,6 @@
 {
   "name": "guildmoot-sources",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "Dynamic content bridge for Guildmoot: RSS/Atom, GitHub, and webhooks with dedupe and queueing.",
@@ -12,6 +12,10 @@
     "start": "bun src/index.ts",
     "dev": "bun --watch src/index.ts",
     "backfill": "bun src/backfill.ts",
+    "digest": "bun src/digest-cli.ts",
+    "sync": "bun src/sync-cli.ts",
+    "queue:flush": "bun src/queue-flush-cli.ts",
+    "notify:deploy": "bun src/notify-deploy-cli.ts",
     "backup": "bun src/backup.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",

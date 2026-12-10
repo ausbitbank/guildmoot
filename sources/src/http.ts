@@ -1,8 +1,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
+import type { DigestService } from './digest'
+import { buildDeployAnnouncement, type DeployInput } from './deploy'
+import { allowedRepos, createIssue, type IssueRequest } from './issues'
 import type { Logger } from './logger'
 import type { Queue } from './queue'
 import type { Store } from './store'
-import type { AnnouncementKind, SourcesConfig, WebhookSource } from './types'
+import type { AnnouncementKind, GithubWebhookSource, SourcesConfig, WebhookSource } from './types'
+import { mapGithubWebhook, verifySignature } from './webhook-github'
 
 export interface HttpContext {
   config: SourcesConfig
@@ -10,6 +14,9 @@ export interface HttpContext {
   queue: Queue
   log: Logger
   startedAt: number
+  digests?: DigestService
+  sync?: (input: { source?: string; backfill?: boolean }) => Promise<unknown>
+  flush?: (limit?: number) => Promise<{ delivered: number; failed: number }>
 }
 
 const KINDS = new Set<AnnouncementKind>(['announcement', 'release', 'event', 'digest'])
@@ -33,10 +40,30 @@ function authorized(request: Request, token: string): boolean {
   return scheme?.toLowerCase() === 'bearer' && Boolean(value) && safeEqual(value!, token)
 }
 
+async function readJson(request: Request): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; response: Response }> {
+  const length = Number.parseInt(request.headers.get('content-length') ?? '0', 10)
+  if (Number.isFinite(length) && length > 128_000) return { ok: false, response: json(413, { error: 'body too large' }) }
+  try {
+    return { ok: true, body: (await request.json()) as Record<string, unknown> }
+  } catch {
+    return { ok: false, response: json(400, { error: 'invalid JSON' }) }
+  }
+}
+
 export function startHttp(ctx: HttpContext) {
   const webhooks = new Map<string, WebhookSource>()
+  const githubWebhooks = new Map<string, GithubWebhookSource>()
   for (const source of ctx.config.sources) {
-    if (source.type === 'webhook' && source.enabled !== false) webhooks.set(source.path, source)
+    if (source.enabled === false) continue
+    if (source.type === 'webhook') webhooks.set(source.path, source)
+    if (source.type === 'github-webhook') githubWebhooks.set(source.path, source)
+  }
+  const adminToken = ctx.config.adminToken
+
+  function requireAdmin(request: Request): Response | undefined {
+    if (!adminToken) return json(503, { error: 'control endpoints are disabled: set ADMIN_TOKEN' })
+    if (!authorized(request, adminToken)) return json(401, { error: 'unauthorized' })
+    return undefined
   }
 
   const server = Bun.serve({
@@ -54,70 +81,168 @@ export function startHttp(ctx: HttpContext) {
           queue: ctx.queue.counts(),
           lastPollAt: ctx.store.get('poll.lastAt'),
           lastDeliveryAt: ctx.store.get('delivery.lastAt'),
+          lastError: ctx.store.get('poll.lastError'),
         })
       }
 
-      const source = webhooks.get(url.pathname)
-      if (!source) return json(404, { error: 'not found' })
-      if (request.method !== 'POST') return json(405, { error: 'method not allowed' })
-
-      const token = source.tokenEnv ? process.env[source.tokenEnv] : undefined
-      if (!token || !authorized(request, token)) return json(401, { error: 'unauthorized' })
-
-      const length = Number.parseInt(request.headers.get('content-length') ?? '0', 10)
-      if (Number.isFinite(length) && length > 64_000) return json(413, { error: 'body too large' })
-
-      let body: Record<string, unknown>
-      try {
-        body = (await request.json()) as Record<string, unknown>
-      } catch {
-        return json(400, { error: 'invalid JSON' })
-      }
-
-      const title = typeof body.title === 'string' ? body.title.trim() : ''
-      const summary = typeof body.summary === 'string' ? body.summary.trim() : ''
-      if (!title || title.length > 250) return json(400, { error: 'title must be 1-250 characters' })
-      if (!summary || summary.length > 2000) return json(400, { error: 'summary must be 1-2000 characters' })
-      if (body.kind !== undefined && !KINDS.has(body.kind as AnnouncementKind)) return json(400, { error: 'invalid kind' })
-      if (body.channelKey !== undefined && (typeof body.channelKey !== 'string' || !/^[a-z0-9-]+$/.test(body.channelKey))) {
-        return json(400, { error: 'invalid channelKey' })
-      }
-      if (body.roleKey !== undefined && (typeof body.roleKey !== 'string' || !/^[a-z0-9-]+$/.test(body.roleKey))) {
-        return json(400, { error: 'invalid roleKey' })
-      }
-      if (body.native !== undefined && typeof body.native !== 'boolean') {
-        return json(400, { error: 'native must be a boolean' })
-      }
-      for (const field of ['url', 'image'] as const) {
-        if (body[field] === undefined) continue
-        if (typeof body[field] !== 'string' || !/^https?:\/\//.test(body[field] as string)) {
-          return json(400, { error: `${field} must be an absolute http(s) URL` })
+      // GitHub webhooks: HMAC verified, delivery-ID deduplicated. -----------
+      const github = githubWebhooks.get(url.pathname)
+      if (github) {
+        if (request.method !== 'POST') return json(405, { error: 'method not allowed' })
+        const secret = process.env[github.secretEnv]
+        if (!secret) return json(503, { error: `webhook secret ${github.secretEnv} is not set` })
+        const raw = await request.text()
+        const signature = request.headers.get('x-hub-signature-256')
+        if (!verifySignature(raw, secret, signature)) return json(401, { error: 'bad signature' })
+        const event = request.headers.get('x-github-event') ?? ''
+        const delivery = request.headers.get('x-github-delivery') ?? ''
+        if (!delivery) return json(400, { error: 'missing X-GitHub-Delivery' })
+        let payload: unknown
+        try {
+          payload = JSON.parse(raw)
+        } catch {
+          return json(400, { error: 'invalid JSON' })
         }
+        const result = mapGithubWebhook(github, event, delivery, payload)
+        if (result.ignored) {
+          return new Response(null, { status: 204 })
+        }
+        let queued = 0
+        for (const item of result.items) if (ctx.queue.enqueue(item).queued) queued += 1
+        ctx.log.info(`GitHub webhook ${github.id}: ${queued} queued from ${event}`)
+        return json(202, { queued })
       }
 
-      const externalId =
-        (typeof body.externalId === 'string' && body.externalId.trim()) ||
-        request.headers.get('idempotency-key') ||
-        createHash('sha256').update(JSON.stringify(body)).digest('hex')
+      // Generic webhooks (bearer token per source). -----------------------
+      const source = webhooks.get(url.pathname)
+      if (source) {
+        if (request.method !== 'POST') return json(405, { error: 'method not allowed' })
+        const token = source.tokenEnv ? process.env[source.tokenEnv] : undefined
+        if (!token || !authorized(request, token)) return json(401, { error: 'unauthorized' })
+        const parsed = await readJson(request)
+        if (!parsed.ok) return parsed.response
+        const body = parsed.body
 
-      const item = {
-        source: source.id,
-        externalId,
-        title,
-        summary,
-        url: typeof body.url === 'string' ? body.url : undefined,
-        image: typeof body.image === 'string' ? body.image : undefined,
-        kind: (body.kind as AnnouncementKind | undefined) ?? source.kind,
-        channelKey: typeof body.channelKey === 'string' ? body.channelKey : source.channelKey,
-        thread: typeof body.thread === 'boolean' ? body.thread : source.thread,
-        roleKey: typeof body.roleKey === 'string' ? body.roleKey : source.roleKey,
-        native: typeof body.native === 'boolean' ? body.native : source.native,
-        publishedAt: new Date().toISOString(),
+        const title = typeof body.title === 'string' ? body.title.trim() : ''
+        const summary = typeof body.summary === 'string' ? body.summary.trim() : ''
+        if (!title || title.length > 250) return json(400, { error: 'title must be 1-250 characters' })
+        if (!summary || summary.length > 2000) return json(400, { error: 'summary must be 1-2000 characters' })
+        if (body.kind !== undefined && !KINDS.has(body.kind as AnnouncementKind)) return json(400, { error: 'invalid kind' })
+        if (body.channelKey !== undefined && (typeof body.channelKey !== 'string' || !/^[a-z0-9-]+$/.test(body.channelKey))) {
+          return json(400, { error: 'invalid channelKey' })
+        }
+        if (body.roleKey !== undefined && (typeof body.roleKey !== 'string' || !/^[a-z0-9-]+$/.test(body.roleKey))) {
+          return json(400, { error: 'invalid roleKey' })
+        }
+        if (body.native !== undefined && typeof body.native !== 'boolean') {
+          return json(400, { error: 'native must be a boolean' })
+        }
+        for (const field of ['url', 'image'] as const) {
+          if (body[field] === undefined) continue
+          if (typeof body[field] !== 'string' || !/^https?:\/\//.test(body[field] as string)) {
+            return json(400, { error: `${field} must be an absolute http(s) URL` })
+          }
+        }
+
+        const externalId =
+          (typeof body.externalId === 'string' && body.externalId.trim()) ||
+          request.headers.get('idempotency-key') ||
+          createHash('sha256').update(JSON.stringify(body)).digest('hex')
+
+        const item = {
+          source: source.id,
+          externalId,
+          title,
+          summary,
+          url: typeof body.url === 'string' ? body.url : undefined,
+          image: typeof body.image === 'string' ? body.image : undefined,
+          kind: (body.kind as AnnouncementKind | undefined) ?? source.kind,
+          channelKey: typeof body.channelKey === 'string' ? body.channelKey : source.channelKey,
+          thread: typeof body.thread === 'boolean' ? body.thread : source.thread,
+          roleKey: typeof body.roleKey === 'string' ? body.roleKey : source.roleKey,
+          native: typeof body.native === 'boolean' ? body.native : source.native,
+          publishedAt: new Date().toISOString(),
+        }
+
+        const result = ctx.queue.enqueue(item)
+        ctx.log.info(`Webhook ${source.id}: ${result.queued ? 'queued' : 'duplicate'} ${title}`)
+        return json(result.queued ? 202 : 200, result)
       }
 
-      const result = ctx.queue.enqueue(item)
-      ctx.log.info(`Webhook ${source.id}: ${result.queued ? 'queued' : 'duplicate'} ${title}`)
-      return json(result.queued ? 202 : 200, result)
+      // Admin control endpoints. -----------------------------------------
+      const control = ['/sync', '/queue/flush', '/digest', '/issue', '/deploy'].includes(url.pathname)
+      if (control) {
+        const denied = requireAdmin(request)
+        if (denied) return denied
+        if (request.method !== 'POST') return json(405, { error: 'method not allowed' })
+      }
+
+      if (url.pathname === '/sync') {
+        const parsed = await readJson(request)
+        if (!parsed.ok) return parsed.response
+        if (!ctx.sync) return json(503, { error: 'sync is not available' })
+        const source = typeof parsed.body.source === 'string' ? parsed.body.source : 'all'
+        const result = await ctx.sync({ source, backfill: parsed.body.backfill === true })
+        return json(200, { ok: true, summary: `polled ${source}`, result })
+      }
+
+      if (url.pathname === '/queue/flush') {
+        const parsed = await readJson(request)
+        if (!parsed.ok) return parsed.response
+        if (!ctx.flush) return json(503, { error: 'flush is not available' })
+        const limitRaw = Number(parsed.body.limit ?? 25)
+        const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 50 ? limitRaw : 25
+        const result = await ctx.flush(limit)
+        return json(200, { ok: true, summary: `delivered ${result.delivered}`, ...result })
+      }
+
+      if (url.pathname === '/digest') {
+        const parsed = await readJson(request)
+        if (!parsed.ok) return parsed.response
+        if (!ctx.digests) return json(503, { error: 'no digests are configured' })
+        const digest = ctx.digests.digestById(typeof parsed.body.id === 'string' ? parsed.body.id : undefined)
+        if (!digest) return json(404, { error: 'unknown digest id' })
+        const daysRaw = Number(parsed.body.days)
+        const days = Number.isInteger(daysRaw) && daysRaw >= 1 && daysRaw <= 30 ? daysRaw : undefined
+        if (parsed.body.preview === true) {
+          const rendered = await ctx.digests.render(digest, { days })
+          return json(200, { ok: true, preview: true, id: digest.id, count: rendered.count, summary: rendered.summary })
+        }
+        const result = await ctx.digests.post(digest, { days })
+        return json(200, { ok: true, id: digest.id, posted: result.posted, count: result.count, summary: result.summary })
+      }
+
+      if (url.pathname === '/issue') {
+        const parsed = await readJson(request)
+        if (!parsed.ok) return parsed.response
+        const input: IssueRequest = {
+          repo: String(parsed.body.repo ?? ''),
+          title: String(parsed.body.title ?? ''),
+          body: String(parsed.body.body ?? ''),
+          labels: Array.isArray(parsed.body.labels) ? parsed.body.labels.map(String) : undefined,
+          externalId: typeof parsed.body.externalId === 'string' ? parsed.body.externalId : undefined,
+        }
+        const result = await createIssue(input, {
+          token: process.env.GITHUB_ISSUE_TOKEN,
+          allow: allowedRepos(process.env.ISSUE_REPOS),
+        })
+        return json(result.ok ? 201 : 400, result)
+      }
+
+      if (url.pathname === '/deploy') {
+        const parsed = await readJson(request)
+        if (!parsed.ok) return parsed.response
+        const deploy = parsed.body as DeployInput
+        const announcement = buildDeployAnnouncement(deploy, ctx.store, {
+          repo: process.env.DEPLOY_REPO,
+          channelKey: typeof deploy.channelKey === 'string' ? deploy.channelKey : undefined,
+        })
+        if (!announcement) return json(400, { error: 'deploy needs a repo and a commit' })
+        const result = ctx.queue.enqueue(announcement)
+        return json(result.queued ? 202 : 200, { ok: true, queued: result.queued, dueAt: result.dueAt })
+      }
+
+      return json(404, { error: 'not found' })
     },
   })
 

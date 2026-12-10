@@ -139,10 +139,76 @@ feeds, podcasts, Substack, Ghost, and most CMS feeds.
 
 - `events` is any combination of `release`, `commit`, `issue`, and `pull`.
 - `labels` filters issues and pulls by label.
+- `groupCommits` (default `true`) posts one message per branch per poll instead
+  of one per commit. Set it to `false` for a per-commit feed.
+- Bot accounts (logins ending in `[bot]`) are ignored.
 - Public repositories work without a token at a lower rate limit. Set
   `GITHUB_TOKEN` for normal use.
-- The first poll will enqueue the current items. Use a test channel first or
-  start the bot with a fresh database if that is too noisy.
+- The first poll baselines existing items. Change `baselineOnFirstRun` or use
+  `bun run backfill` to post the current items.
+
+### GitHub webhook
+
+```json
+{
+  "id": "repository-events",
+  "type": "github-webhook",
+  "path": "/webhooks/github",
+  "secretEnv": "GITHUB_WEBHOOK_SECRET",
+  "repo": "owner/name",
+  "events": ["commit", "pull", "issue", "release"],
+  "channelKey": "github",
+  "kind": "announcement"
+}
+```
+
+- Verifies `X-Hub-Signature-256` over the raw body before parsing.
+- Deduplicates by `X-GitHub-Delivery`, so a retry is not a second post.
+- Bot senders are ignored. Unknown events return 204.
+- Use it instead of, or alongside, polling.
+
+### GitHub Actions (CI)
+
+```json
+{
+  "id": "ci",
+  "type": "github-ci",
+  "repo": "owner/name",
+  "branch": "main",
+  "channelKey": "devchat",
+  "kind": "announcement"
+}
+```
+
+- Alerts on completed runs with `failure`, `timed_out`, `action_required`, or
+  `startup_failure`.
+- Dedupes by run ID. The first poll baselines existing failures.
+- Needs a read token (`GITHUB_TOKEN`) for private repositories.
+
+### Hive
+
+```json
+{
+  "id": "hive-devlog",
+  "type": "hive",
+  "account": "example-io",
+  "types": ["devlog"],
+  "channelKey": "devlog",
+  "kind": "announcement",
+  "thread": true,
+  "limit": 10
+}
+```
+
+- Reads `bridge.get_account_posts` from the public Hive API; no key is needed
+  and nothing is signed.
+- Classifies posts by tag: `devlog-*`, `tour-*`/`feature-tour`, and
+  `launch-*`/`release`, with a title fallback for feature tours.
+- `types` defaults to `devlog`, `tour`, and `release`.
+- Post links default to `https://banksia.io/@author/permlink`; set `frontend`
+  per source to point somewhere else.
+- Use two sources with different `types` and `channelKey` values to split
+  devlogs and tours into separate channels.
 
 ### X / Twitter
 
@@ -208,7 +274,9 @@ webhooks, and anything that can send a POST.
 
 ## Digests
 
-A digest groups recently sent items into one post:
+A digest groups recent activity into one post. There are two modes.
+
+`recent` summarises items the bridge already delivered:
 
 ```json
 {
@@ -227,12 +295,38 @@ A digest groups recently sent items into one post:
 }
 ```
 
+`merged-pulls` queries GitHub for merged pull requests and groups them by label:
+
+```json
+{
+  "id": "weekly",
+  "title": "Weekly update",
+  "channelKey": "announcements",
+  "kind": "digest",
+  "intervalHours": 168,
+  "windowHours": 168,
+  "mode": "merged-pulls",
+  "repo": "owner/name",
+  "includeCommunityPulse": true,
+  "maxPerSection": 8,
+  "sections": [
+    { "name": "Features", "labels": ["feature", "enhancement"] },
+    { "name": "Fixes", "labels": ["bug", "fix"] }
+  ]
+}
+```
+
 - The first run is immediate; later runs wait `intervalHours`.
-- It reads items sent in the last `windowHours`.
-- `sources` limits the digest to specific source IDs.
+- `sources` limits a `recent` digest to specific source IDs.
+- `merged-pulls` lists contributors (up to 20) and puts unmatched PRs in
+  "Other".
+- `includeCommunityPulse` fetches `GET /pulse` from the bot and appends joins,
+  help, suggestions, reports, and warnings. It is aggregate only.
 - An empty window records the run and posts nothing.
-- The digest is queued like any other announcement, so it respects the minimum
-  gap and retry policy.
+- Preview or post by hand with `/digest` in Discord or
+  `bun run digest -- --id=weekly --preview`.
+- Search is rate-limited. A failure is logged and retried on the next run, not
+  posted twice.
 
 ## Backfilling an existing feed
 
@@ -265,7 +359,7 @@ bun run start
 
 | Preset | Useful keys |
 | --- | --- |
-| `oss-project` | `announcements`, `releases`, `devlog`, `tours`, `github`, `devchat` |
+| `oss-project` | `announcements`, `releases`, `github`, `devchat`, `showcase`, `bot` |
 | `creator-community` | `announcements`, `newcontent`, `schedule`, `clips` |
 | `gaming-community` | `announcements`, `events`, `clips`, `lfg` |
 | `token-community` | `announcements`, `changelog`, `events`, `security` |
@@ -316,11 +410,74 @@ Restore:
 
 Test a restore into a scratch directory before you need it.
 
+## Control API
+
+Set `ADMIN_TOKEN` to enable the endpoints used by the bot's staff commands and
+the operator CLIs. The bot uses `SOURCES_ADMIN_TOKEN` with the same value.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/sync` | Poll now: `{"source":"all","backfill":false}` |
+| `POST` | `/queue/flush` | Deliver pending items: `{"limit":25}` |
+| `POST` | `/digest` | `{"id":"weekly","preview":true,"days":7}` |
+| `POST` | `/issue` | `{"repo":"owner/name","title":"…","body":"…","labels":[]}` |
+| `POST` | `/deploy` | `{"repo":"owner/name","commit":"sha","previous":"sha"}` |
+
+All require `Authorization: Bearer $ADMIN_TOKEN`. A missing token returns 503 so
+this surface cannot be enabled by accident.
+
+```bash
+bun run sync -- --source=github
+bun run digest -- --id=weekly --preview
+bun run queue:flush -- --limit=10
+bun run notify:deploy -- --commit="$GIT_SHA"
+```
+
+## Deploy notifications
+
+`POST /deploy` posts a commit-linked notice. The first success for a repo
+records a baseline; the next one links a GitHub compare view.
+
+```json
+{ "repo": "owner/name", "commit": "abc1234", "status": "success" }
+```
+
+Set `DEPLOY_REPO` to default the repository. Failed deploys are announced but do
+not move the baseline. Deduplication is by `repo` and `commit`.
+
+## Thread-to-issue
+
+`POST /issue` creates a GitHub issue with `GITHUB_ISSUE_TOKEN` (Issues write
+scope). The bot redacts the transcript before sending it; the bridge re-checks
+the repository allow-list.
+
+```json
+{ "repo": "owner/name", "title": "Bug", "body": "…", "labels": ["enhancement"] }
+```
+
+Set `ISSUE_REPOS` to a comma-separated allow-list to reject anything else. Without
+a token the endpoint explains the missing scope; the bot then offers a
+prefilled `issues/new` link.
+
+## Failure alerts
+
+```json
+{
+  "alerts": { "channelKey": "devchat", "afterFailures": 3, "cooldownSeconds": 3600 }
+}
+```
+
+After the configured number of consecutive poll or delivery failures, one alert
+is queued to the channel. It is subject to the same dedupe and retry policy as
+any announcement, and it checks `/status` for the last error.
+
 ## Security
 
 - No Discord token in this service.
 - The bot's announce token is a bearer secret; keep it in `.env`.
 - Webhooks require a per-source bearer token.
+- GitHub webhooks are verified with HMAC-SHA256 over the raw body.
+- Write credentials (`GITHUB_ISSUE_TOKEN`, deploy hooks) live only here.
 - Bind the HTTP server to loopback unless a reverse proxy terminates TLS.
 - Do not commit `sources.json` if it contains private feeds or IDs; it is
   gitignored by default.
@@ -332,12 +489,14 @@ Test a restore into a scratch directory before you need it.
 bun run check
 ```
 
-This covers RSS/Atom parsing, GitHub formatting and filters, config validation,
-queue spacing/dedupe/backoff, and delivery classification.
+This covers RSS/Atom parsing, GitHub formatting and filters, Hive classification,
+CI failure detection, webhook signatures, deploy baselines, digest grouping,
+config validation, queue spacing/dedupe/backoff, and delivery classification.
 
 ## Known limits
 
-- GitHub is polled, not consumed as a webhook.
+- GitHub polling can be replaced or supplemented by the webhook, but the two are
+  separate sources with separate dedupe keys.
 - RSS is parsed, not scraped; paywalled or JS-only pages are out of scope.
 - No per-source schedules yet; one poll interval applies to all.
 - SQLite is enough for one deployment.

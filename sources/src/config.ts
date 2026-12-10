@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import type { AnnouncementKind, DigestConfig, Source, SourcesConfig } from './types'
+import type { AnnouncementKind, DigestConfig, DigestSection, Source, SourcesConfig } from './types'
 
 export class ConfigError extends Error {
   readonly problems: string[]
@@ -16,6 +16,16 @@ type Env = Record<string, string | undefined>
 
 const KINDS = new Set<AnnouncementKind>(['announcement', 'release', 'event', 'digest'])
 const GITHUB_EVENTS = new Set(['release', 'commit', 'issue', 'pull'])
+const SOURCE_TYPES = new Set([
+  'rss',
+  'github',
+  'x',
+  'webhook',
+  'hive',
+  'github-ci',
+  'github-webhook',
+])
+const HIVE_TYPES = new Set(['devlog', 'tour', 'release', 'post'])
 
 function substitute(value: unknown, env: Env): unknown {
   if (typeof value === 'string') {
@@ -85,7 +95,7 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
   const sources = Array.isArray(data.sources) ? data.sources : []
   if (sources.length === 0) problems.push('sources must be a non-empty array')
   const ids = new Set<string>()
-  const paths = new Set<string>(['/health'])
+  const paths = new Set<string>(['/health', '/sync', '/queue/flush', '/digest', '/issue', '/deploy'])
 
   for (const [index, entry] of sources.entries()) {
     const pathName = `sources[${index}]`
@@ -99,8 +109,8 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
     ids.add(id)
 
     const type = entry.type
-    if (type !== 'rss' && type !== 'github' && type !== 'x' && type !== 'webhook') {
-      problems.push(`${pathName}.type must be rss, github, x, or webhook`)
+    if (!SOURCE_TYPES.has(String(type))) {
+      problems.push(`${pathName}.type must be rss, github, x, webhook, hive, github-ci, or github-webhook`)
       continue
     }
     if (entry.channelKey !== undefined && !/^[a-z0-9-]+$/.test(String(entry.channelKey))) {
@@ -144,6 +154,9 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
       }
       if (entry.branch !== undefined && typeof entry.branch !== 'string') problems.push(`${pathName}.branch must be a string`)
       if (entry.labels !== undefined && !Array.isArray(entry.labels)) problems.push(`${pathName}.labels must be an array`)
+      if (entry.groupCommits !== undefined && typeof entry.groupCommits !== 'boolean') {
+        problems.push(`${pathName}.groupCommits must be a boolean`)
+      }
     }
 
     if (type === 'x') {
@@ -170,6 +183,57 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
       } else if (!env[entry.tokenEnv]) {
         problems.push(`${pathName}.tokenEnv "${entry.tokenEnv}" is empty`)
       }
+    }
+
+    if (type === 'github-webhook') {
+      if (typeof entry.path !== 'string' || !entry.path.startsWith('/')) {
+        problems.push(`${pathName}.path must start with /`)
+      } else if (paths.has(entry.path)) {
+        problems.push(`${pathName}.path duplicates "${entry.path}"`)
+      } else {
+        paths.add(entry.path)
+      }
+      if (typeof entry.secretEnv !== 'string' || !entry.secretEnv) {
+        problems.push(`${pathName}.secretEnv is required so the signature can be verified`)
+      } else if (!env[entry.secretEnv]) {
+        problems.push(`${pathName}.secretEnv "${entry.secretEnv}" is empty`)
+      }
+      if (entry.repo !== undefined && (typeof entry.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(entry.repo))) {
+        problems.push(`${pathName}.repo must look like owner/name`)
+      }
+      if (entry.events !== undefined) {
+        if (!Array.isArray(entry.events)) problems.push(`${pathName}.events must be an array`)
+        else {
+          for (const event of entry.events) {
+            if (!GITHUB_EVENTS.has(String(event))) problems.push(`${pathName}.events contains "${event}"`)
+          }
+        }
+      }
+    }
+
+    if (type === 'hive') {
+      if (typeof entry.account !== 'string' || !/^[a-z0-9.-]{1,40}$/i.test(entry.account)) {
+        problems.push(`${pathName}.account must be a Hive username`)
+      }
+      if (entry.types !== undefined) {
+        if (!Array.isArray(entry.types) || entry.types.length === 0) {
+          problems.push(`${pathName}.types must be a non-empty array`)
+        } else {
+          for (const kind of entry.types) {
+            if (!HIVE_TYPES.has(String(kind))) problems.push(`${pathName}.types contains "${kind}"`)
+          }
+        }
+      }
+      if (entry.api !== undefined) assertUrl(problems, `${pathName}.api`, entry.api)
+      if (entry.frontend !== undefined) assertUrl(problems, `${pathName}.frontend`, entry.frontend)
+      if (entry.limit !== undefined) int(entry.limit, `${pathName}.limit`, problems, 10, 1, 50)
+    }
+
+    if (type === 'github-ci') {
+      if (typeof entry.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(entry.repo)) {
+        problems.push(`${pathName}.repo must look like owner/name`)
+      }
+      if (entry.branch !== undefined && typeof entry.branch !== 'string') problems.push(`${pathName}.branch must be a string`)
     }
   }
 
@@ -207,6 +271,41 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
             if (!ids.has(String(sourceId))) problems.push(`${pathName}.sources references unknown source "${sourceId}"`)
           }
         }
+        const mode = entry.mode === undefined ? 'recent' : entry.mode
+        if (mode !== 'recent' && mode !== 'merged-pulls') {
+          problems.push(`${pathName}.mode must be recent or merged-pulls`)
+        }
+        if (mode === 'merged-pulls' && (typeof entry.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(entry.repo))) {
+          problems.push(`${pathName}.repo must look like owner/name for merged-pulls digests`)
+        }
+        if (entry.includeCommunityPulse !== undefined && typeof entry.includeCommunityPulse !== 'boolean') {
+          problems.push(`${pathName}.includeCommunityPulse must be a boolean`)
+        }
+        const sections: DigestSection[] = []
+        if (entry.sections !== undefined) {
+          if (!Array.isArray(entry.sections)) {
+            problems.push(`${pathName}.sections must be an array`)
+          } else {
+            for (const [sectionIndex, section] of entry.sections.entries()) {
+              const sectionPath = `${pathName}.sections[${sectionIndex}]`
+              if (!isObject(section)) {
+                problems.push(`${sectionPath} must be an object`)
+                continue
+              }
+              if (typeof section.name !== 'string' || section.name.length < 1 || section.name.length > 60) {
+                problems.push(`${sectionPath}.name must be 1-60 characters`)
+              }
+              if (!Array.isArray(section.labels) || section.labels.length === 0) {
+                problems.push(`${sectionPath}.labels must be a non-empty array`)
+              } else {
+                sections.push({
+                  name: String(section.name ?? ''),
+                  labels: section.labels.map((label: unknown) => String(label).toLowerCase()),
+                })
+              }
+            }
+          }
+        }
         digests.push({
           id,
           title: String(entry.title ?? ''),
@@ -216,10 +315,28 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
           windowHours,
           sources: Array.isArray(entry.sources) ? entry.sources.map(String) : undefined,
           maxItems,
+          mode: mode as 'recent' | 'merged-pulls',
+          repo: typeof entry.repo === 'string' ? entry.repo : undefined,
+          sections: sections.length > 0 ? sections : undefined,
+          maxPerSection: int(entry.maxPerSection, `${pathName}.maxPerSection`, problems, 8, 1, 20),
+          includeCommunityPulse: entry.includeCommunityPulse === true,
         })
       }
     }
   }
+
+  const alertsRaw = isObject(data.alerts) ? data.alerts : {}
+  const alerts = {
+    channelKey: typeof alertsRaw.channelKey === 'string' ? alertsRaw.channelKey : undefined,
+    afterFailures: int(alertsRaw.afterFailures, 'alerts.afterFailures', problems, 3, 1, 20),
+    cooldownSeconds: int(alertsRaw.cooldownSeconds, 'alerts.cooldownSeconds', problems, 3600, 60, 86_400),
+  }
+  const adminToken = (typeof http.adminToken === 'string' ? http.adminToken : undefined) ?? env.ADMIN_TOKEN
+  const pollSeconds = int(data.pollSeconds, 'pollSeconds', problems, 300, 30, 86_400)
+  const drainSeconds = int(data.drainSeconds, 'drainSeconds', problems, 30, 5, 300)
+  const minGapSeconds = int(data.minGapSeconds, 'minGapSeconds', problems, 600, 0, 86_400)
+  const maxPerRun = int(data.maxPerRun, 'maxPerRun', problems, 5, 1, 50)
+  const maxAttempts = int(data.maxAttempts, 'maxAttempts', problems, 5, 1, 10)
 
   if (problems.length > 0) throw new ConfigError(problems)
 
@@ -233,14 +350,16 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
     },
     http: httpConfig,
     databasePath: typeof data.databasePath === 'string' ? data.databasePath : env.SOURCES_DATABASE ?? './data/sources.sqlite',
-    pollSeconds: int(data.pollSeconds, 'pollSeconds', problems, 300, 30, 86_400),
-    drainSeconds: int(data.drainSeconds, 'drainSeconds', problems, 30, 5, 300),
-    minGapSeconds: int(data.minGapSeconds, 'minGapSeconds', problems, 600, 0, 86_400),
-    maxPerRun: int(data.maxPerRun, 'maxPerRun', problems, 5, 1, 50),
-    maxAttempts: int(data.maxAttempts, 'maxAttempts', problems, 5, 1, 10),
+    pollSeconds,
+    drainSeconds,
+    minGapSeconds,
+    maxPerRun,
+    maxAttempts,
     baselineOnFirstRun: data.baselineOnFirstRun === undefined ? true : data.baselineOnFirstRun === true,
     sources: sources as Source[],
     digests,
+    alerts,
+    adminToken,
   }
 
   // Normalise per-source defaults.

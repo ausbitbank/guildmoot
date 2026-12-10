@@ -33,6 +33,11 @@ export class Queue {
     return this.store.due(now.toISOString(), limit)
   }
 
+  /** Ignores the minimum post gap for a deliberate flush. */
+  flush(limit: number): QueuedItem[] {
+    return this.store.flushDue(limit)
+  }
+
   markSent(item: QueuedItem): void {
     this.store.markSent(item.id)
   }

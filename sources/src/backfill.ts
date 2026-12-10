@@ -1,4 +1,6 @@
 import { fetchGithub } from './adapters/github'
+import { fetchGithubCi } from './adapters/github-ci'
+import { fetchHive } from './adapters/hive'
 import { fetchRss } from './adapters/rss'
 import { fetchXProfile } from './adapters/x'
 import { loadSourcesConfig } from './config'
@@ -20,13 +22,13 @@ if (!Number.isInteger(gapSeconds) || gapSeconds < 0) {
   process.exit(1)
 }
 
-const pollable = config.sources.filter((source) => source.type !== 'webhook')
+const pollable = config.sources.filter((source) => source.type !== 'webhook' && source.type !== 'github-webhook')
 const source = sourceId ? config.sources.find((item) => item.id === sourceId) : pollable.length === 1 ? pollable[0] : undefined
 if (!source) {
   console.error(`Choose a source with --source=<id>. Available: ${pollable.map((item) => item.id).join(', ')}`)
   process.exit(1)
 }
-if (source.type === 'webhook') {
+if (source.type === 'webhook' || source.type === 'github-webhook') {
   console.error('Webhooks have no backlog to fetch')
   process.exit(1)
 }
@@ -38,7 +40,11 @@ try {
       ? await fetchRss(source)
       : source.type === 'x'
         ? await fetchXProfile(source)
-        : await fetchGithub(source, { token: env.GITHUB_TOKEN, env })
+        : source.type === 'hive'
+          ? await fetchHive(source)
+          : source.type === 'github-ci'
+            ? await fetchGithubCi(source, { token: env.GITHUB_TOKEN, env })
+            : await fetchGithub(source, { token: env.GITHUB_TOKEN, env })
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)
   process.exit(1)

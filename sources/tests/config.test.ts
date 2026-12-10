@@ -43,11 +43,16 @@ describe('sources config', () => {
     const config = loadSourcesConfig(join(import.meta.dir, '..', 'sources.example.json'), {
       ANNOUNCE_TOKEN: 'test-token',
       WEBHOOK_TOKEN: 'test-webhook',
+      GITHUB_WEBHOOK_SECRET: 'test-secret',
     })
-    expect(config.sources).toHaveLength(4)
+    expect(config.sources).toHaveLength(8)
     expect(config.sources.find((source) => source.type === 'webhook')?.id).toBe('deploys')
+    expect(config.sources.find((source) => source.type === 'github-webhook')?.id).toBe('repository-events')
+    expect(config.sources.find((source) => source.type === 'hive')?.id).toBe('hive-devlog')
     expect(config.sources.find((source) => source.type === 'x')?.id).toBe('tweets')
     expect(config.digests[0]?.id).toBe('weekly')
+    expect(config.digests[0]?.mode).toBe('merged-pulls')
+    expect(config.alerts?.channelKey).toBe('devchat')
   })
 
   test('rejects a missing bot token', () => {
