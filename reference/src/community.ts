@@ -220,7 +220,10 @@ export class CommunityService {
     const channel = await this.client.channels.fetch(suggestionsId).catch(() => null)
     if (!channel) throw new Error('The suggestion channel no longer exists. Run `/setup`.')
 
-    const content = suggestionBody(draft)
+    // Name the requester in the starter message and notify them. The thread is
+    // created by the bot, so without this the confirmation is only the
+    // ephemeral reply and the post is easy to miss in the forum list.
+    const content = `${suggestionBody(draft)}\n\n— suggested by <@${authorId}>`
     const name = truncate(draft.title.trim() || 'Suggestion', 90)
     let thread: ThreadChannel | null = null
 
@@ -228,14 +231,14 @@ export class CommunityService {
       const ideaTag = channel.availableTags.find((tag) => tag.name.toLowerCase() === 'idea')
       thread = await channel.threads.create({
         name,
-        message: { content, allowedMentions: { parse: [] } },
+        message: { content, allowedMentions: { users: [authorId] } },
         appliedTags: ideaTag ? [ideaTag.id] : [],
         reason: 'Suggestion from /suggest',
       })
     } else if (channel.type === ChannelType.GuildText) {
       const message = await (channel as TextChannel).send({
         content: `**${name}**\n\n${content}`,
-        allowedMentions: { parse: [] },
+        allowedMentions: { users: [authorId] },
       })
       thread = await message
         .startThread({ name, reason: 'Suggestion from /suggest' })
