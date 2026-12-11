@@ -317,18 +317,23 @@ src/
   config.ts         environment parsing
   preset.ts         preset loading and minimal validation
   permissions.ts    access profiles, overwrite generation
-  setup.ts          idempotent reconciler + AutoMod builder
+  setup.ts          setup ordering, preflight, and result
+  setup/            role, channel, onboarding, AutoMod, menu and content reconcilers
   announce.ts       embeds, dedupe, crosspost, discussion threads
   commands.ts       slash command definitions
-  interactions.ts   command, menu, button, and modal routing
-  moderation.ts     warnings, reports, lockdown, honeypot, join bursts, welcome
-  community.ts      help/suggestion lifecycle, nudges, shipped announcements, stats
+  interactions.ts   interaction router and permission checks
+  handlers/         command, menu, button, and modal handlers by domain
+  moderation.ts     moderation facade
+  moderation/       warnings, lockdown, protections, and report embeds
+  community.ts      community facade
+  community/        help threads, suggestions, and forum tags
   faq.ts            markdown FAQ parser for /faq
   issues.ts         thread transcript, redaction, and issue drafts for /issue
   sources-client.ts control-API client for /digest, /sync, /queue, /issue
   store.ts          SQLite state and workflow records
   http.ts           health, pulse, and announcement API
-  setup-cli.ts      setup/audit entry point
+  cli/setup.ts      setup/audit entry point
+  cli/backup.ts     backup entry point
   doctor.ts         read-only checks
 ```
 

@@ -102,7 +102,10 @@ export function validateTimezone(timezone: string): string | undefined {
 const WEEKDAYS: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
 
 /** Wall-clock parts for a timezone, so DST is handled by the platform. */
-export function clockParts(date: Date, timezone = 'UTC'): { minute: number; hour: number; dayOfMonth: number; month: number; dayOfWeek: number } {
+export function clockParts(
+  date: Date,
+  timezone = 'UTC',
+): { minute: number; hour: number; dayOfMonth: number; month: number; dayOfWeek: number } {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: timezone,
     hour12: false,

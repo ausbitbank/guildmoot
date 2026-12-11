@@ -1,3 +1,5 @@
+import { UserError } from './errors'
+
 export function truncate(value: string, max: number): string {
   if (value.length <= max) return value
   if (max <= 1) return '…'.slice(0, max)
@@ -28,10 +30,10 @@ export function placeholdersIn(content: string): string[] {
 
 export function parseDuration(value: string): number {
   const match = /^(\d+)\s*(m|h|d)$/i.exec(value.trim())
-  if (!match) throw new Error(`Invalid duration "${value}" (use 10m, 1h, or 1d)`)
+  if (!match) throw new UserError(`Invalid duration "${value}" (use 10m, 1h, or 1d)`)
   const amount = Number.parseInt(match[1]!, 10)
   const unit = match[2]!.toLowerCase()
   const seconds = unit === 'm' ? amount * 60 : unit === 'h' ? amount * 3600 : amount * 86400
-  if (seconds < 60 || seconds > 28 * 86400) throw new Error('Duration must be between 1 minute and 28 days')
+  if (seconds < 60 || seconds > 28 * 86400) throw new UserError('Duration must be between 1 minute and 28 days')
   return seconds * 1000
 }

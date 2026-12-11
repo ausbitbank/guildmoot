@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { entryLabel, lookupChoices, rankEntries, resolveLookup } from '../src/lookup'
-import { entryEmbed, listEmbed, missEmbed } from '../src/lookup-view'
+import { entryEmbed, listEmbed, missEmbed } from '../src/lookupView'
 import type { ReferenceDataset, ReferenceEntry } from '../src/types'
 
 const entries: ReferenceEntry[] = [

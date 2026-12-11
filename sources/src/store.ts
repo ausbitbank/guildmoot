@@ -41,10 +41,20 @@ CREATE TABLE IF NOT EXISTS state (
 export class Store {
   private readonly db: Database
 
-  constructor(path: string) {
+  private constructor(path: string) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
     this.db = new Database(path, { create: true })
     if (path !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL;')
+  }
+
+  /** Open a store and apply the schema once, explicitly, at startup or in a test. */
+  static open(path: string): Store {
+    const store = new Store(path)
+    store.ensureSchema()
+    return store
+  }
+
+  private ensureSchema(): void {
     this.db.exec(SCHEMA)
     const columns = this.db.query('PRAGMA table_info(items)').all() as { name: string }[]
     if (!columns.some((column) => column.name === 'baseline')) {
@@ -59,6 +69,23 @@ export class Store {
 
   close(): void {
     this.db.close()
+  }
+
+  /**
+   * A queue row is data written by this service, but it can still be corrupted
+   * by a hand edit, a failed migration or a partial write. Quarantine the row
+   * instead of throwing out of the poll/drain loop for every row behind it.
+   */
+  private payloadFor<T>(row: { id: number; payload: string }): T | null {
+    try {
+      return JSON.parse(row.payload) as T
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      this.db
+        .query('UPDATE items SET dead_at = ?, last_error = ? WHERE id = ?')
+        .run(new Date().toISOString(), `corrupt payload: ${message}`.slice(0, 500), row.id)
+      return null
+    }
   }
 
   get(key: string): string | undefined {
@@ -119,12 +146,13 @@ export class Store {
          LIMIT ?`,
       )
       .all(now, limit) as ItemRow[]
-    return rows.map((row) => ({
-      ...(JSON.parse(row.payload) as Announcement),
-      id: row.id,
-      attempts: row.attempts,
-      dueAt: row.due_at,
-    }))
+    const items: QueuedItem[] = []
+    for (const row of rows) {
+      const payload = this.payloadFor<Announcement>(row)
+      if (!payload) continue
+      items.push({ ...payload, id: row.id, attempts: row.attempts, dueAt: row.due_at })
+    }
+    return items
   }
 
   /** Pending items regardless of their scheduled time; used by an explicit flush. */
@@ -138,12 +166,13 @@ export class Store {
          LIMIT ?`,
       )
       .all(limit) as ItemRow[]
-    return rows.map((row) => ({
-      ...(JSON.parse(row.payload) as Announcement),
-      id: row.id,
-      attempts: row.attempts,
-      dueAt: row.due_at,
-    }))
+    const items: QueuedItem[] = []
+    for (const row of rows) {
+      const payload = this.payloadFor<Announcement>(row)
+      if (!payload) continue
+      items.push({ ...payload, id: row.id, attempts: row.attempts, dueAt: row.due_at })
+    }
+    return items
   }
 
   markSent(id: number, at = new Date().toISOString()): void {
@@ -152,7 +181,9 @@ export class Store {
 
   markFailed(id: number, error: string, dueAt: string | null): void {
     if (dueAt) {
-      this.db.query('UPDATE items SET attempts = attempts + 1, last_error = ?, due_at = ? WHERE id = ?').run(error.slice(0, 500), dueAt, id)
+      this.db
+        .query('UPDATE items SET attempts = attempts + 1, last_error = ?, due_at = ? WHERE id = ?')
+        .run(error.slice(0, 500), dueAt, id)
     } else {
       this.db
         .query('UPDATE items SET attempts = attempts + 1, last_error = ?, dead_at = ? WHERE id = ?')
@@ -163,14 +194,20 @@ export class Store {
   recentSent(since: string, limit = 50): (Announcement & { sentAt: string })[] {
     const rows = this.db
       .query(
-        `SELECT payload, sent_at
+        `SELECT id, payload, sent_at
          FROM items
          WHERE sent_at IS NOT NULL AND sent_at >= ?
          ORDER BY sent_at DESC
          LIMIT ?`,
       )
-      .all(since, limit) as { payload: string; sent_at: string }[]
-    return rows.map((row) => ({ ...(JSON.parse(row.payload) as Announcement), sentAt: row.sent_at }))
+      .all(since, limit) as { id: number; payload: string; sent_at: string }[]
+    const items: (Announcement & { sentAt: string })[] = []
+    for (const row of rows) {
+      const payload = this.payloadFor<Announcement>(row)
+      if (!payload) continue
+      items.push({ ...payload, sentAt: row.sent_at })
+    }
+    return items
   }
 
   lastSentAt(): string | undefined {

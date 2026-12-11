@@ -1,4 +1,5 @@
 import { truncate } from '../format'
+import { getJson } from '../http-json'
 import type { Announcement, GithubCiSource } from '../types'
 
 /**
@@ -47,19 +48,6 @@ export function mapFailedRun(source: GithubCiSource, run: WorkflowRun): Announce
     roleKey: source.roleKey,
     publishedAt: run.updated_at ?? run.created_at,
   }
-}
-
-async function getJson<T>(url: string, token: string | undefined, fetchImpl: typeof fetch): Promise<T> {
-  const response = await fetchImpl(url, {
-    headers: {
-      accept: 'application/vnd.github+json',
-      'user-agent': 'guildmoot-sources/0.9',
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-    },
-    signal: AbortSignal.timeout(20_000),
-  })
-  if (!response.ok) throw new Error(`GitHub ${url}: HTTP ${response.status}`)
-  return (await response.json()) as T
 }
 
 export async function fetchGithubCi(

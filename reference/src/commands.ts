@@ -46,7 +46,9 @@ export const baseCommandBuilders = [
           { name: 'Declined', value: 'declined' },
         ),
     )
-    .addStringOption((option) => option.setName('note').setDescription('Optional public note').setRequired(false).setMaxLength(500)),
+    .addStringOption((option) =>
+      option.setName('note').setDescription('Optional public note').setRequired(false).setMaxLength(500),
+    ),
   new SlashCommandBuilder()
     .setName('warn')
     .setDescription('Warn a member and log it')
@@ -82,15 +84,27 @@ export const baseCommandBuilders = [
     .setDescription('Delete recent messages in this channel')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
     .addIntegerOption((option) =>
-      option.setName('count').setDescription('How many messages to scan (1-100)').setRequired(true).setMinValue(1).setMaxValue(100),
+      option
+        .setName('count')
+        .setDescription('How many messages to scan (1-100)')
+        .setRequired(true)
+        .setMinValue(1)
+        .setMaxValue(100),
     )
-    .addUserOption((option) => option.setName('member').setDescription('Only delete messages from this member').setRequired(false)),
+    .addUserOption((option) =>
+      option.setName('member').setDescription('Only delete messages from this member').setRequired(false),
+    ),
   new SlashCommandBuilder()
     .setName('slowmode')
     .setDescription('Set slowmode for this channel')
     .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
     .addIntegerOption((option) =>
-      option.setName('seconds').setDescription('0 to disable, max 21600').setRequired(true).setMinValue(0).setMaxValue(21600),
+      option
+        .setName('seconds')
+        .setDescription('0 to disable, max 21600')
+        .setRequired(true)
+        .setMinValue(0)
+        .setMaxValue(21600),
     ),
   new SlashCommandBuilder()
     .setName('lockdown')
@@ -160,15 +174,11 @@ function lookupCommand() {
 }
 
 function faqCommand() {
-  return new SlashCommandBuilder()
-    .setName('faq')
-    .setDescription('Browse short answers to common questions')
+  return new SlashCommandBuilder().setName('faq').setDescription('Browse short answers to common questions')
 }
 
 function suggestCommand() {
-  return new SlashCommandBuilder()
-    .setName('suggest')
-    .setDescription('Suggest a feature or improvement')
+  return new SlashCommandBuilder().setName('suggest').setDescription('Suggest a feature or improvement')
 }
 
 function issueCommand(repos: { name: string; value: string }[]) {
@@ -196,9 +206,16 @@ function digestCommand() {
     .addStringOption((option) =>
       option.setName('id').setDescription('Digest id (default: the first configured digest)').setRequired(false),
     )
-    .addBooleanOption((option) => option.setName('preview').setDescription('Preview without posting').setRequired(false))
+    .addBooleanOption((option) =>
+      option.setName('preview').setDescription('Preview without posting').setRequired(false),
+    )
     .addIntegerOption((option) =>
-      option.setName('days').setDescription('Window in days (default: the digest window)').setRequired(false).setMinValue(1).setMaxValue(30),
+      option
+        .setName('days')
+        .setDescription('Window in days (default: the digest window)')
+        .setRequired(false)
+        .setMinValue(1)
+        .setMaxValue(30),
     )
 }
 
@@ -235,21 +252,19 @@ function queueCommand() {
         .setName('action')
         .setDescription('What to do')
         .setRequired(true)
-        .addChoices(
-          { name: 'Status', value: 'status' },
-          { name: 'Flush', value: 'flush' },
-        ),
+        .addChoices({ name: 'Status', value: 'status' }, { name: 'Flush', value: 'flush' }),
     )
 }
 
 function announceCommand(channels: readonly { key: string; name: string }[] = []) {
-  const choices = (channels.length > 0
-    ? channels
-    : [
-        { key: 'announcements', name: 'announcements' },
-        { key: 'releases', name: 'releases' },
-        { key: 'general', name: 'general' },
-      ]
+  const choices = (
+    channels.length > 0
+      ? channels
+      : [
+          { key: 'announcements', name: 'announcements' },
+          { key: 'releases', name: 'releases' },
+          { key: 'general', name: 'general' },
+        ]
   )
     .slice(0, 25)
     .map((channel) => ({ name: `#${channel.name}`, value: channel.key }))
@@ -258,9 +273,15 @@ function announceCommand(channels: readonly { key: string; name: string }[] = []
     .setName('announce')
     .setDescription('Post an announcement, release, event, or digest now')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-    .addStringOption((option) => option.setName('title').setDescription('Outcome-shaped title').setRequired(true).setMaxLength(250))
     .addStringOption((option) =>
-      option.setName('summary').setDescription('One or two plain-English paragraphs').setRequired(true).setMaxLength(2000),
+      option.setName('title').setDescription('Outcome-shaped title').setRequired(true).setMaxLength(250),
+    )
+    .addStringOption((option) =>
+      option
+        .setName('summary')
+        .setDescription('One or two plain-English paragraphs')
+        .setRequired(true)
+        .setMaxLength(2000),
     )
     .addStringOption((option) => option.setName('url').setDescription('Optional canonical link').setRequired(false))
     .addStringOption((option) =>
@@ -286,7 +307,9 @@ function announceCommand(channels: readonly { key: string; name: string }[] = []
         ),
     )
     .addRoleOption((option) => option.setName('mention').setDescription('Optional role to ping').setRequired(false))
-    .addBooleanOption((option) => option.setName('thread').setDescription('Open a discussion thread').setRequired(false))
+    .addBooleanOption((option) =>
+      option.setName('thread').setDescription('Open a discussion thread').setRequired(false),
+    )
 }
 
 export function commandBuilders(options: CommandOptions = {}) {

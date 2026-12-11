@@ -11,18 +11,21 @@
   "scripts": {
     "start": "bun src/index.ts",
     "dev": "bun --watch src/index.ts",
-    "setup": "bun src/setup-cli.ts",
-    "doctor": "bun src/setup-cli.ts --check",
-    "backup": "bun src/backup.ts",
+    "setup": "bun src/cli/setup.ts",
+    "doctor": "bun src/cli/setup.ts --check",
+    "backup": "bun src/cli/backup.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "check": "bun run typecheck && bun test"
+    "check": "bun run format:check && bun run typecheck && bun test",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
   },
   "dependencies": {
     "discord.js": "14.28.1"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "prettier": "3.6.2"
   }
 }

@@ -1,4 +1,4 @@
-import { adminClientFromEnv, adminPost, flag, hasFlag } from './cli-admin'
+import { adminClientFromEnv, adminPost, flag, hasFlag } from '../cli-admin'
 
 const args = process.argv.slice(2)
 const client = adminClientFromEnv()

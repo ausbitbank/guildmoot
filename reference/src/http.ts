@@ -41,6 +41,25 @@ function authorize(request: Request, token: string | undefined): boolean {
 
 const KINDS = new Set<AnnouncementKind>(['announcement', 'release', 'event', 'digest'])
 
+/** Shared gate for every announce-token route. The disabled message names the feature. */
+function requireToken(request: Request, token: string | undefined, label: string): Response | undefined {
+  if (!token) return json(503, { error: `${label} is disabled: set ANNOUNCE_TOKEN` })
+  if (!authorize(request, token)) return json(401, { error: 'unauthorized' })
+  return undefined
+}
+
+type JsonBody = { ok: true; body: Record<string, unknown> } | { ok: false; response: Response }
+
+async function readJson(request: Request, limit = 64_000): Promise<JsonBody> {
+  const length = Number.parseInt(request.headers.get('content-length') ?? '0', 10)
+  if (Number.isFinite(length) && length > limit) return { ok: false, response: json(413, { error: 'body too large' }) }
+  try {
+    return { ok: true, body: (await request.json()) as Record<string, unknown> }
+  } catch {
+    return { ok: false, response: json(400, { error: 'invalid JSON' }) }
+  }
+}
+
 function optionalString(value: unknown, name: string, max: number): string | undefined {
   if (value === undefined) return undefined
   if (typeof value !== 'string') throw new Error(`${name} must be a string`)
@@ -65,19 +84,23 @@ export function parseEmbed(value: unknown): APIEmbed {
     embed.color = input.color as number
   }
   if (input.fields !== undefined) {
-    if (!Array.isArray(input.fields) || input.fields.length > 10) throw new Error('embed.fields must be an array of at most 10 fields')
+    if (!Array.isArray(input.fields) || input.fields.length > 10)
+      throw new Error('embed.fields must be an array of at most 10 fields')
     embed.fields = input.fields.map((field, index) => {
-      if (!field || typeof field !== 'object' || Array.isArray(field)) throw new Error(`embed.fields[${index}] must be an object`)
+      if (!field || typeof field !== 'object' || Array.isArray(field))
+        throw new Error(`embed.fields[${index}] must be an object`)
       const item = field as Record<string, unknown>
       const name = optionalString(item.name, `embed.fields[${index}].name`, 256)
       const value = optionalString(item.value, `embed.fields[${index}].value`, 1024)
       if (!name || !value) throw new Error(`embed.fields[${index}] needs a name and value`)
-      if (item.inline !== undefined && typeof item.inline !== 'boolean') throw new Error(`embed.fields[${index}].inline must be boolean`)
+      if (item.inline !== undefined && typeof item.inline !== 'boolean')
+        throw new Error(`embed.fields[${index}].inline must be boolean`)
       return { name, value, inline: item.inline === true }
     })
   }
   if (input.footer !== undefined) {
-    if (!input.footer || typeof input.footer !== 'object' || Array.isArray(input.footer)) throw new Error('embed.footer must be an object')
+    if (!input.footer || typeof input.footer !== 'object' || Array.isArray(input.footer))
+      throw new Error('embed.footer must be an object')
     const text = optionalString((input.footer as Record<string, unknown>).text, 'embed.footer.text', 2048)
     if (text) embed.footer = { text }
   }
@@ -113,12 +136,8 @@ export function startHttp(ctx: HttpContext) {
 
       if (request.method === 'GET' && url.pathname === '/pulse') {
         // Aggregate community activity for the sources digest. No member data.
-        if (!ctx.config.announceToken) {
-          return json(503, { error: 'pulse is disabled: set ANNOUNCE_TOKEN' })
-        }
-        if (!authorize(request, ctx.config.announceToken)) {
-          return json(401, { error: 'unauthorized' })
-        }
+        const denied = requireToken(request, ctx.config.announceToken, 'pulse')
+        if (denied) return denied
         const daysRaw = Number.parseInt(url.searchParams.get('days') ?? '7', 10)
         const days = Number.isInteger(daysRaw) && daysRaw >= 1 && daysRaw <= 30 ? daysRaw : 7
         const stats = ctx.store.stats(days)
@@ -139,12 +158,8 @@ export function startHttp(ctx: HttpContext) {
       }
 
       if (request.method === 'GET' && url.pathname === '/suggestions') {
-        if (!ctx.config.announceToken) {
-          return json(503, { error: 'suggestions are disabled: set ANNOUNCE_TOKEN' })
-        }
-        if (!authorize(request, ctx.config.announceToken)) {
-          return json(401, { error: 'unauthorized' })
-        }
+        const denied = requireToken(request, ctx.config.announceToken, 'suggestions')
+        if (denied) return denied
         const daysRaw = Number.parseInt(url.searchParams.get('days') ?? '30', 10)
         const days = Number.isInteger(daysRaw) && daysRaw >= 1 && daysRaw <= 90 ? daysRaw : 30
         const limitRaw = Number.parseInt(url.searchParams.get('limit') ?? '50', 10)
@@ -162,20 +177,11 @@ export function startHttp(ctx: HttpContext) {
 
       const suggestionComment = url.pathname.match(/^\/suggestions\/(\d{15,22})\/comment$/)
       if (request.method === 'POST' && suggestionComment) {
-        if (!ctx.config.announceToken) {
-          return json(503, { error: 'suggestions are disabled: set ANNOUNCE_TOKEN' })
-        }
-        if (!authorize(request, ctx.config.announceToken)) {
-          return json(401, { error: 'unauthorized' })
-        }
-        const length = Number.parseInt(request.headers.get('content-length') ?? '0', 10)
-        if (Number.isFinite(length) && length > 64_000) return json(413, { error: 'body too large' })
-        let body: { content?: unknown; embed?: unknown; status?: unknown }
-        try {
-          body = (await request.json()) as typeof body
-        } catch {
-          return json(400, { error: 'invalid JSON' })
-        }
+        const denied = requireToken(request, ctx.config.announceToken, 'suggestions')
+        if (denied) return denied
+        const parsed = await readJson(request)
+        if (!parsed.ok) return parsed.response
+        const body = parsed.body
         const content = typeof body.content === 'string' ? body.content.trim() : ''
         if (content.length > 2000) return json(400, { error: 'content must be at most 2000 characters' })
         const status = typeof body.status === 'string' ? body.status.trim().toLowerCase() : undefined
@@ -201,39 +207,23 @@ export function startHttp(ctx: HttpContext) {
 
       const approvalMatch = url.pathname.match(/^\/suggestions\/(\d{15,22})\/approval$/)
       if (approvalMatch && (request.method === 'GET' || request.method === 'POST')) {
-        if (!ctx.config.announceToken) {
-          return json(503, { error: 'suggestions are disabled: set ANNOUNCE_TOKEN' })
-        }
-        if (!authorize(request, ctx.config.announceToken)) {
-          return json(401, { error: 'unauthorized' })
-        }
+        const denied = requireToken(request, ctx.config.announceToken, 'suggestions')
+        if (denied) return denied
         const threadId = approvalMatch[1]
         if (request.method === 'GET') {
           const approval = ctx.store.suggestionApproval(threadId)
           return json(200, { ok: true, approval: approval ?? { status: 'none' } })
         }
-        const length = Number.parseInt(request.headers.get('content-length') ?? '0', 10)
-        if (Number.isFinite(length) && length > 64_000) return json(413, { error: 'body too large' })
-        let body: { decisionId?: unknown; summary?: unknown; rationale?: unknown; progress?: unknown; kind?: unknown }
-        try {
-          body = (await request.json()) as typeof body
-        } catch {
-          return json(400, { error: 'invalid JSON' })
-        }
-        const text = (value: unknown, name: string, max: number): string | undefined => {
-          if (value === undefined) return undefined
-          if (typeof value !== 'string') throw new Error(`${name} must be a string`)
-          const trimmed = value.trim()
-          if (trimmed.length > max) throw new Error(`${name} must be at most ${max} characters`)
-          return trimmed || undefined
-        }
+        const parsed = await readJson(request)
+        if (!parsed.ok) return parsed.response
+        const body = parsed.body
         try {
           const approval = await ctx.community.requestApproval(threadId, {
-            decisionId: text(body.decisionId, 'decisionId', 200),
-            summary: text(body.summary, 'summary', 1500),
-            rationale: text(body.rationale, 'rationale', 1024),
-            progress: text(body.progress, 'progress', 500),
-            kind: text(body.kind, 'kind', 20),
+            decisionId: optionalString(body.decisionId, 'decisionId', 200),
+            summary: optionalString(body.summary, 'summary', 1500),
+            rationale: optionalString(body.rationale, 'rationale', 1024),
+            progress: optionalString(body.progress, 'progress', 500),
+            kind: optionalString(body.kind, 'kind', 20),
           })
           return json(200, { ok: true, approval: approval ?? { status: 'none' } })
         } catch (error) {
@@ -245,18 +235,11 @@ export function startHttp(ctx: HttpContext) {
 
       const approvalStatus = url.pathname.match(/^\/suggestions\/(\d{15,22})\/approval\/status$/)
       if (request.method === 'POST' && approvalStatus) {
-        if (!ctx.config.announceToken) {
-          return json(503, { error: 'suggestions are disabled: set ANNOUNCE_TOKEN' })
-        }
-        if (!authorize(request, ctx.config.announceToken)) {
-          return json(401, { error: 'unauthorized' })
-        }
-        let body: { status?: unknown; note?: unknown }
-        try {
-          body = (await request.json()) as typeof body
-        } catch {
-          return json(400, { error: 'invalid JSON' })
-        }
+        const denied = requireToken(request, ctx.config.announceToken, 'suggestions')
+        if (denied) return denied
+        const parsed = await readJson(request)
+        if (!parsed.ok) return parsed.response
+        const body = parsed.body
         const status = typeof body.status === 'string' ? body.status.trim().toLowerCase() : ''
         if (!['approved', 'rejected'].includes(status)) {
           return json(400, { error: 'status must be approved or rejected' })
@@ -281,34 +264,12 @@ export function startHttp(ctx: HttpContext) {
         return json(404, { error: 'not found' })
       }
 
-      if (!ctx.config.announceToken) {
-        return json(503, { error: 'announcing is disabled: set ANNOUNCE_TOKEN' })
-      }
-      if (!authorize(request, ctx.config.announceToken)) {
-        return json(401, { error: 'unauthorized' })
-      }
+      const denied = requireToken(request, ctx.config.announceToken, 'announcing')
+      if (denied) return denied
 
-      const length = Number.parseInt(request.headers.get('content-length') ?? '0', 10)
-      if (Number.isFinite(length) && length > 64_000) return json(413, { error: 'body too large' })
-
-      let body: {
-        title?: unknown
-        summary?: unknown
-        url?: unknown
-        image?: unknown
-        channelKey?: unknown
-        kind?: unknown
-        thread?: unknown
-        roleKey?: unknown
-        source?: unknown
-        externalId?: unknown
-        native?: unknown
-      }
-      try {
-        body = (await request.json()) as typeof body
-      } catch {
-        return json(400, { error: 'invalid JSON' })
-      }
+      const parsed = await readJson(request)
+      if (!parsed.ok) return parsed.response
+      const body = parsed.body
 
       const title = typeof body.title === 'string' ? body.title.trim() : ''
       const summary = typeof body.summary === 'string' ? body.summary.trim() : ''
@@ -318,7 +279,8 @@ export function startHttp(ctx: HttpContext) {
       if (summary.length > 2000) return json(400, { error: 'summary must be at most 2000 characters' })
       if (!/^[a-z0-9-]+$/.test(channelKey)) return json(400, { error: 'invalid channelKey' })
       if (!KINDS.has(kind as AnnouncementKind)) return json(400, { error: 'invalid kind' })
-      if (body.thread !== undefined && typeof body.thread !== 'boolean') return json(400, { error: 'thread must be boolean' })
+      if (body.thread !== undefined && typeof body.thread !== 'boolean')
+        return json(400, { error: 'thread must be boolean' })
       if (body.roleKey !== undefined && (typeof body.roleKey !== 'string' || !/^[a-z0-9-]+$/.test(body.roleKey))) {
         return json(400, { error: 'invalid roleKey' })
       }
@@ -331,7 +293,10 @@ export function startHttp(ctx: HttpContext) {
       }
 
       let link: string | undefined
-      for (const [name, value] of [['url', body.url], ['image', body.image]] as const) {
+      for (const [name, value] of [
+        ['url', body.url],
+        ['image', body.image],
+      ] as const) {
         if (value === undefined) continue
         if (typeof value !== 'string' || !value.trim()) return json(400, { error: `${name} must be a URL` })
         try {
@@ -343,7 +308,9 @@ export function startHttp(ctx: HttpContext) {
         }
       }
 
-      const guild = ctx.client.guilds.cache.get(ctx.config.guildId) ?? (await ctx.client.guilds.fetch(ctx.config.guildId).catch(() => null))
+      const guild =
+        ctx.client.guilds.cache.get(ctx.config.guildId) ??
+        (await ctx.client.guilds.fetch(ctx.config.guildId).catch(() => null))
       if (!guild) return json(503, { error: 'bot is not connected to the configured guild' })
 
       try {

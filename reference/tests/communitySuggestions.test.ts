@@ -75,13 +75,14 @@ function service(options: { parentId?: string; starter?: string } = {}) {
     setSuggestionApprovalMessage: (_threadId: string, messageId: string) => {
       approval = { ...approval, message_id: messageId }
     },
-    resolveSuggestionApproval: (
-      _threadId: string,
-      status: string,
-      resolvedBy: string,
-      note?: string,
-    ) => {
-      approval = { ...approval, status, resolved_by: resolvedBy, resolved_at: '2026-12-10T00:00:00.000Z', note: note ?? null }
+    resolveSuggestionApproval: (_threadId: string, status: string, resolvedBy: string, note?: string) => {
+      approval = {
+        ...approval,
+        status,
+        resolved_by: resolvedBy,
+        resolved_at: '2026-12-10T00:00:00.000Z',
+        note: note ?? null,
+      }
     },
     setSuggestionStatus: (threadId: string, status: string) => {
       statusUpdates.push({ threadId, status })
@@ -146,14 +147,13 @@ describe('suggestion integration API', () => {
       log as unknown as Logger,
     )
 
-    await community.createSuggestion(
-      { id: GUILD_ID } as Guild,
-      'user-1',
-      { title: 'Faster search', request: 'Search should be faster.' },
-    )
+    await community.createSuggestion({ id: GUILD_ID } as Guild, 'user-1', {
+      title: 'Faster search',
+      request: 'Search should be faster.',
+    })
 
     expect(created).toHaveLength(1)
-    expect(created[0]!.message.content).toBe("**Suggestion from <@user-1>**\n\nSearch should be faster.")
+    expect(created[0]!.message.content).toBe('**Suggestion from <@user-1>**\n\nSearch should be faster.')
   })
 
   test('posts a lifecycle embed into the suggestion thread', async () => {
@@ -191,7 +191,7 @@ describe('suggestion integration API', () => {
     expect(payload.components).toHaveLength(1)
 
     const embed = (sent[0] as { embeds: { data: { fields: { name: string }[] } }[] }).embeds[0]?.data
-    const names = embed?.fields.map(field => field.name) ?? []
+    const names = embed?.fields.map((field) => field.name) ?? []
     expect(names).toContain('Why')
     expect(names).not.toContain('Assessment')
     expect(names).not.toContain('Kind')

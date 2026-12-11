@@ -1,13 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import type {
-  CategorySpec,
-  ChannelSpec,
-  Preset,
-  ReferenceDataset,
-  ReferenceEntry,
-  RoleSpec,
-} from './types'
+import { dirname, resolve } from 'node:path'
+import type { CategorySpec, ChannelSpec, Preset, ReferenceDataset, ReferenceEntry, RoleSpec } from './types'
 
 export class PresetError extends Error {
   readonly problems: string[]
@@ -50,7 +43,11 @@ export function loadPreset(presetPath: string): LoadedPreset {
   assert(preset.id && typeof preset.id === 'string', problems, 'id is required')
   assert(preset.name && typeof preset.name === 'string', problems, 'name is required')
   assert(preset.schemaVersion === 1, problems, 'schemaVersion must be 1')
-  assert(Array.isArray(preset.categories) && preset.categories.length > 0, problems, 'categories must be a non-empty array')
+  assert(
+    Array.isArray(preset.categories) && preset.categories.length > 0,
+    problems,
+    'categories must be a non-empty array',
+  )
   assert(Array.isArray(preset.roles) && preset.roles.length > 0, problems, 'roles must be a non-empty array')
   assert(Array.isArray(preset.channels) && preset.channels.length > 0, problems, 'channels must be a non-empty array')
   assert(preset.onboarding && typeof preset.onboarding === 'object', problems, 'onboarding is required')
@@ -63,7 +60,11 @@ export function loadPreset(presetPath: string): LoadedPreset {
   const channels = new Map<string, ChannelSpec>()
 
   for (const category of preset.categories) {
-    assert(category.key && !categories.has(category.key), problems, `duplicate or missing category key "${category.key}"`)
+    assert(
+      category.key && !categories.has(category.key),
+      problems,
+      `duplicate or missing category key "${category.key}"`,
+    )
     categories.set(category.key, category)
   }
   for (const role of preset.roles) {
@@ -73,13 +74,21 @@ export function loadPreset(presetPath: string): LoadedPreset {
   for (const channel of preset.channels) {
     assert(channel.key && !channels.has(channel.key), problems, `duplicate or missing channel key "${channel.key}"`)
     channels.set(channel.key, channel)
-    assert(categories.has(channel.category), problems, `channel "${channel.key}" references unknown category "${channel.category}"`)
+    assert(
+      categories.has(channel.category),
+      problems,
+      `channel "${channel.key}" references unknown category "${channel.category}"`,
+    )
     if (channel.access === 'member') {
       const role = channel.memberRole ? roles.get(channel.memberRole) : undefined
       assert(role?.kind === 'member', problems, `member channel "${channel.key}" needs a member role`)
     }
     for (const starter of channel.starters ?? []) {
-      assert(preset.copy[starter] !== undefined, problems, `channel "${channel.key}" references unknown copy "${starter}"`)
+      assert(
+        preset.copy[starter] !== undefined,
+        problems,
+        `channel "${channel.key}" references unknown copy "${starter}"`,
+      )
     }
   }
 
@@ -88,7 +97,11 @@ export function loadPreset(presetPath: string): LoadedPreset {
     assert(channels.has(value), problems, `onboarding.${key} references unknown channel "${value}"`)
   }
   if (preset.automod.enabled) {
-    assert(preset.automod.modlogChannel && channels.has(preset.automod.modlogChannel), problems, 'automod.modlogChannel is required and must exist')
+    assert(
+      preset.automod.modlogChannel && channels.has(preset.automod.modlogChannel),
+      problems,
+      'automod.modlogChannel is required and must exist',
+    )
     if (preset.automod.honeypotChannel) {
       assert(channels.has(preset.automod.honeypotChannel), problems, 'automod.honeypotChannel must exist')
     }
@@ -209,23 +222,4 @@ export function loadReference(dir: string, relative: string, problems: string[])
   }
 
   return dataset
-}
-
-export function copyFor(loaded: LoadedPreset, key: string): string {
-  const content = loaded.copy.get(key)
-  if (content === undefined) throw new Error(`Missing copy "${key}"`)
-  return content
-}
-
-export function channelKeyForCategory(loaded: LoadedPreset, categoryKey: string): ChannelSpec[] {
-  return [...loaded.channels.values()].filter((channel) => channel.category === categoryKey)
-}
-
-export function starterCopyKeys(loaded: LoadedPreset): string[] {
-  return [...new Set([...loaded.channels.values()].flatMap((channel) => channel.starters ?? []))]
-}
-
-export function copyPathFor(loaded: LoadedPreset, key: string): string {
-  const relative = loaded.preset.copy[key]
-  return relative ? join(loaded.dir, relative) : ''
 }

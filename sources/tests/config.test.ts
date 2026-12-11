@@ -114,7 +114,12 @@ describe('digest scheduling and ignored actors', () => {
   })
 
   test('accepts cron, timezone, and ignored actors', () => {
-    const { path, dir } = configFile(withDigest({ cron: '0 9 * * 1', timezone: 'Europe/Berlin', ignoredActors: ['dependabot[bot]'] }, { ignoredActors: ['renovate[bot]'] }))
+    const { path, dir } = configFile(
+      withDigest(
+        { cron: '0 9 * * 1', timezone: 'Europe/Berlin', ignoredActors: ['dependabot[bot]'] },
+        { ignoredActors: ['renovate[bot]'] },
+      ),
+    )
     try {
       const config = loadSourcesConfig(path, { ANNOUNCE_TOKEN: 'token' })
       expect(config.digests[0]?.cron).toBe('0 9 * * 1')

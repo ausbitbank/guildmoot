@@ -1,4 +1,6 @@
+import { isBotLogin } from '../actors'
 import { firstLine, truncate } from '../format'
+import { getJson } from '../http-json'
 import type { Announcement, GithubSource } from '../types'
 
 interface GhRelease {
@@ -53,11 +55,6 @@ function labelsMatch(source: GithubSource, labels: { name: string }[]): boolean 
   return labels.some((label) => wanted.has(label.name.toLowerCase()))
 }
 
-/** GitHub App and bot accounts end in `[bot]`; they are usually noise in a feed. */
-function isBotLogin(login: string | undefined): boolean {
-  return Boolean(login && /\[bot\]$/i.test(login))
-}
-
 /** Bot accounts plus the per-source ignore list, matched case-insensitively. */
 function isIgnoredActor(source: GithubSource, login: string | undefined): boolean {
   if (isBotLogin(login)) return true
@@ -65,7 +62,7 @@ function isIgnoredActor(source: GithubSource, login: string | undefined): boolea
   return Boolean(source.ignoredActors?.some((actor) => actor.toLowerCase() === login.toLowerCase()))
 }
 
-function common(source: GithubSource) {
+function sourceFields(source: GithubSource) {
   return {
     source: source.id,
     kind: source.kind,
@@ -80,7 +77,7 @@ export function mapRelease(source: GithubSource, release: GhRelease): Announceme
   const title = release.name?.trim() || release.tag_name
   const summary = release.body?.trim() || `Release ${release.tag_name}`
   return {
-    ...common(source),
+    ...sourceFields(source),
     externalId: `release:${release.id}`,
     title: truncate(title, 250),
     summary: truncate(summary, 1800),
@@ -94,7 +91,7 @@ export function mapCommit(source: GithubSource, commit: GhCommit): Announcement 
   const body = message.split(/\r?\n/).slice(1).join('\n').trim()
   const author = commit.author?.login ?? commit.commit.author?.name ?? 'unknown'
   return {
-    ...common(source),
+    ...sourceFields(source),
     externalId: `commit:${commit.sha}`,
     title: firstLine(message, 200) || commit.sha.slice(0, 7),
     summary: truncate(body || `Commit ${commit.sha.slice(0, 7)} by ${author}`, 1800),
@@ -145,7 +142,7 @@ export function groupCommits(
   })
   if (fresh.length > shown.length) lines.push(`_and ${fresh.length - shown.length} more…_`)
   return {
-    ...common(source),
+    ...sourceFields(source),
     externalId: `commits:${branch}:${newest.sha}`,
     title: truncate(`${branch}: ${fresh.length} commit${fresh.length === 1 ? '' : 's'}`, 250),
     summary: truncate(lines.join('\n'), 1800),
@@ -163,7 +160,7 @@ export function mapIssue(source: GithubSource, issue: GhIssue): Announcement | n
     .filter(Boolean)
     .join('\n\n')
   return {
-    ...common(source),
+    ...sourceFields(source),
     externalId: `issue:${issue.number}`,
     title: truncate(`#${issue.number} ${issue.title}`, 250),
     summary: truncate(summary, 1800),
@@ -181,26 +178,13 @@ export function mapPull(source: GithubSource, pull: GhPull): Announcement | null
     .filter(Boolean)
     .join('\n\n')
   return {
-    ...common(source),
+    ...sourceFields(source),
     externalId: `pull:${pull.number}`,
     title: truncate(`#${pull.number} ${pull.title}`, 250),
     summary: truncate(summary, 1800),
     url: pull.html_url,
     publishedAt: pull.updated_at,
   }
-}
-
-async function getJson<T>(url: string, token: string | undefined, fetchImpl: typeof fetch): Promise<T> {
-  const response = await fetchImpl(url, {
-    headers: {
-      accept: 'application/vnd.github+json',
-      'user-agent': 'guildmoot-sources/0.1',
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-    },
-    signal: AbortSignal.timeout(20_000),
-  })
-  if (!response.ok) throw new Error(`GitHub ${url}: HTTP ${response.status}`)
-  return (await response.json()) as T
 }
 
 export async function fetchGithub(

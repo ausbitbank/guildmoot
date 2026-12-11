@@ -14,6 +14,18 @@ All notable changes to this project are documented here.
   single-guild.
 - Added `fleet/export.mjs`: adopt a live server as a fleet preset, inferring
   channels, access, roles, AutoMod, onboarding, and pinned starter copy.
+- Refactored the reference bot: setup, handlers, moderation and community are
+  split into focused modules behind thin facades; command dispatch is a handler
+  map; `Store.open()` applies the schema explicitly.
+- Refactored the sources bridge around `SourcesRuntime`, with shared HTTP JSON
+  plumbing and per-type config validators.
+- Hardened error handling: `UserError` for expected failures, a generic reply
+  with a log reference for unexpected ones, `bestEffort()` for user-visible
+  writes, and quarantine for corrupt queue rows.
+- Added a Prettier gate to `bun run check`, moved CLIs under `src/cli/`, removed
+  dead exports, and replaced `as any`/`as never` casts with typed branches.
+- Added reconciler, doctor, reference HTTP, format, tag, embed and routing
+  tests; `npm run check` now guards the duplicated logger copies.
 
 ## 0.9.0 — 2026-12-10
 

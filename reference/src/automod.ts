@@ -64,10 +64,7 @@ export function findAutoModRule<T extends AutoModRuleRef>(
   rules: Iterable<T> | null | undefined,
   input: FindInput,
 ): T | undefined
-export function findAutoModRule<T extends AutoModRuleRef>(
-  rules: RuleCollection<T>,
-  input: FindInput,
-): T | undefined {
+export function findAutoModRule<T extends AutoModRuleRef>(rules: RuleCollection<T>, input: FindInput): T | undefined {
   const list = toList(rules)
   if (input.storedId) {
     const stored = list.find((rule) => rule.id === input.storedId)
@@ -92,9 +89,6 @@ export function duplicateAutoModRules<T extends AutoModRuleRef>(
   rules: Iterable<T> | null | undefined,
   ruleName: string,
 ): T[]
-export function duplicateAutoModRules<T extends AutoModRuleRef>(
-  rules: RuleCollection<T>,
-  ruleName: string,
-): T[] {
+export function duplicateAutoModRules<T extends AutoModRuleRef>(rules: RuleCollection<T>, ruleName: string): T[] {
   return toList(rules).filter((rule) => matchesName(ruleName, rule.name))
 }

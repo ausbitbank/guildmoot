@@ -1,14 +1,7 @@
-import {
-  ChannelType,
-  EmbedBuilder,
-  type Client,
-  type Guild,
-  type NewsChannel,
-  type TextChannel,
-} from 'discord.js'
-import type { LoadedPreset } from './preset'
+import { ChannelType, EmbedBuilder, type Client, type Guild, type NewsChannel, type TextChannel } from 'discord.js'
 import type { Logger } from './logger'
 import type { Store } from './store'
+import { UserError } from './util/errors'
 import { truncate } from './util/text'
 
 export type AnnouncementKind = 'announcement' | 'release' | 'event' | 'digest'
@@ -53,7 +46,8 @@ export function nativeAnnouncementContent(url: string, roleId?: string): string 
   return [roleId ? `<@&${roleId}>` : '', url].filter(Boolean).join('\n')
 }
 
-export function announcementEmbed(input: AnnouncementInput): EmbedBuilder {  const embed = new EmbedBuilder()
+export function announcementEmbed(input: AnnouncementInput): EmbedBuilder {
+  const embed = new EmbedBuilder()
     .setTitle(truncate(input.title, 250))
     .setColor(kindColor(input.kind))
     .setTimestamp(new Date())
@@ -69,7 +63,6 @@ export function announcementEmbed(input: AnnouncementInput): EmbedBuilder {  con
 export class AnnouncementService {
   constructor(
     private readonly client: Client,
-    private readonly loaded: LoadedPreset,
     private readonly store: Store,
     private readonly log: Logger,
   ) {}
@@ -82,18 +75,19 @@ export class AnnouncementService {
 
     const channelKey = input.channelKey ?? 'announcements'
     const channelId = this.store.managed('channel', channelKey)
-    if (!channelId) throw new Error(`Unknown channel key "${channelKey}". Run /setup first.`)
+    if (!channelId) throw new UserError(`Unknown channel key "${channelKey}". Run /setup first.`)
     const channel = await this.client.channels.fetch(channelId).catch(() => null)
     if (!channel || (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement)) {
-      throw new Error(`Channel "${channelKey}" is not a text or announcement channel.`)
+      throw new UserError(`Channel "${channelKey}" is not a text or announcement channel.`)
     }
 
     const roleId = input.roleKey ? this.store.managed('role', input.roleKey) : undefined
     const allowedMentions = roleId ? { roles: [roleId] } : { parse: [] }
-    const native = input.native === true && Boolean(input.url)
+    const url = input.url
+    const native = input.native === true && Boolean(url)
     const message = native
       ? await (channel as TextChannel | NewsChannel).send({
-          content: nativeAnnouncementContent(input.url!, roleId),
+          content: nativeAnnouncementContent(url ?? '', roleId),
           allowedMentions,
         })
       : await (channel as TextChannel | NewsChannel).send({
@@ -140,11 +134,5 @@ export class AnnouncementService {
       threadId,
       url: `https://discord.com/channels/${guild.id}/${channel.id}/${message.id}`,
     }
-  }
-
-  channelsForMenu(): { key: string; name: string }[] {
-    return [...this.loaded.channels.values()]
-      .filter((channel) => channel.type === 'text' || channel.type === 'announcement')
-      .map((channel) => ({ key: channel.key, name: channel.name }))
   }
 }

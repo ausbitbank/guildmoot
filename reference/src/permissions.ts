@@ -64,9 +64,7 @@ export function staffOverwrites(input: {
   botId: string
   staffRoleIds: readonly string[]
 }): OverwriteResolvable[] {
-  const overwrites: OverwriteResolvable[] = [
-    { id: input.everyoneId, deny: [PermissionFlagsBits.ViewChannel] },
-  ]
+  const overwrites: OverwriteResolvable[] = [{ id: input.everyoneId, deny: [PermissionFlagsBits.ViewChannel] }]
   for (const roleId of input.staffRoleIds) {
     overwrites.push({
       id: roleId,
@@ -98,10 +96,7 @@ export function channelOverwrites(input: {
       overwrites.push(botOverwrite(input.botId, true))
       return overwrites
     }
-    return [
-      { id: input.everyoneId, allow: VOICE_USE },
-      botOverwrite(input.botId, true),
-    ]
+    return [{ id: input.everyoneId, allow: VOICE_USE }, botOverwrite(input.botId, true)]
   }
 
   const allow = [...TEXT_READ]
@@ -118,10 +113,7 @@ export function channelOverwrites(input: {
     allow.push(...TEXT_SEND)
   }
 
-  const overwrites: OverwriteResolvable[] = [
-    { id: input.everyoneId, allow, deny },
-    botOverwrite(input.botId, false),
-  ]
+  const overwrites: OverwriteResolvable[] = [{ id: input.everyoneId, allow, deny }, botOverwrite(input.botId, false)]
 
   if (input.access === 'member') {
     // The member gate replaces the public allow with a role-only allow.
@@ -139,7 +131,14 @@ export function channelOverwrites(input: {
   return overwrites
 }
 
-export const CHANNEL_TYPES: Record<ChannelTypeName, ChannelType> = {
+/** The only channel kinds a preset may ask setup to create. */
+export type PresetChannelType =
+  | ChannelType.GuildText
+  | ChannelType.GuildVoice
+  | ChannelType.GuildForum
+  | ChannelType.GuildAnnouncement
+
+export const CHANNEL_TYPES: Record<ChannelTypeName, PresetChannelType> = {
   text: ChannelType.GuildText,
   announcement: ChannelType.GuildAnnouncement,
   forum: ChannelType.GuildForum,

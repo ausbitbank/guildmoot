@@ -54,9 +54,7 @@ describe('reference datasets', () => {
     const loaded = withReference({
       name: 'Example reference',
       homeUrl: 'https://example.test/',
-      entries: [
-        { id: 'bakery', title: 'Bakery', category: 'Building', facts: [{ label: 'Cost', value: '150' }] },
-      ],
+      entries: [{ id: 'bakery', title: 'Bakery', category: 'Building', facts: [{ label: 'Cost', value: '150' }] }],
     })
     expect(loaded.reference?.name).toBe('Example reference')
     expect(loaded.reference?.entries).toHaveLength(1)

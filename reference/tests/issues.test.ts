@@ -1,12 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import {
-  buildIssueBody,
-  issueDraftUrl,
-  issueLabels,
-  issueRepos,
-  redact,
-  redactionPatterns,
-} from '../src/issues'
+import { buildIssueBody, issueDraftUrl, issueLabels, issueRepos, redact, redactionPatterns } from '../src/issues'
 import type { Preset } from '../src/types'
 
 const preset = (extra: Partial<Preset> = {}): Preset =>
@@ -46,13 +39,10 @@ describe('issue redaction', () => {
 
 describe('buildIssueBody', () => {
   test('includes summary, steps, and a transcript with links', () => {
-    const body = buildIssueBody(
-      { title: 'Bug', summary: 'It broke.', steps: '1. Click', repo: 'o/r' },
-      [
-        { authorName: 'Ada', content: 'It is broken', createdAt: '2026-01-01T00:00:00Z', url: 'https://discord.test/1' },
-        { authorName: 'Bob', content: '', createdAt: '2026-01-01T00:01:00Z', attachments: ['https://cdn.test/a.png'] },
-      ],
-    )
+    const body = buildIssueBody({ title: 'Bug', summary: 'It broke.', steps: '1. Click', repo: 'o/r' }, [
+      { authorName: 'Ada', content: 'It is broken', createdAt: '2026-01-01T00:00:00Z', url: 'https://discord.test/1' },
+      { authorName: 'Bob', content: '', createdAt: '2026-01-01T00:01:00Z', attachments: ['https://cdn.test/a.png'] },
+    ])
     expect(body).toContain('It broke.')
     expect(body).toContain('1. Click')
     expect(body).toContain('**Ada**')
@@ -76,9 +66,9 @@ describe('buildIssueBody', () => {
 
 describe('issue configuration', () => {
   test('prefers preset repositories and falls back to one repo', () => {
-    expect(issueRepos(preset({ integrations: { github: { issueRepos: [{ name: 'App', value: 'o/app' }] } } }))).toEqual([
-      { name: 'App', value: 'o/app' },
-    ])
+    expect(issueRepos(preset({ integrations: { github: { issueRepos: [{ name: 'App', value: 'o/app' }] } } }))).toEqual(
+      [{ name: 'App', value: 'o/app' }],
+    )
     expect(issueRepos(preset(), 'o/fallback')).toEqual([{ name: 'o/fallback', value: 'o/fallback' }])
     expect(issueRepos(preset())).toEqual([])
   })

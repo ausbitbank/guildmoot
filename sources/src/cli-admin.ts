@@ -18,9 +18,14 @@ export function adminClientFromEnv(env: NodeJS.ProcessEnv = process.env): AdminC
   return { baseUrl, token }
 }
 
-export async function adminPost(client: AdminClient, path: string, body: unknown): Promise<{ ok: boolean; status: number; data: unknown }> {
+export async function adminPost(
+  client: AdminClient,
+  path: string,
+  body: unknown,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; status: number; data: unknown }> {
   try {
-    const response = await fetch(new URL(path, client.baseUrl), {
+    const response = await fetchImpl(new URL(path, client.baseUrl), {
       method: 'POST',
       headers: { authorization: `Bearer ${client.token}`, 'content-type': 'application/json' },
       body: JSON.stringify(body),

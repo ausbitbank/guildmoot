@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   const config = loadConfig()
   const log = new Logger(config.logLevel)
   const loaded = loadPreset(config.presetPath)
-  const store = new Store(config.databasePath, config.guildId)
+  const store = Store.open(config.databasePath, config.guildId)
 
   const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildMessages]
   if (config.joinAlertsEnabled || loaded.preset.onboarding.welcomeDm || loaded.preset.onboarding.welcomeMessage) {
@@ -29,12 +29,23 @@ async function main(): Promise<void> {
   const client = new Client({ intents })
   const setup = new SetupService(client, config, loaded, store, log)
   const moderation = new ModerationService(config, loaded, store, log)
-  const community = new CommunityService(client, config, loaded, store, log)
-  const announcements = new AnnouncementService(client, loaded, store, log)
+  const announcements = new AnnouncementService(client, store, log)
+  const community = new CommunityService(client, config, loaded, store, log, announcements)
   const sources = config.sourcesUrl
     ? new SourcesClient({ baseUrl: config.sourcesUrl, token: config.sourcesToken })
     : undefined
-  const ctx: AppContext = { config, loaded, store, log, setup, moderation, community, announcements, sources, startedAt }
+  const ctx: AppContext = {
+    config,
+    loaded,
+    store,
+    log,
+    setup,
+    moderation,
+    community,
+    announcements,
+    sources,
+    startedAt,
+  }
 
   let http: ReturnType<typeof startHttp> | undefined
   let nudgeTimer: ReturnType<typeof setInterval> | undefined

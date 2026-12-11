@@ -43,7 +43,11 @@ describe('Hive mapping', () => {
       source,
       post(['devlog-9'], {
         title: 'Devlog 9',
-        json_metadata: JSON.stringify({ tags: ['devlog-9'], image: ['https://cdn.test/a.png'], description: 'What shipped' }),
+        json_metadata: JSON.stringify({
+          tags: ['devlog-9'],
+          image: ['https://cdn.test/a.png'],
+          description: 'What shipped',
+        }),
       }),
     )
     expect(item?.title).toBe('Devlog 9')

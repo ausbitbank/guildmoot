@@ -1,4 +1,4 @@
-import { ChannelType, PermissionFlagsBits, type Client, type Guild } from 'discord.js'
+import { ChannelType, PermissionFlagsBits, type Guild } from 'discord.js'
 import { duplicateAutoModRules, findAutoModRule } from './automod'
 import type { Config } from './config'
 import type { LoadedPreset } from './preset'
@@ -12,13 +12,7 @@ export interface Check {
   detail: string
 }
 
-export async function auditGuild(
-  guild: Guild,
-  client: Client,
-  loaded: LoadedPreset,
-  config: Config,
-  store: Store,
-): Promise<Check[]> {
+export async function auditGuild(guild: Guild, loaded: LoadedPreset, config: Config, store: Store): Promise<Check[]> {
   const checks: Check[] = []
   const add = (name: string, ok: boolean, detail: string) => checks.push({ name, ok, detail })
   const me = guild.members.me ?? (await guild.members.fetchMe())
@@ -42,17 +36,25 @@ export async function auditGuild(
 
   for (const spec of loaded.preset.roles) {
     const id = store.managed('role', spec.key)
-    const role = id ? await guild.roles.fetch(id).catch(() => null) : guild.roles.cache.find((item) => item.name === spec.name)
+    const role = id
+      ? await guild.roles.fetch(id).catch(() => null)
+      : guild.roles.cache.find((item) => item.name === spec.name)
     if (!role) {
       add(`Role: ${spec.name}`, false, 'missing; run setup')
       continue
     }
-    add(`Role: ${spec.name}`, me.roles.highest.position > role.position, `position ${role.position}, bot ${me.roles.highest.position}`)
+    add(
+      `Role: ${spec.name}`,
+      me.roles.highest.position > role.position,
+      `position ${role.position}, bot ${me.roles.highest.position}`,
+    )
   }
 
   for (const spec of loaded.preset.categories) {
     const id = store.managed('category', spec.key)
-    const category = id ? await guild.channels.fetch(id).catch(() => null) : guild.channels.cache.find((item) => item.name === spec.name)
+    const category = id
+      ? await guild.channels.fetch(id).catch(() => null)
+      : guild.channels.cache.find((item) => item.name === spec.name)
     if (!category) {
       add(`Category: ${spec.name}`, false, id ? 'stored category is missing; run setup' : 'missing; run setup')
       continue
@@ -66,7 +68,9 @@ export async function auditGuild(
 
   for (const spec of loaded.preset.channels) {
     const id = store.managed('channel', spec.key)
-    const channel = id ? await guild.channels.fetch(id).catch(() => null) : guild.channels.cache.find((item) => item.name === spec.name)
+    const channel = id
+      ? await guild.channels.fetch(id).catch(() => null)
+      : guild.channels.cache.find((item) => item.name === spec.name)
     if (!channel) {
       add(`Channel: #${spec.name}`, false, id ? 'stored channel is missing; run setup' : 'missing; run setup')
       continue
@@ -95,12 +99,15 @@ export async function auditGuild(
   )
 
   for (const key of ['modlog', 'honeypot'] as const) {
-    const presetKey =
-      key === 'modlog' ? loaded.preset.automod.modlogChannel : loaded.preset.automod.honeypotChannel
+    const presetKey = key === 'modlog' ? loaded.preset.automod.modlogChannel : loaded.preset.automod.honeypotChannel
     if (!presetKey) continue
     const id = store.managed('channel', presetKey)
     const channel = id ? await guild.channels.fetch(id).catch(() => null) : null
-    add(`${key === 'modlog' ? 'Mod-log' : 'Honeypot'} channel`, Boolean(channel), channel ? 'present' : 'missing; run setup')
+    add(
+      `${key === 'modlog' ? 'Mod-log' : 'Honeypot'} channel`,
+      Boolean(channel),
+      channel ? 'present' : 'missing; run setup',
+    )
   }
 
   if (loaded.preset.automod.enabled && me.permissions.has(PermissionFlagsBits.ManageGuild)) {
@@ -135,7 +142,6 @@ export async function auditGuild(
     placeholders.size === 0 ? 'none' : [...placeholders].map((value) => `[${value}]`).join(', '),
   )
 
-  void client
   return checks
 }
 

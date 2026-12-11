@@ -40,9 +40,12 @@ function authorized(request: Request, token: string): boolean {
   return scheme?.toLowerCase() === 'bearer' && Boolean(value) && safeEqual(value!, token)
 }
 
-async function readJson(request: Request): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; response: Response }> {
+async function readJson(
+  request: Request,
+): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; response: Response }> {
   const length = Number.parseInt(request.headers.get('content-length') ?? '0', 10)
-  if (Number.isFinite(length) && length > 128_000) return { ok: false, response: json(413, { error: 'body too large' }) }
+  if (Number.isFinite(length) && length > 128_000)
+    return { ok: false, response: json(413, { error: 'body too large' }) }
   try {
     return { ok: true, body: (await request.json()) as Record<string, unknown> }
   } catch {
@@ -127,8 +130,12 @@ export function startHttp(ctx: HttpContext) {
         const summary = typeof body.summary === 'string' ? body.summary.trim() : ''
         if (!title || title.length > 250) return json(400, { error: 'title must be 1-250 characters' })
         if (!summary || summary.length > 2000) return json(400, { error: 'summary must be 1-2000 characters' })
-        if (body.kind !== undefined && !KINDS.has(body.kind as AnnouncementKind)) return json(400, { error: 'invalid kind' })
-        if (body.channelKey !== undefined && (typeof body.channelKey !== 'string' || !/^[a-z0-9-]+$/.test(body.channelKey))) {
+        if (body.kind !== undefined && !KINDS.has(body.kind as AnnouncementKind))
+          return json(400, { error: 'invalid kind' })
+        if (
+          body.channelKey !== undefined &&
+          (typeof body.channelKey !== 'string' || !/^[a-z0-9-]+$/.test(body.channelKey))
+        ) {
           return json(400, { error: 'invalid channelKey' })
         }
         if (body.roleKey !== undefined && (typeof body.roleKey !== 'string' || !/^[a-z0-9-]+$/.test(body.roleKey))) {
@@ -209,7 +216,13 @@ export function startHttp(ctx: HttpContext) {
           return json(200, { ok: true, preview: true, id: digest.id, count: rendered.count, summary: rendered.summary })
         }
         const result = await ctx.digests.post(digest, { days })
-        return json(200, { ok: true, id: digest.id, posted: result.posted, count: result.count, summary: result.summary })
+        return json(200, {
+          ok: true,
+          id: digest.id,
+          posted: result.posted,
+          count: result.count,
+          summary: result.summary,
+        })
       }
 
       if (url.pathname === '/issue') {

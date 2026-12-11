@@ -5,7 +5,7 @@ const GUILD = '1'.repeat(18)
 let store: Store
 
 beforeEach(() => {
-  store = new Store(':memory:', GUILD)
+  store = Store.open(':memory:', GUILD)
 })
 
 describe('store', () => {
