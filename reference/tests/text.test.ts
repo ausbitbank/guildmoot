@@ -6,6 +6,9 @@ describe('text helpers', () => {
     const channels = new Map([['help', '111']])
     expect(linkChannels('Ask in #help, not #general.', channels)).toBe('Ask in <#111>, not #general.')
     expect(linkChannels('Already <#222> linked.', channels)).toBe('Already <#222> linked.')
+    expect(linkChannels('Read https://example.com/page#help for details.', channels)).toBe(
+      'Read https://example.com/page#help for details.',
+    )
   })
 
   test('finds placeholders', () => {

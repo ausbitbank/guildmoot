@@ -25,7 +25,8 @@
  *   node fleet/cli.mjs --root ../guildmoot-fleet down [all|<name>]
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { validatePreset } from '../scripts/lib/validate.mjs'
@@ -34,6 +35,21 @@ const kitRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const composeFile = join(kitRoot, 'fleet', 'compose.yml')
 const INTERNAL_BOT_PORT = 8796
 const INTERNAL_SOURCES_PORT = 8797
+const SERVER_NAME = /^[a-z][a-z0-9-]{0,39}$/
+const SNOWFLAKE = /^\d{15,22}$/
+const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
+
+function readJson(path) {
+  return JSON.parse(readFileSync(path, 'utf8'))
+}
+
+function writeJson(path, value) {
+  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`)
+}
+
+function randomToken() {
+  return randomBytes(32).toString('hex')
+}
 
 export function loadFleet(root, options = {}) {
   const path = join(root, 'fleet.json')
@@ -249,6 +265,325 @@ async function health(port, label) {
   return false
 }
 
+function listPresets() {
+  const directory = join(kitRoot, 'presets')
+  if (!existsSync(directory)) return []
+  return readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(directory, entry.name, 'preset.json')))
+    .map((entry) => entry.name)
+    .sort()
+}
+
+function resolvePresetDir(preset) {
+  const wanted = preset ?? 'oss-project'
+  const candidates = []
+  if (!wanted.includes('/') && !wanted.includes('\\')) candidates.push(join(kitRoot, 'presets', wanted))
+  candidates.push(resolve(process.cwd(), wanted), resolve(kitRoot, wanted))
+  const found = candidates.find((candidate) => existsSync(join(candidate, 'preset.json')))
+  if (!found) {
+    throw new Error(`unknown preset "${wanted}"; available: ${listPresets().join(', ') || 'none'}`)
+  }
+  return found
+}
+
+function choosePorts(fleet, requested) {
+  const used = new Set()
+  for (const entry of Object.values(fleet.servers ?? {})) {
+    for (const key of ['botPort', 'sourcesPort']) {
+      if (Number.isInteger(entry?.[key])) used.add(entry[key])
+    }
+  }
+  if (requested) {
+    const match = /^(\d{2,5})\s*[,-]\s*(\d{2,5})$/.exec(String(requested))
+    if (!match) throw new Error('--ports must look like 8800,8801')
+    const botPort = Number.parseInt(match[1], 10)
+    const sourcesPort = Number.parseInt(match[2], 10)
+    if (botPort < 1 || botPort > 65535 || sourcesPort < 1 || sourcesPort > 65535) {
+      throw new Error('ports must be between 1 and 65535')
+    }
+    if (botPort === sourcesPort) throw new Error('bot and sources ports must differ')
+    if (used.has(botPort) || used.has(sourcesPort)) {
+      throw new Error(`ports ${botPort}/${sourcesPort} are already used in fleet.json`)
+    }
+    return [botPort, sourcesPort]
+  }
+  let port = 8800
+  while (port < 65535) {
+    if (!used.has(port) && !used.has(port + 1)) return [port, port + 1]
+    port += 2
+  }
+  throw new Error('no free port pair found')
+}
+
+function channelKey(preset, preferred, predicate) {
+  const channels = Array.isArray(preset.channels) ? preset.channels : []
+  return (
+    channels.find((channel) => channel.key === preferred)?.key ??
+    channels.find(predicate)?.key ??
+    channels[0]?.key
+  )
+}
+
+function sourcesConfig(preset, options) {
+  const announcementKey = channelKey(preset, 'announcements', (channel) => channel.type === 'announcement')
+  const generalKey = channelKey(
+    preset,
+    'general',
+    (channel) => channel.type === 'text' && channel.access === 'open',
+  )
+  const githubKey = channelKey(
+    preset,
+    'github',
+    (channel) => channel.name === 'repository-activity' || channel.key === 'devchat',
+  )
+  const digestKey = channelKey(preset, 'announcements', (channel) => channel.type === 'announcement')
+  const repo = options.repo
+  const sources = []
+  const digests = []
+  if (repo) {
+    sources.push({
+      id: 'repository',
+      type: 'github',
+      repo,
+      events: ['release', 'commit', 'pull', 'issue'],
+      branch: options.branch ?? 'main',
+      channelKey: githubKey,
+      kind: 'announcement',
+      limit: 5,
+      groupCommits: true,
+    })
+    digests.push({
+      id: 'weekly',
+      title: 'Weekly update',
+      channelKey: digestKey,
+      kind: 'digest',
+      intervalHours: 168,
+      windowHours: 168,
+      maxItems: 8,
+      mode: 'merged-pulls',
+      repo,
+      includeCommunityPulse: true,
+      maxPerSection: 8,
+      sections: [
+        { name: 'Features', labels: ['feature', 'enhancement'] },
+        { name: 'Fixes', labels: ['bug', 'fix'] },
+        { name: 'Docs', labels: ['documentation', 'docs'] },
+        { name: 'Under the hood', labels: ['chore', 'refactor', 'ci', 'dependencies'] },
+      ],
+    })
+  }
+  return {
+    schemaVersion: 1,
+    bot: {
+      token: '${ANNOUNCE_TOKEN}',
+      defaultChannelKey: announcementKey,
+      defaultKind: 'announcement',
+    },
+    http: { enabled: true, port: INTERNAL_SOURCES_PORT },
+    databasePath: './data/sources.sqlite',
+    pollSeconds: 300,
+    drainSeconds: 30,
+    minGapSeconds: 600,
+    maxPerRun: 5,
+    maxAttempts: 5,
+    baselineOnFirstRun: true,
+    alerts: {
+      channelKey: generalKey,
+      afterFailures: 3,
+      cooldownSeconds: 3600,
+    },
+    sources,
+    digests,
+  }
+}
+
+function replaceInDirectory(directory, replacements) {
+  if (!existsSync(directory)) return
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const target = join(directory, entry.name)
+    if (entry.isDirectory()) replaceInDirectory(target, replacements)
+    else if (entry.isFile() && entry.name.endsWith('.md')) {
+      let content = readFileSync(target, 'utf8')
+      for (const [from, to] of replacements) content = content.split(from).join(to)
+      writeFileSync(target, content)
+    }
+  }
+}
+
+/**
+ * Scaffold a new server directory from a preset. Secrets that already exist are
+ * kept: `--force` replaces the preset and fleet entry, never the env files.
+ */
+export function newServer(root, options = {}) {
+  const name = options.name
+  if (!SERVER_NAME.test(name ?? '')) {
+    throw new Error('server name must be lowercase kebab-case, start with a letter, and be at most 40 characters')
+  }
+  const fleetPath = join(root, 'fleet.json')
+  if (!existsSync(fleetPath)) throw new Error(`no fleet.json in ${root}`)
+  const fleet = readJson(fleetPath)
+  if (fleet.schemaVersion !== 1) throw new Error('fleet.json: schemaVersion must be 1')
+  if (!fleet.servers || typeof fleet.servers !== 'object') throw new Error('fleet.json: servers is required')
+
+  const serverDir = join(root, 'servers', name)
+  if (fleet.servers[name] && !options.force) {
+    throw new Error(`servers/${name} is already in fleet.json; pass --force to replace the preset`)
+  }
+  if (existsSync(serverDir) && !options.force) {
+    throw new Error(`servers/${name} already exists; pass --force to replace the preset`)
+  }
+
+  const guildId = options.guildId ?? ''
+  const clientId = options.clientId ?? ''
+  for (const [label, value] of [
+    ['guild id', guildId],
+    ['client id', clientId],
+    ['owner id', options.ownerId ?? ''],
+  ]) {
+    if (value && !SNOWFLAKE.test(value)) throw new Error(`${label} must be a Discord snowflake`)
+  }
+  const repo = options.repo ?? ''
+  if (repo && !REPO.test(repo)) throw new Error('--repo must look like owner/name')
+
+  const presetSource = resolvePresetDir(options.preset)
+  const preset = readJson(join(presetSource, 'preset.json'))
+  const displayName = (options.displayName ?? preset.name).trim()
+  if (displayName.length < 3 || displayName.length > 80) {
+    throw new Error('display name must be 3-80 characters')
+  }
+  const description = (options.description ?? preset.description).trim()
+  const sourceUrl = options.sourceUrl ?? (repo ? `https://github.com/${repo}` : '')
+  const ports = choosePorts(fleet, options.ports)
+
+  const presetDir = join(serverDir, 'preset')
+  mkdirSync(serverDir, { recursive: true })
+  if (options.force && existsSync(presetDir)) {
+    rmSync(presetDir, { recursive: true, force: true })
+  }
+  cpSync(presetSource, presetDir, { recursive: true })
+  const copied = readJson(join(presetDir, 'preset.json'))
+  copied.id = name
+  copied.name = displayName
+  copied.description = description
+  writeJson(join(presetDir, 'preset.json'), copied)
+  replaceInDirectory(join(presetDir, 'copy'), [
+    ['[PROJECT]', displayName],
+    ['[PROJECT NAME]', displayName],
+  ])
+
+  const sourcesPath = join(serverDir, 'sources.json')
+  const sourcesCreated = !existsSync(sourcesPath) || Boolean(options['force-config'])
+  if (sourcesCreated) writeJson(sourcesPath, sourcesConfig(copied, { ...options, repo }))
+
+  const botEnvPath = join(serverDir, 'bot.env')
+  const sourcesEnvPath = join(serverDir, 'sources.env')
+  const botEnvCreated = !existsSync(botEnvPath)
+  const sourcesEnvCreated = !existsSync(sourcesEnvPath)
+  const existingBot = botEnvCreated ? {} : parseEnv(readFileSync(botEnvPath, 'utf8'))
+  const existingSources = sourcesEnvCreated ? {} : parseEnv(readFileSync(sourcesEnvPath, 'utf8'))
+  const announceToken = existingBot.ANNOUNCE_TOKEN ?? existingSources.ANNOUNCE_TOKEN ?? randomToken()
+  const adminToken = existingBot.SOURCES_ADMIN_TOKEN ?? existingSources.ADMIN_TOKEN ?? randomToken()
+  if (botEnvCreated) {
+    writeFileSync(
+      botEnvPath,
+      [
+        '# Discord application. Fill DISCORD_TOKEN and DISCORD_CLIENT_ID from the portal.',
+        `DISCORD_TOKEN=`,
+        `DISCORD_GUILD_ID=${guildId}`,
+        `DISCORD_CLIENT_ID=${clientId}`,
+        '',
+        '# Generated local control-API tokens. This file is gitignored.',
+        `ANNOUNCE_TOKEN=${announceToken}`,
+        `SOURCES_ADMIN_TOKEN=${adminToken}`,
+        '',
+        '# Optional project metadata',
+        `SOURCE_URL=${sourceUrl}`,
+        `ISSUE_DEFAULT_REPO=${repo}`,
+        `OWNER_DISCORD_IDS=${options.ownerId ?? ''}`,
+        '',
+        '# Runtime',
+        'LOG_LEVEL=info',
+        'REGISTER_COMMANDS=true',
+        'MODERATION_ENABLED=true',
+        'HONEYPOT_TIMEOUT_MINUTES=60',
+        'JOIN_ALERTS_ENABLED=false',
+        'HELP_NUDGE_ENABLED=true',
+        'HELP_NUDGE_HOURS=48',
+        'HTTP_ENABLED=true',
+        '',
+      ].join('\n'),
+      { mode: 0o600 },
+    )
+  }
+  if (sourcesEnvCreated) {
+    writeFileSync(
+      sourcesEnvPath,
+      [
+        '# Must match ANNOUNCE_TOKEN in bot.env',
+        `ANNOUNCE_TOKEN=${existingBot.ANNOUNCE_TOKEN ?? announceToken}`,
+        '# Must match SOURCES_ADMIN_TOKEN in bot.env',
+        `ADMIN_TOKEN=${existingBot.SOURCES_ADMIN_TOKEN ?? adminToken}`,
+        '',
+        'GITHUB_TOKEN=',
+        'GITHUB_ISSUE_TOKEN=',
+        `ISSUE_REPOS=${repo}`,
+        'LOG_LEVEL=info',
+        '',
+      ].join('\n'),
+      { mode: 0o600 },
+    )
+  }
+
+  fleet.servers[name] = { botPort: ports[0], sourcesPort: ports[1] }
+  writeJson(fleetPath, fleet)
+  mkdirSync(join(root, 'data', name, 'bot'), { recursive: true })
+  mkdirSync(join(root, 'data', name, 'sources'), { recursive: true })
+  mkdirSync(join(root, 'backups', name), { recursive: true })
+
+  const presetRoot = resolve(presetDir)
+  const result = validatePreset(copied, {
+    readCopy: (relative) => {
+      const target = resolve(presetDir, relative)
+      if (!target.startsWith(`${presetRoot}/`) || !existsSync(target) || !statSync(target).isFile()) return null
+      return readFileSync(target, 'utf8')
+    },
+  })
+
+  return {
+    name,
+    serverDir,
+    presetDir,
+    ports,
+    repo,
+    sourcesCreated,
+    botEnvCreated,
+    sourcesEnvCreated,
+    errors: result.errors,
+    warnings: result.warnings,
+  }
+}
+
+function commandNew(root, options) {
+  const result = newServer(root, options)
+  console.log(`created ${result.name} at ${result.serverDir}`)
+  console.log(`  bot port ${result.ports[0]}, sources port ${result.ports[1]}`)
+  console.log(`  preset: servers/${result.name}/preset (from ${options.preset ?? 'oss-project'})`)
+  console.log(`  sources: servers/${result.name}/sources.json ${result.sourcesCreated ? '(written)' : '(kept existing)'}`)
+  console.log(`  secrets: bot.env ${result.botEnvCreated ? '(new)' : '(kept existing)'}, sources.env ${result.sourcesEnvCreated ? '(new)' : '(kept existing)'}`)
+  for (const warning of result.warnings) console.log(`  warn  ${warning}`)
+  for (const error of result.errors) console.log(`  ERROR ${error}`)
+  console.log(`
+next steps:
+  1. Create a Discord application and put its token in servers/${result.name}/bot.env (DISCORD_TOKEN, DISCORD_CLIENT_ID).
+  2. Set DISCORD_GUILD_ID to the server id, or create the guild and invite the bot first.
+  3. Fill GITHUB_TOKEN in sources.env if you want higher GitHub polling limits.
+  4. Check that ${result.ports[0]} and ${result.ports[1]} are free on the host.
+  5. node fleet/cli.mjs --root ${root} validate ${result.name}
+  6. node fleet/cli.mjs --root ${root} build
+  7. node fleet/cli.mjs --root ${root} setup ${result.name}   # first install
+  8. node fleet/cli.mjs --root ${root} apply ${result.name}`)
+  if (result.errors.length > 0) process.exitCode = 1
+}
 export function selectServers(fleet, arg) {
   if (!arg || arg === 'all') return fleet.servers
   const server = fleet.servers.find((entry) => entry.name === arg)
@@ -357,14 +692,40 @@ function commandLogs(fleet, name, service = 'bot') {
 
 function parseArgs(argv) {
   const options = { _: [] }
+  const valueOptions = new Set([
+    'root',
+    'preset',
+    'name',
+    'display-name',
+    'description',
+    'guild-id',
+    'client-id',
+    'owner-id',
+    'repo',
+    'branch',
+    'source-url',
+    'ports',
+  ])
+  const camel = (value) => value.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
   for (let index = 0; index < argv.length; index += 1) {
     const value = argv[index]
-    if (value === '--root') options.root = argv[++index]
-    else if (value.startsWith('--root=')) options.root = value.slice(7)
-    else if (value === '--force') options.force = true
-    else if (value === '--no-health') options['no-health'] = true
-    else if (value === '--help' || value === '-h') options.help = true
-    else options._.push(value)
+    if (value === '--help' || value === '-h') {
+      options.help = true
+      continue
+    }
+    if (!value.startsWith('--')) {
+      options._.push(value)
+      continue
+    }
+    const equals = value.indexOf('=')
+    const key = equals === -1 ? value.slice(2) : value.slice(2, equals)
+    if (valueOptions.has(key)) {
+      const next = equals === -1 ? argv[++index] : value.slice(equals + 1)
+      if (next === undefined) throw new Error(`--${key} needs a value`)
+      options[camel(key)] = next
+    } else {
+      options[key] = true
+    }
   }
   return options
 }
@@ -372,6 +733,7 @@ function parseArgs(argv) {
 function usage() {
   console.log(`guildmoot fleet
 
+  node fleet/cli.mjs --root <fleet> new <server> [options]
   node fleet/cli.mjs --root <fleet> validate [all|<server>]
   node fleet/cli.mjs --root <fleet> build
   node fleet/cli.mjs --root <fleet> apply [all|<server>]
@@ -381,6 +743,19 @@ function usage() {
   node fleet/cli.mjs --root <fleet> setup [all|<server>]
   node fleet/cli.mjs --root <fleet> logs <server> [bot|sources]
   node fleet/cli.mjs --root <fleet> down [all|<server>]
+
+new options:
+  --preset <id|path>        preset to copy (default oss-project)
+  --name <display name>     replace the preset name and [PROJECT] in copy
+  --description <text>      replace the preset description
+  --repo <owner/name>       add a GitHub source and weekly digest
+  --guild-id <id>           write DISCORD_GUILD_ID
+  --client-id <id>          write DISCORD_CLIENT_ID
+  --owner-id <id>           write OWNER_DISCORD_IDS
+  --source-url <url>        public project URL for /about
+  --ports <bot,sources>     override the next free 88xx pair
+  --force                   replace the preset and fleet entry, keep secrets
+  --force-config            replace sources.json as well
 `)
 }
 
@@ -392,7 +767,14 @@ export async function main(argv = process.argv.slice(2)) {
   }
   const [command, target, extra] = options._
   if (!options.root) throw new Error('pass --root <fleet directory>')
-  const fleet = loadFleet(resolve(options.root), { root: resolve(options.root) })
+  const root = resolve(options.root)
+  if (command === 'new') {
+    if (!target) throw new Error('new needs a server name')
+    const displayName = options.displayName ?? options.name
+    commandNew(root, { ...options, name: target, displayName })
+    return
+  }
+  const fleet = loadFleet(root, { root })
 
   switch (command) {
     case 'validate':

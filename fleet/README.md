@@ -26,6 +26,46 @@ guildmoot-fleet/                private, configuration only
 `guildmootRef` in `fleet.json` pins the commit the images are built from.
 `imageTag` names the images; bump it per release so a rollback is a tag change.
 
+## Create a server
+
+Scaffold a server directory from a preset instead of copying one by hand. The
+command copies the preset, renames it, writes `sources.json` (a GitHub source and
+weekly digest when `--repo` is set), generates the paired local API tokens, adds
+the next free port pair to `fleet.json`, and creates the data and backup
+directories. It never generates or prints the Discord bot token.
+
+```bash
+node fleet/cli.mjs --root ~/guildmoot-fleet new acme \
+  --preset oss-project \
+  --name "Acme" \
+  --repo acme/acme \
+  --guild-id <guild-id> \
+  --owner-id <owner-id>
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--preset <id\|path>` | Preset to copy. Defaults to `oss-project`. |
+| `--name <text>` | Display name written to `preset.name`; replaces `[PROJECT]` in copy. |
+| `--description <text>` | Override the preset description. |
+| `--repo <owner/name>` | Add a GitHub source and weekly merged-PR digest. |
+| `--guild-id <id>` | Write `DISCORD_GUILD_ID` now, or leave it blank and fill it later. |
+| `--client-id <id>` | Write `DISCORD_CLIENT_ID`. |
+| `--owner-id <id>` | Write `OWNER_DISCORD_IDS` for the bot's owner-only commands. |
+| `--source-url <url>` | Public project URL shown by `/about`. Defaults to the repo URL. |
+| `--ports <bot,sources>` | Override the automatic next-free 88xx pair. |
+| `--force` | Replace the preset and fleet entry; existing secret files are kept. |
+| `--force-config` | Replace `sources.json` as well. |
+
+The generated `bot.env` has blank `DISCORD_TOKEN` and `DISCORD_CLIENT_ID`. Create
+the Discord application, put the bot token in that file, and either put the
+server id in `DISCORD_GUILD_ID` or create the guild and invite the bot first.
+Then run `validate <name>`, `build`, `setup <name>`, and `apply <name>`.
+
+If you create the guild with a bot token, the bot is the initial owner. Invite
+the human owner, transfer ownership with `PATCH /guilds/<id>` (`owner_id`), and
+enable Community as the human owner before running `setup` for the full forum
+and announcement layout.
 ## Deploy
 
 On the host, with the kit checked out next to the fleet directory:
