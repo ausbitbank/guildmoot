@@ -264,6 +264,7 @@ to apply changes.
 | Add a prompt | `prompts/` + `docs/AGENT-PROMPTS.md` table + README |
 | Add a preset | new folder, `preset.json`, copy, both preset tables |
 | Change a live server by hand | `docs/ADMIN-CHANGES.md`; prefer the preset and `/setup` |
+| Create a fleet server | `node fleet/cli.mjs --root <fleet> new <name> --preset <id> --name "<display>"`; then fill `bot.env`, `validate`, `build`, `setup`, `apply` |
 
 ## Definition of done
 

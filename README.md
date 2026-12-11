@@ -196,8 +196,10 @@ The [`fleet/`](fleet/) CLI builds one bot image and one sources image, then runs
 a single-guild container per server from a configuration directory:
 
 ```bash
+node fleet/cli.mjs --root ../guildmoot-fleet new acme --preset oss-project --name "Acme" --repo acme/acme
 node fleet/cli.mjs --root ../guildmoot-fleet validate all
 node fleet/cli.mjs --root ../guildmoot-fleet build
+node fleet/cli.mjs --root ../guildmoot-fleet setup acme
 node fleet/cli.mjs --root ../guildmoot-fleet apply all
 ```
 

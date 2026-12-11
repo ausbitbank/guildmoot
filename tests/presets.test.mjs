@@ -181,6 +181,18 @@ test('requires a staff mod-log when AutoMod is enabled', () => {
   assert.ok(errors.some((error) => error.includes('needs a mod-log channel')))
 })
 
+test('does not treat a URL fragment as a channel reference', () => {
+  const preset = basePreset()
+  const { warnings } = validatePreset(preset, {
+    readCopy: (path) =>
+      path.endsWith('welcome.md')
+        ? 'Read https://example.com/project#readme and then #renamed-channel.'
+        : 'Copy.',
+  })
+  assert.ok(warnings.some((warning) => warning.includes('#renamed-channel')))
+  assert.ok(!warnings.some((warning) => warning.includes('#readme')))
+})
+
 test('warns when copy references a channel that no longer exists', () => {
   const preset = basePreset()
   const { warnings } = validatePreset(preset, {

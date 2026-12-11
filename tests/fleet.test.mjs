@@ -1,10 +1,10 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { checkSecrets, composeEnv, loadFleet, normaliseFleet, parseEnv, validateServer } from '../fleet/cli.mjs'
+import { checkSecrets, composeEnv, loadFleet, newServer, normaliseFleet, parseEnv, validateServer } from '../fleet/cli.mjs'
 import { accessFromOverwrites, presetFromGuild, slug } from '../fleet/export.mjs'
 
 const presetDir = fileURLToPath(new URL('../presets/oss-project', import.meta.url))
@@ -149,6 +149,68 @@ describe('fleet preset validation', () => {
   })
 })
 
+
+describe('fleet new', () => {
+  test('scaffolds a server, picks the next ports, and writes paired secrets', () => {
+    const root = fleetRoot({ alpha: { botPort: 8800, sourcesPort: 8801 } })
+    const result = newServer(root, {
+      name: 'beta',
+      preset: 'oss-project',
+      displayName: 'Beta Project',
+      repo: 'example/beta',
+      guildId: '1234567890123456',
+      ownerId: '2234567890123456',
+    })
+    assert.deepEqual(result.ports, [8802, 8803])
+    assert.deepEqual(result.errors, [])
+    assert.ok(result.sourcesCreated)
+    assert.ok(result.botEnvCreated)
+    assert.ok(result.sourcesEnvCreated)
+
+    const preset = JSON.parse(readFileSync(join(root, 'servers/beta/preset/preset.json'), 'utf8'))
+    assert.equal(preset.id, 'beta')
+    assert.equal(preset.name, 'Beta Project')
+    const copy = readFileSync(join(root, 'servers/beta/preset/copy/welcome.md'), 'utf8')
+    assert.match(copy, /Welcome to Beta Project/)
+    assert.doesNotMatch(copy, /\[PROJECT\]/)
+
+    const fleet = JSON.parse(readFileSync(join(root, 'fleet.json'), 'utf8'))
+    assert.deepEqual(fleet.servers.beta, { botPort: 8802, sourcesPort: 8803 })
+
+    const bot = parseEnv(readFileSync(join(root, 'servers/beta/bot.env'), 'utf8'))
+    const sources = parseEnv(readFileSync(join(root, 'servers/beta/sources.env'), 'utf8'))
+    assert.equal(bot.ANNOUNCE_TOKEN, sources.ANNOUNCE_TOKEN)
+    assert.equal(bot.SOURCES_ADMIN_TOKEN, sources.ADMIN_TOKEN)
+    assert.equal(bot.DISCORD_GUILD_ID, '1234567890123456')
+    assert.equal(bot.DISCORD_TOKEN, '')
+    assert.equal(bot.OWNER_DISCORD_IDS, '2234567890123456')
+    assert.equal(bot.SOURCE_URL, 'https://github.com/example/beta')
+
+    const sourcesConfig = JSON.parse(readFileSync(join(root, 'servers/beta/sources.json'), 'utf8'))
+    assert.equal(sourcesConfig.sources[0].repo, 'example/beta')
+    assert.equal(sourcesConfig.digests[0].repo, 'example/beta')
+    assert.equal(sourcesConfig.http.port, 8797)
+  })
+
+  test('refuses an existing server without force, and force keeps existing secrets', () => {
+    const root = fleetRoot({ alpha: { botPort: 8800, sourcesPort: 8801 } })
+    newServer(root, { name: 'beta', preset: 'oss-project' })
+    const envPath = join(root, 'servers/beta/bot.env')
+    const original = readFileSync(envPath, 'utf8')
+    assert.throws(() => newServer(root, { name: 'beta' }), /already/) 
+    const result = newServer(root, { name: 'beta', preset: 'oss-project', force: true, displayName: 'Beta Again' })
+    assert.equal(result.botEnvCreated, false)
+    assert.equal(readFileSync(envPath, 'utf8'), original)
+    const preset = JSON.parse(readFileSync(join(root, 'servers/beta/preset/preset.json'), 'utf8'))
+    assert.equal(preset.name, 'Beta Again')
+  })
+
+  test('rejects an unknown preset and a bad server name', () => {
+    const root = fleetRoot({ alpha: { botPort: 8800, sourcesPort: 8801 } })
+    assert.throws(() => newServer(root, { name: 'beta', preset: 'nope' }), /unknown preset/)
+    assert.throws(() => newServer(root, { name: 'Bad Name' }), /lowercase kebab-case/)
+  })
+})
 describe('fleet server export', () => {
   const guild = { id: '1000', name: 'Example Community', description: null, verification_level: 2, explicit_content_filter: 2 }
   const everyone = (deny = 0n, allow = 0n) => ({ id: '1000', type: 0, deny: deny.toString(), allow: allow.toString() })

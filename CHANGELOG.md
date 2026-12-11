@@ -12,6 +12,9 @@ All notable changes to this project are documented here.
 - Added `fleet/`: one image, one single-guild container per server, with
   configuration kept in a private directory. The reference bot stays
   single-guild.
+- Added `fleet/cli.mjs new <server>`: scaffold a server directory from a preset,
+  generate paired local API tokens, add the next free port pair, and update
+  `fleet.json` without touching the Discord bot token.
 - Added `fleet/export.mjs`: adopt a live server as a fleet preset, inferring
   channels, access, roles, AutoMod, onboarding, and pinned starter copy.
 - Refactored the reference bot: setup, handlers, moderation and community are

@@ -300,9 +300,10 @@ export function validatePreset(preset, options = {}) {
         if (!isString(relative)) continue
         const content = readCopy(relative)
         if (typeof content !== 'string') continue
-        for (const match of content.matchAll(/#([a-z0-9][a-z0-9-]*)/g)) {
-          if (!channelNames.has(match[1])) {
-            warn(`copy.${key}`, `references unknown channel "#${match[1]}" (check for a stale name)`)
+        // Ignore URL fragments: https://example.com/page#readme is not a channel.
+        for (const match of content.matchAll(/(^|[^<\w/])#([a-z0-9][a-z0-9-]*)/g)) {
+          if (!channelNames.has(match[2])) {
+            warn(`copy.${key}`, `references unknown channel "#${match[2]}" (check for a stale name)`)
           }
         }
       }
