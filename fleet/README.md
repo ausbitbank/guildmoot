@@ -62,10 +62,12 @@ the Discord application, put the bot token in that file, and either put the
 server id in `DISCORD_GUILD_ID` or create the guild and invite the bot first.
 Then run `validate <name>`, `build`, `setup <name>`, and `apply <name>`.
 
-If you create the guild with a bot token, the bot is the initial owner. Invite
-the human owner, transfer ownership with `PATCH /guilds/<id>` (`owner_id`), and
-enable Community as the human owner before running `setup` for the full forum
-and announcement layout.
+A human creates the guild. Discord currently rejects `POST /guilds` from a bot
+token with `400 Bots cannot use this endpoint`; the bot joins through the OAuth2
+install link in [the getting started guide](../docs/GETTING-STARTED.md#5-invite-the-bot).
+Enable Community as the owner before `setup` so forums and announcement channels
+are real, not text fallbacks.
+
 ## Deploy
 
 On the host, with the kit checked out next to the fleet directory:
