@@ -49,7 +49,9 @@ describe('queue', () => {
     store.markBaseline([item('old')])
     expect(queue.drain(5, new Date('2026-12-09T10:00:00Z'))).toHaveLength(0)
     expect(queue.enqueue(item('old'))).toMatchObject({ queued: false })
-    expect(store.recentSent('2026-12-09T00:00:00Z')).toHaveLength(1)
+    expect(store.recentSent('2026-12-09T00:00:00Z')).toHaveLength(0)
+    expect(queue.counts()).toEqual({ pending: 0, sent: 0, dead: 0 })
+    expect(store.lastSentAt()).toBeUndefined()
   })
 
   test('clears a baseline so it can be backfilled', () => {
