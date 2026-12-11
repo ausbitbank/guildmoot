@@ -196,7 +196,7 @@ export class Store {
       .query(
         `SELECT id, payload, sent_at
          FROM items
-         WHERE sent_at IS NOT NULL AND sent_at >= ?
+         WHERE sent_at IS NOT NULL AND baseline = 0 AND sent_at >= ?
          ORDER BY sent_at DESC
          LIMIT ?`,
       )
@@ -211,9 +211,9 @@ export class Store {
   }
 
   lastSentAt(): string | undefined {
-    const row = this.db.query('SELECT MAX(sent_at) AS at FROM items WHERE sent_at IS NOT NULL').get() as {
-      at: string | null
-    } | null
+    const row = this.db
+      .query('SELECT MAX(sent_at) AS at FROM items WHERE sent_at IS NOT NULL AND baseline = 0')
+      .get() as { at: string | null } | null
     return row?.at ?? undefined
   }
 
@@ -222,7 +222,7 @@ export class Store {
       .query(
         `SELECT
            SUM(CASE WHEN sent_at IS NULL AND dead_at IS NULL THEN 1 ELSE 0 END) AS pending,
-           SUM(CASE WHEN sent_at IS NOT NULL THEN 1 ELSE 0 END) AS sent,
+           SUM(CASE WHEN sent_at IS NOT NULL AND baseline = 0 THEN 1 ELSE 0 END) AS sent,
            SUM(CASE WHEN dead_at IS NOT NULL THEN 1 ELSE 0 END) AS dead
          FROM items`,
       )
