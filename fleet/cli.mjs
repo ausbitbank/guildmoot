@@ -575,7 +575,7 @@ function commandNew(root, options) {
   console.log(`
 next steps:
   1. Create a Discord application and put its token in servers/${result.name}/bot.env (DISCORD_TOKEN, DISCORD_CLIENT_ID).
-  2. Set DISCORD_GUILD_ID to the server id, or create the guild and invite the bot first.
+  2. Create the server in Discord as its owner, enable Community, invite the bot, and set DISCORD_GUILD_ID.
   3. Fill GITHUB_TOKEN in sources.env if you want higher GitHub polling limits.
   4. Check that ${result.ports[0]} and ${result.ports[1]} are free on the host.
   5. node fleet/cli.mjs --root ${root} validate ${result.name}
