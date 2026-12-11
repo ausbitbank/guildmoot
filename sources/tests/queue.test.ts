@@ -15,7 +15,7 @@ const item = (id: string): Announcement => ({
 })
 
 beforeEach(() => {
-  store = new Store(':memory:')
+  store = Store.open(':memory:')
   queue = new Queue(store, 600, 3)
 })
 

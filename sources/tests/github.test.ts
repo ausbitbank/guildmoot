@@ -147,10 +147,11 @@ describe('GitHub adapter', () => {
 
 describe('ignored actors', () => {
   test('skips the configured logins in a grouped commit post', () => {
-    const item = groupCommits(
-      { ...source, ignoredActors: ['noisy-bot'] },
-      [commit('1111111', 'ada'), commit('2222222', 'noisy-bot'), commit('3333333', 'renovate[bot]')],
-    )
+    const item = groupCommits({ ...source, ignoredActors: ['noisy-bot'] }, [
+      commit('1111111', 'ada'),
+      commit('2222222', 'noisy-bot'),
+      commit('3333333', 'renovate[bot]'),
+    ])
     expect(item?.title).toContain('1 commit')
     expect(item?.summary).toContain('— ada')
     expect(item?.summary).not.toContain('noisy-bot')

@@ -11,21 +11,24 @@
   "scripts": {
     "start": "bun src/index.ts",
     "dev": "bun --watch src/index.ts",
-    "backfill": "bun src/backfill.ts",
-    "digest": "bun src/digest-cli.ts",
-    "sync": "bun src/sync-cli.ts",
-    "queue:flush": "bun src/queue-flush-cli.ts",
-    "notify:deploy": "bun src/notify-deploy-cli.ts",
-    "backup": "bun src/backup.ts",
+    "backfill": "bun src/cli/backfill.ts",
+    "digest": "bun src/cli/digest.ts",
+    "sync": "bun src/cli/sync.ts",
+    "queue:flush": "bun src/cli/queueFlush.ts",
+    "notify:deploy": "bun src/cli/notifyDeploy.ts",
+    "backup": "bun src/cli/backup.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "check": "bun run typecheck && bun test"
+    "check": "bun run format:check && bun run typecheck && bun test",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "prettier": "3.6.2"
   }
 }

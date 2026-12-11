@@ -79,7 +79,11 @@ describe('RSS adapter', () => {
   })
 
   test('passes through native link-preview mode', () => {
-    const items = parseRss(youtube, { ...source, native: true }, 'https://www.youtube.com/feeds/videos.xml?channel_id=UCexample')
+    const items = parseRss(
+      youtube,
+      { ...source, native: true },
+      'https://www.youtube.com/feeds/videos.xml?channel_id=UCexample',
+    )
     expect(items[0]?.native).toBe(true)
   })
 

@@ -1,16 +1,16 @@
 import { Client, GatewayIntentBits } from 'discord.js'
-import { loadConfig } from './config'
-import { auditGuild, printChecks } from './doctor'
-import { Logger } from './logger'
-import { loadPreset } from './preset'
-import { SetupService } from './setup'
-import { Store } from './store'
+import { loadConfig } from '../config'
+import { auditGuild, printChecks } from '../doctor'
+import { Logger } from '../logger'
+import { loadPreset } from '../preset'
+import { SetupService } from '../setup'
+import { Store } from '../store'
 
 async function main(): Promise<void> {
   const config = loadConfig()
   const log = new Logger(config.logLevel)
   const loaded = loadPreset(config.presetPath)
-  const store = new Store(config.databasePath, config.guildId)
+  const store = Store.open(config.databasePath, config.guildId)
   const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildMessages],
   })
@@ -21,7 +21,7 @@ async function main(): Promise<void> {
     if (!guild) throw new Error(`Guild ${config.guildId} is not available to this bot.`)
 
     if (process.argv.includes('--check') || process.argv.includes('--dry-run')) {
-      const checks = await auditGuild(guild, client, loaded, config, store)
+      const checks = await auditGuild(guild, loaded, config, store)
       const failed = printChecks(checks)
       process.exitCode = failed > 0 ? 1 : 0
       return

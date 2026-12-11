@@ -170,9 +170,6 @@ export function loadConfig(env: Env = process.env): Config {
   if (config.issueDefaultRepo && !/^[\w.-]+\/[\w.-]+$/.test(config.issueDefaultRepo)) {
     problems.push('ISSUE_DEFAULT_REPO must look like owner/name')
   }
-  if (config.httpEnabled && !config.announceToken) {
-    // The health endpoint still works; announcing stays disabled.
-  }
   if (problems.length > 0) throw new ConfigError(problems)
   return config
 }

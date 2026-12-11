@@ -3,6 +3,7 @@ import type { Store } from './store'
 import type { DigestConfig, DigestSection } from './types'
 import { cronMatches, minuteKey, parseCron, type ParsedCron } from './schedule'
 import { firstLine, truncate } from './format'
+import { USER_AGENT } from './http-json'
 
 export interface PullRequestSummary {
   number: number
@@ -100,7 +101,10 @@ export function buildMergedDigestMarkdown(input: {
 
   const contributors = contributorList(prs)
   if (contributors.length > 0) {
-    const shown = contributors.slice(0, 20).map((name) => `@${name}`).join(', ')
+    const shown = contributors
+      .slice(0, 20)
+      .map((name) => `@${name}`)
+      .join(', ')
     parts.push(`Thanks to ${shown}.`)
   }
 
@@ -156,7 +160,7 @@ export class DigestService {
       const url = new URL('/pulse', this.options.botUrl)
       url.searchParams.set('days', String(Math.max(1, Math.round(days))))
       const response = await fetchImpl(url, {
-        headers: { authorization: `Bearer ${this.options.botToken}`, 'user-agent': 'guildmoot-sources/0.9' },
+        headers: { authorization: `Bearer ${this.options.botToken}`, 'user-agent': USER_AGENT },
         signal: AbortSignal.timeout(10_000),
       })
       if (!response.ok) return undefined
@@ -187,7 +191,7 @@ export class DigestService {
     const response = await fetchImpl(url, {
       headers: {
         accept: 'application/vnd.github+json',
-        'user-agent': 'guildmoot-sources/0.9',
+        'user-agent': USER_AGENT,
         ...(this.options.githubToken ? { authorization: `Bearer ${this.options.githubToken}` } : {}),
       },
       signal: AbortSignal.timeout(20_000),
@@ -215,13 +219,15 @@ export class DigestService {
       }))
       .filter(
         (pull) =>
-          pull.author === 'unknown' ||
-          (!/\[bot\]$/i.test(pull.author) && !ignored.has(pull.author.toLowerCase())),
+          pull.author === 'unknown' || (!/\[bot\]$/i.test(pull.author) && !ignored.has(pull.author.toLowerCase())),
       )
   }
 
   /** Builds a digest body without posting. Used by previews and tests. */
-  async render(digest: DigestConfig, options: { days?: number; now?: Date } = {}): Promise<{ summary: string; count: number; since: Date }> {
+  async render(
+    digest: DigestConfig,
+    options: { days?: number; now?: Date } = {},
+  ): Promise<{ summary: string; count: number; since: Date }> {
     const now = options.now ?? new Date()
     const windowHours = options.days ? options.days * 24 : digest.windowHours
     const since = new Date(now.getTime() - windowHours * 3_600_000)

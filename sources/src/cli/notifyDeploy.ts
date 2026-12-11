@@ -1,4 +1,4 @@
-import { adminClientFromEnv, adminPost, flag, hasFlag } from './cli-admin'
+import { adminClientFromEnv, adminPost, flag, hasFlag } from '../cli-admin'
 
 /**
  * Notifies the sources service of a deploy. CI can call this instead of the

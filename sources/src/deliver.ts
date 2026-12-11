@@ -1,3 +1,4 @@
+import { USER_AGENT } from './http-json'
 import type { DeliveryResult, QueuedItem } from './types'
 
 export interface DeliveryOptions {
@@ -30,7 +31,7 @@ export async function deliver(item: QueuedItem, options: DeliveryOptions): Promi
       headers: {
         authorization: `Bearer ${options.token}`,
         'content-type': 'application/json',
-        'user-agent': 'guildmoot-sources/0.1',
+        'user-agent': USER_AGENT,
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),

@@ -52,13 +52,15 @@ export interface HelpThreadRecord {
   nudged_at: string | null
 }
 
+export type SuggestionStatus = 'idea' | 'planned' | 'shipped' | 'declined'
+
 export interface SuggestionRecord {
   thread_id: string
   guild_id: string
   channel_id: string
   author_id: string
   title: string
-  status: string
+  status: SuggestionStatus
   created_at: string
   updated_at: string
 }
@@ -227,16 +229,48 @@ CREATE TABLE IF NOT EXISTS issue_links (
 );
 `
 
+function asSuggestionStatus(value: string): SuggestionStatus {
+  return value === 'planned' || value === 'shipped' || value === 'declined' ? value : 'idea'
+}
+
+function mapSuggestion(row: SuggestionRecord | null | undefined): SuggestionRecord | undefined {
+  if (!row) return undefined
+  return { ...row, status: asSuggestionStatus((row as unknown as { status: string }).status) }
+}
+
+function mapReport(row: ReportRecord | null | undefined): ReportRecord | undefined {
+  if (!row) return undefined
+  const status = (row as unknown as { status: string }).status
+  const coerced = status === 'claimed' || status === 'resolved' ? status : 'open'
+  return { ...row, status: coerced }
+}
+
+function mapAppeal(row: AppealRecord | null | undefined): AppealRecord | undefined {
+  if (!row) return undefined
+  const status = (row as unknown as { status: string }).status
+  return { ...row, status: status === 'resolved' ? 'resolved' : 'open' }
+}
+
 export class Store {
   private readonly db: Database
 
-  constructor(
+  private constructor(
     path: string,
     private readonly guildId: string,
   ) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
     this.db = new Database(path, { create: true })
     if (path !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL;')
+  }
+
+  /** Open a store and apply the schema once, explicitly, at startup or in a test. */
+  static open(path: string, guildId: string): Store {
+    const store = new Store(path, guildId)
+    store.ensureSchema()
+    return store
+  }
+
+  private ensureSchema(): void {
     this.db.exec(SCHEMA)
     this.migrate()
   }
@@ -277,9 +311,9 @@ export class Store {
   }
 
   managed(kind: string, key: string): string | undefined {
-    const row = this.db.query('SELECT discord_id FROM managed WHERE kind = ? AND key = ?').get(kind, key) as
-      | { discord_id: string }
-      | null
+    const row = this.db.query('SELECT discord_id FROM managed WHERE kind = ? AND key = ?').get(kind, key) as {
+      discord_id: string
+    } | null
     return row?.discord_id
   }
 
@@ -332,9 +366,9 @@ export class Store {
   }
 
   report(id: number): ReportRecord | undefined {
-    return (this.db.query('SELECT * FROM reports WHERE id = ? AND guild_id = ?').get(id, this.guildId) as
-      | ReportRecord
-      | null) ?? undefined
+    return mapReport(
+      this.db.query('SELECT * FROM reports WHERE id = ? AND guild_id = ?').get(id, this.guildId) as ReportRecord | null,
+    )
   }
 
   claimReport(id: number, moderatorId: string): void {
@@ -358,9 +392,10 @@ export class Store {
   }
 
   listOpenReports(): ReportRecord[] {
-    return this.db
+    const rows = this.db
       .query("SELECT * FROM reports WHERE guild_id = ? AND status IN ('open', 'claimed') ORDER BY created_at ASC")
       .all(this.guildId) as ReportRecord[]
+    return rows.map((row) => mapReport(row)).filter((row): row is ReportRecord => Boolean(row))
   }
 
   reportCounts(): { open: number; handled: number } {
@@ -383,7 +418,9 @@ export class Store {
   }
 
   appeal(id: number): AppealRecord | undefined {
-    return (this.db.query('SELECT * FROM appeals WHERE id = ? AND guild_id = ?').get(id, this.guildId) as AppealRecord | null) ?? undefined
+    return mapAppeal(
+      this.db.query('SELECT * FROM appeals WHERE id = ? AND guild_id = ?').get(id, this.guildId) as AppealRecord | null,
+    )
   }
 
   resolveAppeal(id: number, reviewerId: string): void {
@@ -415,7 +452,10 @@ export class Store {
   }
 
   helpThread(threadId: string): HelpThreadRecord | undefined {
-    return (this.db.query('SELECT * FROM help_threads WHERE thread_id = ?').get(threadId) as HelpThreadRecord | null) ?? undefined
+    return (
+      (this.db.query('SELECT * FROM help_threads WHERE thread_id = ?').get(threadId) as HelpThreadRecord | null) ??
+      undefined
+    )
   }
 
   markHelpSolved(threadId: string): void {
@@ -444,7 +484,9 @@ export class Store {
   }
 
   suggestion(threadId: string): SuggestionRecord | undefined {
-    return (this.db.query('SELECT * FROM suggestions WHERE thread_id = ?').get(threadId) as SuggestionRecord | null) ?? undefined
+    return mapSuggestion(
+      this.db.query('SELECT * FROM suggestions WHERE thread_id = ?').get(threadId) as SuggestionRecord | null,
+    )
   }
 
   setSuggestionStatus(threadId: string, status: string): void {
@@ -455,9 +497,9 @@ export class Store {
 
   suggestionApproval(threadId: string): SuggestionApprovalRecord | undefined {
     return (
-      (this.db.query('SELECT * FROM suggestion_approvals WHERE thread_id = ?').get(threadId) as
-        | SuggestionApprovalRecord
-        | null) ?? undefined
+      (this.db
+        .query('SELECT * FROM suggestion_approvals WHERE thread_id = ?')
+        .get(threadId) as SuggestionApprovalRecord | null) ?? undefined
     )
   }
 
@@ -511,9 +553,10 @@ export class Store {
   }
 
   suggestionsSince(iso: string): SuggestionRecord[] {
-    return this.db
+    const rows = this.db
       .query('SELECT * FROM suggestions WHERE guild_id = ? AND created_at >= ?')
       .all(this.guildId, iso) as SuggestionRecord[]
+    return rows.map((row) => mapSuggestion(row)).filter((row): row is SuggestionRecord => Boolean(row))
   }
 
   suggestionCountsSince(iso: string): Record<string, number> {
@@ -559,9 +602,9 @@ export class Store {
   }
 
   announcementCount(): number {
-    const row = this.db
-      .query('SELECT COUNT(*) AS count FROM announcements WHERE guild_id = ?')
-      .get(this.guildId) as { count: number }
+    const row = this.db.query('SELECT COUNT(*) AS count FROM announcements WHERE guild_id = ?').get(this.guildId) as {
+      count: number
+    }
     return row.count
   }
 
@@ -593,15 +636,7 @@ export class Store {
            issue_url = excluded.issue_url,
            title = excluded.title`,
       )
-      .run(
-        input.threadId,
-        this.guildId,
-        input.repo,
-        input.issueNumber ?? null,
-        input.issueUrl,
-        input.title,
-        nowIso(),
-      )
+      .run(input.threadId, this.guildId, input.repo, input.issueNumber ?? null, input.issueUrl, input.title, nowIso())
   }
 
   issueLink(threadId: string): IssueLinkRecord | undefined {

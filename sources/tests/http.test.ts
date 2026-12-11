@@ -39,7 +39,7 @@ let base: string
 
 beforeEach(() => {
   process.env.SITE_WEBHOOK_TOKEN = TOKEN
-  store = new Store(':memory:')
+  store = Store.open(':memory:')
   const queue = new Queue(store, 0, 5)
   server = startHttp({
     config: config(),

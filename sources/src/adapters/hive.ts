@@ -1,4 +1,5 @@
 import { firstLine, stripHtml, truncate } from '../format'
+import { USER_AGENT } from '../http-json'
 import type { Announcement, AnnouncementKind, HivePostType, HiveSource } from '../types'
 
 /**
@@ -115,7 +116,7 @@ export async function fetchHive(
   const limit = options.limit ?? source.limit ?? 10
   const response = await fetchImpl(api, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'user-agent': 'guildmoot-sources/0.9' },
+    headers: { 'content-type': 'application/json', 'user-agent': USER_AGENT },
     body: JSON.stringify({
       jsonrpc: '2.0',
       method: 'bridge.get_account_posts',

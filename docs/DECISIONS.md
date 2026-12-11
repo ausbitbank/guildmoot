@@ -177,3 +177,23 @@ the bot is exactly the smaller reference implementation. Secrets stay split:
 `GITHUB_TOKEN` (read), `GITHUB_ISSUE_TOKEN` (issues write),
 `GITHUB_WEBHOOK_SECRET` (HMAC), and `ADMIN_TOKEN` (control API). Do not move feed
 polling or write credentials back into the bot.
+
+## ADR-015 — Small utilities are duplicated per package, not shared by import
+
+**Context.** `reference/` and `sources/` are deployed as separate Bun
+packages with separate lockfiles and images. They share a handful of tiny
+helpers: the logger, `truncate`, `json`/`safeEqual`, and the backup routine.
+Importing across package roots would force a workspace build and couple the
+two release cycles for under 100 lines of code.
+
+**Decision.** Keep the small helpers local to each package and treat the
+duplication as a boundary, not an accident. The logger is byte-identical and a
+root test fails if the copies drift. Package-specific differences (the
+`guildmoot-` vs `sources-` backup prefix, HTTP error wording) stay local. Do
+not add a shared package for helpers this small; revisit only if a third
+consumer appears or the shared surface grows past a few hundred lines.
+
+**Consequences.** A deliberate edit to the logger must be made twice; the
+parity test makes the omission loud. Larger shared logic (preset shape,
+announcement payload) belongs in the documented JSON/HTTP contracts instead of
+imported code.

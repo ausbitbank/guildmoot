@@ -3,6 +3,8 @@
  * lives only in the sources service; the bot never holds an Issues token.
  */
 
+import { USER_AGENT } from './http-json'
+
 export interface IssueRequest {
   repo: string
   title: string
@@ -56,7 +58,7 @@ export async function createIssue(
       headers: {
         accept: 'application/vnd.github+json',
         'content-type': 'application/json',
-        'user-agent': 'guildmoot-sources/0.9',
+        'user-agent': USER_AGENT,
         authorization: `Bearer ${options.token}`,
       },
       body: JSON.stringify({
@@ -75,7 +77,11 @@ export async function createIssue(
     }
     if (!response.ok) {
       const message = typeof data.message === 'string' ? data.message : text.slice(0, 200)
-      return { ok: false, status: response.status, error: `GitHub: HTTP ${response.status}${message ? ` ${message}` : ''}` }
+      return {
+        ok: false,
+        status: response.status,
+        error: `GitHub: HTTP ${response.status}${message ? ` ${message}` : ''}`,
+      }
     }
     return {
       ok: true,

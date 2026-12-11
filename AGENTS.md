@@ -90,9 +90,13 @@ Administrator to work around it.
 | `docs/` | Philosophy, server model, moderation, anti-spam, playbook, ops, languages, bot spec, decisions |
 | `prompts/` | Install, audit, copy, AutoMod review, incident, launch, bootstrap |
 | `reference/` | Bun + TypeScript + discord.js implementation |
-| `reference/src/setup.ts` | Idempotent reconciler and AutoMod builder |
-| `reference/src/moderation.ts` | Warnings, reports, appeals, lockdown, honeypot |
-| `reference/src/community.ts` | Help threads, nudges, suggestions, stats, shipped announcements |
+| `reference/src/setup.ts` | Setup ordering, preflight, and result |
+| `reference/src/setup/` | Role, channel, onboarding, AutoMod, menu reconcilers |
+| `reference/src/handlers/` | Command, menu, button, and modal handlers |
+| `reference/src/moderation.ts` | Moderation facade |
+| `reference/src/moderation/` | Warnings, lockdown, protections, reports |
+| `reference/src/community.ts` | Community facade |
+| `reference/src/community/` | Help threads, suggestions, forum tags |
 | `reference/src/faq.ts` | Markdown FAQ parser behind `/faq` |
 | `reference/src/issues.ts` | Thread transcript, redaction, and issue drafts for `/issue` |
 | `reference/src/sources-client.ts` | Control-API client for `/digest`, `/sync`, `/queue`, `/issue` |
@@ -104,6 +108,17 @@ Administrator to work around it.
 | `sources/src/webhook-github.ts` | GitHub HMAC verification and event mapping |
 | `sources/src/digest.ts` | Recent and merged-PR digests with community pulse |
 | `templates/` | Fill-in briefs, moderation policy, incident note |
+
+## Error handling
+
+- User-visible writes (Discord edits, pins, tag changes) go through
+  `bestEffort()` or log a warning with context. Silent `.catch(() => null)` is
+  reserved for read probes and best-effort lookups.
+- Never put an internal error message in a Discord reply. Expected problems
+  throw `UserError`; unexpected ones are logged with a short reference id and
+  answered generically.
+- A corrupt stored row must be quarantined (dead + `last_error`), not allowed
+  to crash a loop.
 
 ## Non-negotiable constraints
 

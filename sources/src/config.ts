@@ -17,15 +17,7 @@ type Env = Record<string, string | undefined>
 
 const KINDS = new Set<AnnouncementKind>(['announcement', 'release', 'event', 'digest'])
 const GITHUB_EVENTS = new Set(['release', 'commit', 'issue', 'pull'])
-const SOURCE_TYPES = new Set([
-  'rss',
-  'github',
-  'x',
-  'webhook',
-  'hive',
-  'github-ci',
-  'github-webhook',
-])
+const SOURCE_TYPES = new Set(['rss', 'github', 'x', 'webhook', 'hive', 'github-ci', 'github-webhook'])
 const HIVE_TYPES = new Set(['devlog', 'tour', 'release', 'post'])
 
 function substitute(value: unknown, env: Env): unknown {
@@ -65,6 +57,260 @@ function int(value: unknown, name: string, problems: string[], fallback: number,
   return value
 }
 
+function validateSourceEntry(
+  entry: Record<string, unknown>,
+  pathName: string,
+  type: string,
+  problems: string[],
+  paths: Set<string>,
+  env: Env,
+): void {
+  if (entry.channelKey !== undefined && !/^[a-z0-9-]+$/.test(String(entry.channelKey))) {
+    problems.push(`${pathName}.channelKey must be lowercase kebab-case`)
+  }
+  if (entry.roleKey !== undefined && !/^[a-z0-9-]+$/.test(String(entry.roleKey))) {
+    problems.push(`${pathName}.roleKey must be lowercase kebab-case`)
+  }
+  if (entry.kind !== undefined && !KINDS.has(entry.kind as AnnouncementKind)) {
+    problems.push(`${pathName}.kind must be announcement, release, event, or digest`)
+  }
+  if (entry.native !== undefined && typeof entry.native !== 'boolean') {
+    problems.push(`${pathName}.native must be a boolean`)
+  }
+
+  if (type === 'rss') {
+    assertUrl(problems, `${pathName}.url`, entry.url)
+    if (entry.include !== undefined && typeof entry.include !== 'string')
+      problems.push(`${pathName}.include must be a regex string`)
+    if (entry.exclude !== undefined && typeof entry.exclude !== 'string')
+      problems.push(`${pathName}.exclude must be a regex string`)
+    for (const field of ['include', 'exclude'] as const) {
+      if (typeof entry[field] === 'string') {
+        try {
+          new RegExp(entry[field] as string)
+        } catch {
+          problems.push(`${pathName}.${field} is not a valid regular expression`)
+        }
+      }
+    }
+  }
+
+  if (type === 'github') {
+    if (typeof entry.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(entry.repo)) {
+      problems.push(`${pathName}.repo must look like owner/name`)
+    }
+    if (!Array.isArray(entry.events) || entry.events.length === 0) {
+      problems.push(`${pathName}.events must be a non-empty array`)
+    } else {
+      for (const event of entry.events) {
+        if (!GITHUB_EVENTS.has(String(event))) problems.push(`${pathName}.events contains "${event}"`)
+      }
+    }
+    if (entry.branch !== undefined && typeof entry.branch !== 'string')
+      problems.push(`${pathName}.branch must be a string`)
+    if (entry.labels !== undefined && !Array.isArray(entry.labels)) problems.push(`${pathName}.labels must be an array`)
+    if (entry.groupCommits !== undefined && typeof entry.groupCommits !== 'boolean') {
+      problems.push(`${pathName}.groupCommits must be a boolean`)
+    }
+    if (entry.ignoredActors !== undefined) {
+      if (
+        !Array.isArray(entry.ignoredActors) ||
+        entry.ignoredActors.some((actor: unknown) => typeof actor !== 'string' || !actor.trim() || actor.length > 60)
+      ) {
+        problems.push(`${pathName}.ignoredActors must be an array of GitHub logins`)
+      }
+    }
+  }
+
+  if (type === 'x') {
+    if (typeof entry.screenName !== 'string' || !/^[A-Za-z0-9_]{1,15}$/.test(entry.screenName)) {
+      problems.push(`${pathName}.screenName must be a valid X handle without @`)
+    }
+    if (entry.url !== undefined) assertUrl(problems, `${pathName}.url`, entry.url)
+    if (entry.limit !== undefined) int(entry.limit, `${pathName}.limit`, problems, 10, 1, 50)
+    if (entry.replies !== undefined && typeof entry.replies !== 'boolean') {
+      problems.push(`${pathName}.replies must be a boolean`)
+    }
+  }
+
+  if (type === 'webhook') {
+    if (typeof entry.path !== 'string' || !entry.path.startsWith('/')) {
+      problems.push(`${pathName}.path must start with /`)
+    } else if (paths.has(entry.path)) {
+      problems.push(`${pathName}.path duplicates "${entry.path}"`)
+    } else {
+      paths.add(entry.path)
+    }
+    if (typeof entry.tokenEnv !== 'string' || !entry.tokenEnv) {
+      problems.push(`${pathName}.tokenEnv is required so the webhook is authenticated`)
+    } else if (!env[entry.tokenEnv]) {
+      problems.push(`${pathName}.tokenEnv "${entry.tokenEnv}" is empty`)
+    }
+  }
+
+  if (type === 'github-webhook') {
+    if (typeof entry.path !== 'string' || !entry.path.startsWith('/')) {
+      problems.push(`${pathName}.path must start with /`)
+    } else if (paths.has(entry.path)) {
+      problems.push(`${pathName}.path duplicates "${entry.path}"`)
+    } else {
+      paths.add(entry.path)
+    }
+    if (typeof entry.secretEnv !== 'string' || !entry.secretEnv) {
+      problems.push(`${pathName}.secretEnv is required so the signature can be verified`)
+    } else if (!env[entry.secretEnv]) {
+      problems.push(`${pathName}.secretEnv "${entry.secretEnv}" is empty`)
+    }
+    if (entry.repo !== undefined && (typeof entry.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(entry.repo))) {
+      problems.push(`${pathName}.repo must look like owner/name`)
+    }
+    if (entry.events !== undefined) {
+      if (!Array.isArray(entry.events)) problems.push(`${pathName}.events must be an array`)
+      else {
+        for (const event of entry.events) {
+          if (!GITHUB_EVENTS.has(String(event))) problems.push(`${pathName}.events contains "${event}"`)
+        }
+      }
+    }
+  }
+
+  if (type === 'hive') {
+    if (typeof entry.account !== 'string' || !/^[a-z0-9.-]{1,40}$/i.test(entry.account)) {
+      problems.push(`${pathName}.account must be a Hive username`)
+    }
+    if (entry.types !== undefined) {
+      if (!Array.isArray(entry.types) || entry.types.length === 0) {
+        problems.push(`${pathName}.types must be a non-empty array`)
+      } else {
+        for (const kind of entry.types) {
+          if (!HIVE_TYPES.has(String(kind))) problems.push(`${pathName}.types contains "${kind}"`)
+        }
+      }
+    }
+    if (entry.api !== undefined) assertUrl(problems, `${pathName}.api`, entry.api)
+    if (entry.frontend !== undefined) assertUrl(problems, `${pathName}.frontend`, entry.frontend)
+    if (entry.limit !== undefined) int(entry.limit, `${pathName}.limit`, problems, 10, 1, 50)
+  }
+
+  if (type === 'github-ci') {
+    if (typeof entry.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(entry.repo)) {
+      problems.push(`${pathName}.repo must look like owner/name`)
+    }
+    if (entry.branch !== undefined && typeof entry.branch !== 'string')
+      problems.push(`${pathName}.branch must be a string`)
+  }
+}
+
+function validateDigestEntry(
+  entry: Record<string, unknown>,
+  pathName: string,
+  problems: string[],
+  ids: Set<string>,
+  digestIds: Set<string>,
+  digests: DigestConfig[],
+): void {
+  const id = typeof entry.id === 'string' ? entry.id : ''
+  if (!/^[a-z0-9-]{1,40}$/.test(id)) problems.push(`${pathName}.id must be lowercase kebab-case`)
+  else if (digestIds.has(id)) problems.push(`${pathName}.id duplicates "${id}"`)
+  digestIds.add(id)
+  if (typeof entry.title !== 'string' || entry.title.length < 1 || entry.title.length > 100) {
+    problems.push(`${pathName}.title must be 1-100 characters`)
+  }
+  if (typeof entry.channelKey !== 'string' || !/^[a-z0-9-]+$/.test(entry.channelKey)) {
+    problems.push(`${pathName}.channelKey must be lowercase kebab-case`)
+  }
+  if (entry.kind !== undefined && !KINDS.has(entry.kind as AnnouncementKind)) {
+    problems.push(`${pathName}.kind must be announcement, release, event, or digest`)
+  }
+  const intervalHours = int(entry.intervalHours, `${pathName}.intervalHours`, problems, 168, 1, 720)
+  const windowHours = int(entry.windowHours, `${pathName}.windowHours`, problems, intervalHours, 1, 720)
+  const maxItems = int(entry.maxItems, `${pathName}.maxItems`, problems, 8, 1, 20)
+  if (entry.sources !== undefined && !Array.isArray(entry.sources)) {
+    problems.push(`${pathName}.sources must be an array`)
+  } else if (Array.isArray(entry.sources)) {
+    for (const sourceId of entry.sources) {
+      if (!ids.has(String(sourceId))) problems.push(`${pathName}.sources references unknown source "${sourceId}"`)
+    }
+  }
+  const mode = entry.mode === undefined ? 'recent' : entry.mode
+  if (mode !== 'recent' && mode !== 'merged-pulls') {
+    problems.push(`${pathName}.mode must be recent or merged-pulls`)
+  }
+  if (mode === 'merged-pulls' && (typeof entry.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(entry.repo))) {
+    problems.push(`${pathName}.repo must look like owner/name for merged-pulls digests`)
+  }
+  if (entry.includeCommunityPulse !== undefined && typeof entry.includeCommunityPulse !== 'boolean') {
+    problems.push(`${pathName}.includeCommunityPulse must be a boolean`)
+  }
+  const sections: DigestSection[] = []
+  if (entry.sections !== undefined) {
+    if (!Array.isArray(entry.sections)) {
+      problems.push(`${pathName}.sections must be an array`)
+    } else {
+      for (const [sectionIndex, section] of entry.sections.entries()) {
+        const sectionPath = `${pathName}.sections[${sectionIndex}]`
+        if (!isObject(section)) {
+          problems.push(`${sectionPath} must be an object`)
+          continue
+        }
+        if (typeof section.name !== 'string' || section.name.length < 1 || section.name.length > 60) {
+          problems.push(`${sectionPath}.name must be 1-60 characters`)
+        }
+        if (!Array.isArray(section.labels) || section.labels.length === 0) {
+          problems.push(`${sectionPath}.labels must be a non-empty array`)
+        } else {
+          sections.push({
+            name: String(section.name ?? ''),
+            labels: section.labels.map((label: unknown) => String(label).toLowerCase()),
+          })
+        }
+      }
+    }
+  }
+  let cron: string | undefined
+  if (entry.cron !== undefined) {
+    if (typeof entry.cron !== 'string' || !entry.cron.trim()) {
+      problems.push(`${pathName}.cron must be a cron string`)
+    } else {
+      const problem = validateCron(entry.cron)
+      if (problem) problems.push(`${pathName}.cron: ${problem}`)
+      else cron = entry.cron.trim()
+    }
+  }
+  let timezone: string | undefined
+  if (entry.timezone !== undefined) {
+    if (typeof entry.timezone !== 'string' || !entry.timezone.trim()) {
+      problems.push(`${pathName}.timezone must be an IANA timezone`)
+    } else {
+      const problem = validateTimezone(entry.timezone)
+      if (problem) problems.push(`${pathName}.timezone: ${problem}`)
+      else timezone = entry.timezone.trim()
+    }
+  }
+  const ignoredActors = Array.isArray(entry.ignoredActors)
+    ? entry.ignoredActors.map((actor: unknown) => String(actor))
+    : undefined
+
+  digests.push({
+    id,
+    title: String(entry.title ?? ''),
+    channelKey: String(entry.channelKey ?? ''),
+    kind: entry.kind as AnnouncementKind | undefined,
+    intervalHours,
+    cron,
+    timezone,
+    ignoredActors,
+    windowHours,
+    sources: Array.isArray(entry.sources) ? entry.sources.map(String) : undefined,
+    maxItems,
+    mode: mode as 'recent' | 'merged-pulls',
+    repo: typeof entry.repo === 'string' ? entry.repo : undefined,
+    sections: sections.length > 0 ? sections : undefined,
+    maxPerSection: int(entry.maxPerSection, `${pathName}.maxPerSection`, problems, 8, 1, 20),
+    includeCommunityPulse: entry.includeCommunityPulse === true,
+  })
+}
+
 export function loadSourcesConfig(path: string, env: Env = process.env): SourcesConfig {
   const fullPath = resolve(path)
   if (!existsSync(fullPath)) throw new ConfigError([`config not found: ${fullPath}`])
@@ -89,7 +335,7 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
   const http = isObject(data.http) ? data.http : {}
   const httpConfig = {
     enabled: http.enabled === undefined ? true : http.enabled === true,
-    host: typeof http.host === 'string' ? http.host : env.HTTP_HOST ?? '127.0.0.1',
+    host: typeof http.host === 'string' ? http.host : (env.HTTP_HOST ?? '127.0.0.1'),
     port: int(http.port, 'http.port', problems, 8791, 1, 65535),
   }
 
@@ -114,136 +360,7 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
       problems.push(`${pathName}.type must be rss, github, x, webhook, hive, github-ci, or github-webhook`)
       continue
     }
-    if (entry.channelKey !== undefined && !/^[a-z0-9-]+$/.test(String(entry.channelKey))) {
-      problems.push(`${pathName}.channelKey must be lowercase kebab-case`)
-    }
-    if (entry.roleKey !== undefined && !/^[a-z0-9-]+$/.test(String(entry.roleKey))) {
-      problems.push(`${pathName}.roleKey must be lowercase kebab-case`)
-    }
-    if (entry.kind !== undefined && !KINDS.has(entry.kind as AnnouncementKind)) {
-      problems.push(`${pathName}.kind must be announcement, release, event, or digest`)
-    }
-    if (entry.native !== undefined && typeof entry.native !== 'boolean') {
-      problems.push(`${pathName}.native must be a boolean`)
-    }
-
-    if (type === 'rss') {
-      assertUrl(problems, `${pathName}.url`, entry.url)
-      if (entry.include !== undefined && typeof entry.include !== 'string') problems.push(`${pathName}.include must be a regex string`)
-      if (entry.exclude !== undefined && typeof entry.exclude !== 'string') problems.push(`${pathName}.exclude must be a regex string`)
-      for (const field of ['include', 'exclude'] as const) {
-        if (typeof entry[field] === 'string') {
-          try {
-            new RegExp(entry[field] as string)
-          } catch {
-            problems.push(`${pathName}.${field} is not a valid regular expression`)
-          }
-        }
-      }
-    }
-
-    if (type === 'github') {
-      if (typeof entry.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(entry.repo)) {
-        problems.push(`${pathName}.repo must look like owner/name`)
-      }
-      if (!Array.isArray(entry.events) || entry.events.length === 0) {
-        problems.push(`${pathName}.events must be a non-empty array`)
-      } else {
-        for (const event of entry.events) {
-          if (!GITHUB_EVENTS.has(String(event))) problems.push(`${pathName}.events contains "${event}"`)
-        }
-      }
-      if (entry.branch !== undefined && typeof entry.branch !== 'string') problems.push(`${pathName}.branch must be a string`)
-      if (entry.labels !== undefined && !Array.isArray(entry.labels)) problems.push(`${pathName}.labels must be an array`)
-      if (entry.groupCommits !== undefined && typeof entry.groupCommits !== 'boolean') {
-        problems.push(`${pathName}.groupCommits must be a boolean`)
-      }
-      if (entry.ignoredActors !== undefined) {
-        if (
-          !Array.isArray(entry.ignoredActors) ||
-          entry.ignoredActors.some((actor: unknown) => typeof actor !== 'string' || !actor.trim() || actor.length > 60)
-        ) {
-          problems.push(`${pathName}.ignoredActors must be an array of GitHub logins`)
-        }
-      }
-    }
-
-    if (type === 'x') {
-      if (typeof entry.screenName !== 'string' || !/^[A-Za-z0-9_]{1,15}$/.test(entry.screenName)) {
-        problems.push(`${pathName}.screenName must be a valid X handle without @`)
-      }
-      if (entry.url !== undefined) assertUrl(problems, `${pathName}.url`, entry.url)
-      if (entry.limit !== undefined) int(entry.limit, `${pathName}.limit`, problems, 10, 1, 50)
-      if (entry.replies !== undefined && typeof entry.replies !== 'boolean') {
-        problems.push(`${pathName}.replies must be a boolean`)
-      }
-    }
-
-    if (type === 'webhook') {
-      if (typeof entry.path !== 'string' || !entry.path.startsWith('/')) {
-        problems.push(`${pathName}.path must start with /`)
-      } else if (paths.has(entry.path)) {
-        problems.push(`${pathName}.path duplicates "${entry.path}"`)
-      } else {
-        paths.add(entry.path)
-      }
-      if (typeof entry.tokenEnv !== 'string' || !entry.tokenEnv) {
-        problems.push(`${pathName}.tokenEnv is required so the webhook is authenticated`)
-      } else if (!env[entry.tokenEnv]) {
-        problems.push(`${pathName}.tokenEnv "${entry.tokenEnv}" is empty`)
-      }
-    }
-
-    if (type === 'github-webhook') {
-      if (typeof entry.path !== 'string' || !entry.path.startsWith('/')) {
-        problems.push(`${pathName}.path must start with /`)
-      } else if (paths.has(entry.path)) {
-        problems.push(`${pathName}.path duplicates "${entry.path}"`)
-      } else {
-        paths.add(entry.path)
-      }
-      if (typeof entry.secretEnv !== 'string' || !entry.secretEnv) {
-        problems.push(`${pathName}.secretEnv is required so the signature can be verified`)
-      } else if (!env[entry.secretEnv]) {
-        problems.push(`${pathName}.secretEnv "${entry.secretEnv}" is empty`)
-      }
-      if (entry.repo !== undefined && (typeof entry.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(entry.repo))) {
-        problems.push(`${pathName}.repo must look like owner/name`)
-      }
-      if (entry.events !== undefined) {
-        if (!Array.isArray(entry.events)) problems.push(`${pathName}.events must be an array`)
-        else {
-          for (const event of entry.events) {
-            if (!GITHUB_EVENTS.has(String(event))) problems.push(`${pathName}.events contains "${event}"`)
-          }
-        }
-      }
-    }
-
-    if (type === 'hive') {
-      if (typeof entry.account !== 'string' || !/^[a-z0-9.-]{1,40}$/i.test(entry.account)) {
-        problems.push(`${pathName}.account must be a Hive username`)
-      }
-      if (entry.types !== undefined) {
-        if (!Array.isArray(entry.types) || entry.types.length === 0) {
-          problems.push(`${pathName}.types must be a non-empty array`)
-        } else {
-          for (const kind of entry.types) {
-            if (!HIVE_TYPES.has(String(kind))) problems.push(`${pathName}.types contains "${kind}"`)
-          }
-        }
-      }
-      if (entry.api !== undefined) assertUrl(problems, `${pathName}.api`, entry.api)
-      if (entry.frontend !== undefined) assertUrl(problems, `${pathName}.frontend`, entry.frontend)
-      if (entry.limit !== undefined) int(entry.limit, `${pathName}.limit`, problems, 10, 1, 50)
-    }
-
-    if (type === 'github-ci') {
-      if (typeof entry.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(entry.repo)) {
-        problems.push(`${pathName}.repo must look like owner/name`)
-      }
-      if (entry.branch !== undefined && typeof entry.branch !== 'string') problems.push(`${pathName}.branch must be a string`)
-    }
+    validateSourceEntry(entry, pathName, String(type), problems, paths, env)
   }
 
   const digests: DigestConfig[] = []
@@ -257,106 +374,7 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
           problems.push(`${pathName} must be an object`)
           continue
         }
-        const id = typeof entry.id === 'string' ? entry.id : ''
-        if (!/^[a-z0-9-]{1,40}$/.test(id)) problems.push(`${pathName}.id must be lowercase kebab-case`)
-        else if (digestIds.has(id)) problems.push(`${pathName}.id duplicates "${id}"`)
-        digestIds.add(id)
-        if (typeof entry.title !== 'string' || entry.title.length < 1 || entry.title.length > 100) {
-          problems.push(`${pathName}.title must be 1-100 characters`)
-        }
-        if (typeof entry.channelKey !== 'string' || !/^[a-z0-9-]+$/.test(entry.channelKey)) {
-          problems.push(`${pathName}.channelKey must be lowercase kebab-case`)
-        }
-        if (entry.kind !== undefined && !KINDS.has(entry.kind as AnnouncementKind)) {
-          problems.push(`${pathName}.kind must be announcement, release, event, or digest`)
-        }
-        const intervalHours = int(entry.intervalHours, `${pathName}.intervalHours`, problems, 168, 1, 720)
-        const windowHours = int(entry.windowHours, `${pathName}.windowHours`, problems, intervalHours, 1, 720)
-        const maxItems = int(entry.maxItems, `${pathName}.maxItems`, problems, 8, 1, 20)
-        if (entry.sources !== undefined && !Array.isArray(entry.sources)) {
-          problems.push(`${pathName}.sources must be an array`)
-        } else if (Array.isArray(entry.sources)) {
-          for (const sourceId of entry.sources) {
-            if (!ids.has(String(sourceId))) problems.push(`${pathName}.sources references unknown source "${sourceId}"`)
-          }
-        }
-        const mode = entry.mode === undefined ? 'recent' : entry.mode
-        if (mode !== 'recent' && mode !== 'merged-pulls') {
-          problems.push(`${pathName}.mode must be recent or merged-pulls`)
-        }
-        if (mode === 'merged-pulls' && (typeof entry.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(entry.repo))) {
-          problems.push(`${pathName}.repo must look like owner/name for merged-pulls digests`)
-        }
-        if (entry.includeCommunityPulse !== undefined && typeof entry.includeCommunityPulse !== 'boolean') {
-          problems.push(`${pathName}.includeCommunityPulse must be a boolean`)
-        }
-        const sections: DigestSection[] = []
-        if (entry.sections !== undefined) {
-          if (!Array.isArray(entry.sections)) {
-            problems.push(`${pathName}.sections must be an array`)
-          } else {
-            for (const [sectionIndex, section] of entry.sections.entries()) {
-              const sectionPath = `${pathName}.sections[${sectionIndex}]`
-              if (!isObject(section)) {
-                problems.push(`${sectionPath} must be an object`)
-                continue
-              }
-              if (typeof section.name !== 'string' || section.name.length < 1 || section.name.length > 60) {
-                problems.push(`${sectionPath}.name must be 1-60 characters`)
-              }
-              if (!Array.isArray(section.labels) || section.labels.length === 0) {
-                problems.push(`${sectionPath}.labels must be a non-empty array`)
-              } else {
-                sections.push({
-                  name: String(section.name ?? ''),
-                  labels: section.labels.map((label: unknown) => String(label).toLowerCase()),
-                })
-              }
-            }
-          }
-        }
-        let cron: string | undefined
-        if (entry.cron !== undefined) {
-          if (typeof entry.cron !== 'string' || !entry.cron.trim()) {
-            problems.push(`${pathName}.cron must be a cron string`)
-          } else {
-            const problem = validateCron(entry.cron)
-            if (problem) problems.push(`${pathName}.cron: ${problem}`)
-            else cron = entry.cron.trim()
-          }
-        }
-        let timezone: string | undefined
-        if (entry.timezone !== undefined) {
-          if (typeof entry.timezone !== 'string' || !entry.timezone.trim()) {
-            problems.push(`${pathName}.timezone must be an IANA timezone`)
-          } else {
-            const problem = validateTimezone(entry.timezone)
-            if (problem) problems.push(`${pathName}.timezone: ${problem}`)
-            else timezone = entry.timezone.trim()
-          }
-        }
-        const ignoredActors = Array.isArray(entry.ignoredActors)
-          ? entry.ignoredActors.map((actor: unknown) => String(actor))
-          : undefined
-
-        digests.push({
-          id,
-          title: String(entry.title ?? ''),
-          channelKey: String(entry.channelKey ?? ''),
-          kind: entry.kind as AnnouncementKind | undefined,
-          intervalHours,
-          cron,
-          timezone,
-          ignoredActors,
-          windowHours,
-          sources: Array.isArray(entry.sources) ? entry.sources.map(String) : undefined,
-          maxItems,
-          mode: mode as 'recent' | 'merged-pulls',
-          repo: typeof entry.repo === 'string' ? entry.repo : undefined,
-          sections: sections.length > 0 ? sections : undefined,
-          maxPerSection: int(entry.maxPerSection, `${pathName}.maxPerSection`, problems, 8, 1, 20),
-          includeCommunityPulse: entry.includeCommunityPulse === true,
-        })
+        validateDigestEntry(entry, pathName, problems, ids, digestIds, digests)
       }
     }
   }
@@ -382,10 +400,13 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
       url: String(bot.url ?? env.GUILDMOOT_URL ?? 'http://127.0.0.1:8790'),
       token,
       defaultChannelKey: typeof bot.defaultChannelKey === 'string' ? bot.defaultChannelKey : 'announcements',
-      defaultKind: KINDS.has(bot.defaultKind as AnnouncementKind) ? (bot.defaultKind as AnnouncementKind) : 'announcement',
+      defaultKind: KINDS.has(bot.defaultKind as AnnouncementKind)
+        ? (bot.defaultKind as AnnouncementKind)
+        : 'announcement',
     },
     http: httpConfig,
-    databasePath: typeof data.databasePath === 'string' ? data.databasePath : env.SOURCES_DATABASE ?? './data/sources.sqlite',
+    databasePath:
+      typeof data.databasePath === 'string' ? data.databasePath : (env.SOURCES_DATABASE ?? './data/sources.sqlite'),
     pollSeconds,
     drainSeconds,
     minGapSeconds,

@@ -66,8 +66,6 @@ describe('sources backup', () => {
 
   test('fails clearly when the database is missing', () => {
     const dir = tempDir()
-    expect(() => backupDatabase(join(dir, 'missing.sqlite'), join(dir, 'backups'))).toThrow(
-      'Database not found',
-    )
+    expect(() => backupDatabase(join(dir, 'missing.sqlite'), join(dir, 'backups'))).toThrow('Database not found')
   })
 })

@@ -1,5 +1,6 @@
 import { XMLParser } from 'fast-xml-parser'
 import { absoluteUrl, stripHtml, truncate } from '../format'
+import { USER_AGENT } from '../http-json'
 import type { Announcement, RssSource } from '../types'
 
 const parser = new XMLParser({
@@ -17,10 +18,10 @@ function asArray<T>(value: T | T[] | undefined): T[] {
   return Array.isArray(value) ? value : [value]
 }
 
-function text(value: unknown): string {
+function xmlText(value: unknown): string {
   if (typeof value === 'string') return value
   if (typeof value === 'number') return String(value)
-  if (Array.isArray(value)) return value.map(text).join(' ')
+  if (Array.isArray(value)) return value.map(xmlText).join(' ')
   if (value && typeof value === 'object') {
     const node = value as XmlNode
     if (typeof node['#text'] === 'string') return node['#text']
@@ -44,9 +45,9 @@ function linkOf(item: XmlNode, base?: string): string | undefined {
 }
 
 function idOf(item: XmlNode, link?: string): string | undefined {
-  const guid = text(item.guid).trim()
+  const guid = xmlText(item.guid).trim()
   if (guid) return guid
-  const id = text(item.id).trim()
+  const id = xmlText(item.id).trim()
   if (id) return id
   return link
 }
@@ -68,7 +69,7 @@ function summaryOf(item: XmlNode, title: string): string {
     group?.['media:description'],
   ]
   for (const value of candidates) {
-    const raw = text(value)
+    const raw = xmlText(value)
     if (!raw.trim()) continue
     const summary = truncate(stripHtml(raw), 1800)
     // Many feeds repeat the title in the description. Do not echo it back.
@@ -105,14 +106,14 @@ function imageOf(item: XmlNode, base?: string): string | undefined {
     }
   }
   // YouTube thumbnails are predictable when the feed omits media:thumbnail.
-  const videoId = text(item['yt:videoId']).trim()
+  const videoId = xmlText(item['yt:videoId']).trim()
   if (videoId) return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
   return undefined
 }
 
 function dateOf(item: XmlNode): string | undefined {
   for (const key of ['pubDate', 'published', 'updated', 'dc:date']) {
-    const value = text(item[key]).trim()
+    const value = xmlText(item[key]).trim()
     if (value) {
       const parsed = Date.parse(value)
       if (Number.isFinite(parsed)) return new Date(parsed).toISOString()
@@ -147,13 +148,13 @@ export function parseRss(xml: string, source: RssSource, base?: string): Announc
   for (const item of itemsFrom(document)) {
     const link = linkOf(item, baseUrl)
     const id = idOf(item, link)
-    const title = stripHtml(text(item.title)).trim()
+    const title = stripHtml(xmlText(item.title)).trim()
     if (!id || !title) continue
     const summary = summaryOf(item, title)
     // Filters run over everything a feed exposes, so includes can target a
     // category or a URL section, not just words in the title.
     const categories = asArray(item.category as unknown)
-      .map((value) => text(value))
+      .map((value) => xmlText(value))
       .join(' ')
     const haystack = [title, summary, categories, link ?? ''].join('\n')
     if (include && !include.test(haystack)) continue
@@ -177,12 +178,12 @@ export function parseRss(xml: string, source: RssSource, base?: string): Announc
   return out
 }
 
-export async function fetchRss(
-  source: RssSource,
-  fetchImpl: typeof fetch = fetch,
-): Promise<Announcement[]> {
+export async function fetchRss(source: RssSource, fetchImpl: typeof fetch = fetch): Promise<Announcement[]> {
   const response = await fetchImpl(source.url, {
-    headers: { 'user-agent': 'guildmoot-sources/0.1', accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' },
+    headers: {
+      'user-agent': USER_AGENT,
+      accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml',
+    },
     signal: AbortSignal.timeout(15_000),
   })
   if (!response.ok) throw new Error(`RSS ${source.id}: HTTP ${response.status}`)

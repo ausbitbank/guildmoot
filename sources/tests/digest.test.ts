@@ -8,7 +8,7 @@ let store: Store
 let queue: Queue
 
 beforeEach(() => {
-  store = new Store(':memory:')
+  store = Store.open(':memory:')
   queue = new Queue(store, 0, 3)
 })
 

@@ -45,8 +45,18 @@ describe('webhook mapping', () => {
       compare: 'https://github.com/owner/repo/compare/a...b',
       sender: { login: 'ada' },
       commits: [
-        { id: 'abcdef1', message: 'First', url: 'https://github.com/owner/repo/commit/abcdef1', author: { username: 'ada' } },
-        { id: 'abcdef2', message: 'Second', url: 'https://github.com/owner/repo/commit/abcdef2', author: { username: 'bob' } },
+        {
+          id: 'abcdef1',
+          message: 'First',
+          url: 'https://github.com/owner/repo/commit/abcdef1',
+          author: { username: 'ada' },
+        },
+        {
+          id: 'abcdef2',
+          message: 'Second',
+          url: 'https://github.com/owner/repo/commit/abcdef2',
+          author: { username: 'bob' },
+        },
       ],
     })
     expect(result.items).toHaveLength(1)
@@ -58,7 +68,13 @@ describe('webhook mapping', () => {
   test('maps merged pull requests and ignores unmerged closes', () => {
     const payload = {
       action: 'closed',
-      pull_request: { number: 7, title: 'Add it', html_url: 'https://github.com/o/r/pull/7', merged: true, user: { login: 'ada' } },
+      pull_request: {
+        number: 7,
+        title: 'Add it',
+        html_url: 'https://github.com/o/r/pull/7',
+        merged: true,
+        user: { login: 'ada' },
+      },
       sender: { login: 'ada' },
     }
     expect(mapGithubWebhook(source, 'pull_request', 'd3', payload).items).toHaveLength(1)

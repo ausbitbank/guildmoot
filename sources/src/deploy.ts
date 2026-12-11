@@ -25,7 +25,11 @@ export function buildDeployAnnouncement(
   defaults: { repo?: string; channelKey?: string } = {},
 ): Announcement | null {
   const repo =
-    input.repo && REPO.test(input.repo) ? input.repo : defaults.repo && REPO.test(defaults.repo) ? defaults.repo : undefined
+    input.repo && REPO.test(input.repo)
+      ? input.repo
+      : defaults.repo && REPO.test(defaults.repo)
+        ? defaults.repo
+        : undefined
   if (!repo) return null
   const commit = input.commit?.trim() || undefined
   if (!commit) return null

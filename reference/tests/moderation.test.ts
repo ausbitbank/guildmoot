@@ -37,7 +37,9 @@ describe('pin system messages', () => {
   test('matches only the bot pin system message', () => {
     const botId = '1'.repeat(18)
     expect(isBotPinMessage({ type: MessageType.ChannelPinnedMessage, author: { id: botId } }, botId)).toBe(true)
-    expect(isBotPinMessage({ type: MessageType.ChannelPinnedMessage, author: { id: '2'.repeat(18) } }, botId)).toBe(false)
+    expect(isBotPinMessage({ type: MessageType.ChannelPinnedMessage, author: { id: '2'.repeat(18) } }, botId)).toBe(
+      false,
+    )
     expect(isBotPinMessage({ type: MessageType.Default, author: { id: botId } }, botId)).toBe(false)
   })
 })

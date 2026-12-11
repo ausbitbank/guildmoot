@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { isBotLogin } from './actors'
 import { firstLine, truncate } from './format'
 import type { Announcement, GithubWebhookSource } from './types'
 
@@ -42,7 +43,14 @@ interface PullPayload {
 
 interface IssuePayload {
   action?: string
-  issue?: { number?: number; title?: string; body?: string | null; html_url?: string; updated_at?: string; user?: { login?: string } }
+  issue?: {
+    number?: number
+    title?: string
+    body?: string | null
+    html_url?: string
+    updated_at?: string
+    user?: { login?: string }
+  }
   sender?: { login?: string }
 }
 
@@ -61,11 +69,7 @@ interface ReleasePayload {
   sender?: { login?: string }
 }
 
-function isBot(login: string | undefined): boolean {
-  return Boolean(login && /\[bot\]$/i.test(login))
-}
-
-function common(source: GithubWebhookSource) {
+function webhookFields(source: GithubWebhookSource) {
   return {
     kind: source.kind,
     channelKey: source.channelKey,
@@ -84,7 +88,7 @@ export function mapPush(source: GithubWebhookSource, delivery: string, payload: 
   })
   return [
     {
-      ...common(source),
+      ...webhookFields(source),
       source: source.id,
       externalId: `webhook:${delivery}`,
       title: truncate(`${branch}: ${commits.length} commit${commits.length === 1 ? '' : 's'}`, 250),
@@ -103,7 +107,7 @@ export function mapPull(source: GithubWebhookSource, delivery: string, payload: 
   const state = pr.merged ? 'merged' : 'opened'
   return [
     {
-      ...common(source),
+      ...webhookFields(source),
       source: source.id,
       externalId: `webhook:${delivery}`,
       title: truncate(`#${pr.number} ${pr.title ?? 'pull request'} (${state})`, 250),
@@ -120,7 +124,7 @@ export function mapIssue(source: GithubWebhookSource, delivery: string, payload:
   if (payload.action !== 'opened') return []
   return [
     {
-      ...common(source),
+      ...webhookFields(source),
       source: source.id,
       externalId: `webhook:${delivery}`,
       title: truncate(`#${issue.number} ${issue.title ?? 'issue'}`, 250),
@@ -131,12 +135,16 @@ export function mapIssue(source: GithubWebhookSource, delivery: string, payload:
   ]
 }
 
-export function mapReleaseEvent(source: GithubWebhookSource, delivery: string, payload: ReleasePayload): Announcement[] {
+export function mapReleaseEvent(
+  source: GithubWebhookSource,
+  delivery: string,
+  payload: ReleasePayload,
+): Announcement[] {
   const release = payload.release
   if (!release || release.draft || payload.action !== 'published') return []
   return [
     {
-      ...common(source),
+      ...webhookFields(source),
       kind: source.kind ?? 'release',
       source: source.id,
       externalId: `webhook:${delivery}`,
@@ -161,9 +169,10 @@ export function mapGithubWebhook(
   delivery: string,
   payload: unknown,
 ): WebhookResult {
-  if (typeof payload !== 'object' || payload === null) return { ignored: true, reason: 'payload is not an object', items: [] }
+  if (typeof payload !== 'object' || payload === null)
+    return { ignored: true, reason: 'payload is not an object', items: [] }
   const sender = (payload as { sender?: { login?: string } }).sender?.login
-  if (isBot(sender)) return { ignored: true, reason: 'bot sender', items: [] }
+  if (isBotLogin(sender)) return { ignored: true, reason: 'bot sender', items: [] }
 
   const events = source.events ?? ['commit', 'pull', 'issue', 'release']
   switch (event) {

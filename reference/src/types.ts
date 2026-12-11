@@ -4,12 +4,7 @@ export type ChannelTypeName = 'text' | 'announcement' | 'forum' | 'voice'
 export type RoleKind = 'staff' | 'ping' | 'interest' | 'member' | 'bot'
 export type MenuKind = 'ping' | 'interest'
 
-export type AutoModTrigger =
-  | 'spam'
-  | 'mention-spam'
-  | 'keyword-preset'
-  | 'keyword'
-  | 'member-profile'
+export type AutoModTrigger = 'spam' | 'mention-spam' | 'keyword-preset' | 'keyword' | 'member-profile'
 
 export type AutoModAction = 'block' | 'timeout' | 'alert' | 'block-member-interaction'
 

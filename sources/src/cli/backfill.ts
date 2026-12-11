@@ -1,29 +1,30 @@
-import { fetchGithub } from './adapters/github'
-import { fetchGithubCi } from './adapters/github-ci'
-import { fetchHive } from './adapters/hive'
-import { fetchRss } from './adapters/rss'
-import { fetchXProfile } from './adapters/x'
-import { loadSourcesConfig } from './config'
-import { Store } from './store'
-import type { Announcement } from './types'
+import { fetchGithub } from '../adapters/github'
+import { fetchGithubCi } from '../adapters/github-ci'
+import { fetchHive } from '../adapters/hive'
+import { fetchRss } from '../adapters/rss'
+import { fetchXProfile } from '../adapters/x'
+import { loadSourcesConfig } from '../config'
+import { Store } from '../store'
+import type { Announcement } from '../types'
 
 const env = process.env
 const config = loadSourcesConfig(env.SOURCES_CONFIG ?? './sources.json')
-const store = new Store(env.SOURCES_DATABASE ?? config.databasePath)
+const store = Store.open(env.SOURCES_DATABASE ?? config.databasePath)
 
 const args = process.argv.slice(2)
 const sourceId = args.find((value) => value.startsWith('--source='))?.slice('--source='.length)
-const gapSeconds = Number.parseInt(
-  args.find((value) => value.startsWith('--gap='))?.slice('--gap='.length) ?? '5',
-  10,
-)
+const gapSeconds = Number.parseInt(args.find((value) => value.startsWith('--gap='))?.slice('--gap='.length) ?? '5', 10)
 if (!Number.isInteger(gapSeconds) || gapSeconds < 0) {
   console.error('--gap must be a non-negative integer')
   process.exit(1)
 }
 
 const pollable = config.sources.filter((source) => source.type !== 'webhook' && source.type !== 'github-webhook')
-const source = sourceId ? config.sources.find((item) => item.id === sourceId) : pollable.length === 1 ? pollable[0] : undefined
+const source = sourceId
+  ? config.sources.find((item) => item.id === sourceId)
+  : pollable.length === 1
+    ? pollable[0]
+    : undefined
 if (!source) {
   console.error(`Choose a source with --source=<id>. Available: ${pollable.map((item) => item.id).join(', ')}`)
   process.exit(1)

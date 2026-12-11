@@ -5,7 +5,7 @@ import { Store } from '../src/store'
 let store: Store
 
 beforeEach(() => {
-  store = new Store(':memory:')
+  store = Store.open(':memory:')
 })
 
 describe('deploy announcements', () => {

@@ -1,13 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 import { buildAutoModRule, mergeForumTags, onboardingGaps } from '../src/setup'
+import { preset as basePreset } from './helpers/fake-guild'
 
 describe('mergeForumTags', () => {
   test('adds only missing tags', () => {
-    const { added, skipped } = mergeForumTags([{ id: '1', name: 'question' }, { id: '2', name: 'solved' }], [
-      'question',
-      'Bug',
-      'triaged',
-    ])
+    const { added, skipped } = mergeForumTags(
+      [
+        { id: '1', name: 'question' },
+        { id: '2', name: 'solved' },
+      ],
+      ['question', 'Bug', 'triaged'],
+    )
     expect(added).toEqual(['Bug', 'triaged'])
     expect(skipped).toEqual([])
   })
@@ -75,8 +78,10 @@ describe('buildAutoModRule', () => {
 })
 
 describe('onboardingGaps', () => {
-  const base = {
+  const base = basePreset({
     onboarding: {
+      welcomeChannel: 'welcome',
+      rulesChannel: 'rules',
       roleMenuChannel: 'bot',
       nativeOnboarding: {
         enabled: true,
@@ -85,46 +90,47 @@ describe('onboardingGaps', () => {
         options: [{ title: 'Looking around', channels: ['general'] }],
       },
     },
-    automod: { honeypotChannel: 'trap' },
+    automod: { enabled: false, rules: [], honeypotChannel: 'trap' },
     channels: [
-      { key: 'bot', name: 'bot', access: 'read-only' },
-      { key: 'trap', name: 'spam-trap', access: 'open' },
-      { key: 'general', name: 'general', access: 'open' },
-      { key: 'presets', name: 'preset-design', access: 'open' },
-      { key: 'staffchat', name: 'staff-chat', access: 'staff' },
+      { key: 'welcome', name: 'welcome', type: 'text', category: 'community', access: 'open' },
+      { key: 'rules', name: 'rules', type: 'text', category: 'community', access: 'read-only' },
+      { key: 'bot', name: 'bot', type: 'text', category: 'community', access: 'read-only' },
+      { key: 'trap', name: 'spam-trap', type: 'text', category: 'community', access: 'open' },
+      { key: 'general', name: 'general', type: 'text', category: 'community', access: 'open' },
+      { key: 'presets', name: 'preset-design', type: 'text', category: 'community', access: 'open' },
+      { key: 'staffchat', name: 'staff-chat', type: 'text', category: 'community', access: 'staff' },
     ],
-  }
+  })
 
   test('flags a role-menu channel that onboarding never assigns', () => {
-    const gaps = onboardingGaps(base as never)
+    const gaps = onboardingGaps(base)
     expect(gaps.roleMenuHidden).toBe(true)
   })
 
   test('lists unassigned member channels but ignores staff and the honeypot', () => {
-    const gaps = onboardingGaps(base as never)
+    const gaps = onboardingGaps(base)
     expect(gaps.channels).toEqual(['preset-design'])
   })
 
   test('reports nothing when every member channel is assigned', () => {
-    const preset = {
+    const value = basePreset({
       ...base,
       onboarding: {
         ...base.onboarding,
         nativeOnboarding: {
-          ...base.onboarding.nativeOnboarding,
-          defaultChannels: [...base.onboarding.nativeOnboarding.defaultChannels, 'bot', 'presets'],
+          ...base.onboarding.nativeOnboarding!,
+          defaultChannels: [...base.onboarding.nativeOnboarding!.defaultChannels!, 'bot', 'presets'],
         },
       },
-    }
-    const gaps = onboardingGaps(preset as never)
-    expect(gaps).toEqual({ roleMenuHidden: false, channels: [] })
+    })
+    expect(onboardingGaps(value)).toEqual({ roleMenuHidden: false, channels: [] })
   })
 
   test('reports nothing when onboarding is disabled', () => {
-    const preset = {
+    const value = basePreset({
       ...base,
-      onboarding: { ...base.onboarding, nativeOnboarding: { ...base.onboarding.nativeOnboarding, enabled: false } },
-    }
-    expect(onboardingGaps(preset as never)).toEqual({ roleMenuHidden: false, channels: [] })
+      onboarding: { ...base.onboarding, nativeOnboarding: { ...base.onboarding.nativeOnboarding!, enabled: false } },
+    })
+    expect(onboardingGaps(value)).toEqual({ roleMenuHidden: false, channels: [] })
   })
 })

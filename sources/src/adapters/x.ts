@@ -1,4 +1,5 @@
 import { firstLine, truncate } from '../format'
+import { USER_AGENT } from '../http-json'
 import type { Announcement, XSource } from '../types'
 
 /**
@@ -123,7 +124,7 @@ export async function fetchXProfile(
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const response = await fetchImpl(endpoint, {
-        headers: { 'user-agent': 'guildmoot-sources/0.2', accept: 'application/json' },
+        headers: { 'user-agent': USER_AGENT, accept: 'application/json' },
         signal: AbortSignal.timeout(15_000),
       })
       // FxTwitter occasionally returns a transient 404 for a profile that
