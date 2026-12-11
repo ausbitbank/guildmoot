@@ -671,10 +671,17 @@ function commandBackup(fleet, arg) {
   }
 }
 
+export function oneOffRunArgs(script, user) {
+  return ['run', '--rm', '--no-deps', ...(user ? ['--user', user] : []), 'bot', 'bun', 'run', script]
+}
+
 function commandOneOff(fleet, arg, script) {
+  const user = typeof process.getuid === 'function' && typeof process.getgid === 'function'
+    ? `${process.getuid()}:${process.getgid()}`
+    : undefined
   for (const server of selectServers(fleet, arg)) {
     console.log(`\n${script} for ${server.name} (one-off container, no deps)`)
-    compose(server, imageTagFor(fleet), ['run', '--rm', '--no-deps', 'bot', 'bun', 'run', script])
+    compose(server, imageTagFor(fleet), oneOffRunArgs(script, user))
   }
 }
 

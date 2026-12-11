@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { checkSecrets, composeEnv, loadFleet, newServer, normaliseFleet, parseEnv, validateServer } from '../fleet/cli.mjs'
+import { checkSecrets, composeEnv, loadFleet, newServer, normaliseFleet, oneOffRunArgs, parseEnv, validateServer } from '../fleet/cli.mjs'
 import { accessFromOverwrites, presetFromGuild, slug } from '../fleet/export.mjs'
 
 const presetDir = fileURLToPath(new URL('../presets/oss-project', import.meta.url))
@@ -82,6 +82,15 @@ describe('fleet configuration', () => {
       SOURCES_PORT: '8801',
       IMAGE_TAG: 'guildmoot-abc',
     })
+  })
+})
+
+describe('fleet one-off containers', () => {
+  test('runs setup and doctor as the host uid and gid', () => {
+    assert.deepEqual(oneOffRunArgs('setup', '1000:1000'), [
+      'run', '--rm', '--no-deps', '--user', '1000:1000', 'bot', 'bun', 'run', 'setup',
+    ])
+    assert.deepEqual(oneOffRunArgs('doctor', undefined), ['run', '--rm', '--no-deps', 'bot', 'bun', 'run', 'doctor'])
   })
 })
 
