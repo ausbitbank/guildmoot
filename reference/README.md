@@ -293,6 +293,7 @@ GitHub, and authenticated webhooks.
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `REGISTER_COMMANDS` | `true` | Register guild commands on ready |
 | `MODERATION_ENABLED` | `true` | Provision AutoMod and safety settings |
+| `SETUP_PRESERVE_LAYOUT` | `false` | Keep existing roles, channel permissions and ordering; still create missing entities |
 | `HONEYPOT_TIMEOUT_MINUTES` | `60` | Honeypot timeout |
 | `JOIN_ALERTS_ENABLED` | `false` | Requires Server Members intent |
 | `JOIN_BURST_THRESHOLD` | `5` | Joins inside the window |

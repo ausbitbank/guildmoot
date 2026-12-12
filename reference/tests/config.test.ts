@@ -17,6 +17,11 @@ describe('config', () => {
     expect(config.moderationEnabled).toBe(true)
   })
 
+  test('parses preserve-layout mode', () => {
+    expect(loadConfig(base).preserveLayout).toBe(false)
+    expect(loadConfig({ ...base, SETUP_PRESERVE_LAYOUT: 'true' }).preserveLayout).toBe(true)
+  })
+
   test('parses channel and role overrides', () => {
     const config = loadConfig({
       ...base,

@@ -60,6 +60,7 @@ async function starterContent(
 }
 
 export async function postStarterContent(ctx: SetupContext, guild: Guild, warnings: string[]): Promise<void> {
+  if (ctx.config.preserveLayout) return
   for (const spec of ctx.loaded.preset.channels) {
     if (!spec.starters?.length) continue
     const channelId = ctx.store.managed('channel', spec.key)

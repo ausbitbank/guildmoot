@@ -72,6 +72,11 @@ export async function ensureCategory(
     if (existing.type !== ChannelType.GuildCategory) {
       warnings.push(`"${spec.name}" exists but is not a category; creating a new category.`)
     } else {
+      if (ctx.config.preserveLayout) {
+        ctx.store.setManaged('category', spec.key, existing.id)
+        ctx.reused.push(`category:${spec.name}`)
+        return existing.id
+      }
       if (existing.name !== spec.name) {
         await bestEffort(existing.setName(spec.name, 'Guildmoot setup'), ctx.log, `rename category ${spec.name}`)
       }
@@ -163,13 +168,13 @@ export async function ensureChannel(
   }
 
   if (existing) {
-    if (!envId && existing.name !== spec.name && 'setName' in existing) {
+    if (!ctx.config.preserveLayout && !envId && existing.name !== spec.name && 'setName' in existing) {
       await bestEffort(existing.setName(spec.name, 'Guildmoot setup'), ctx.log, `rename #${spec.name}`)
     }
     if ('setParent' in existing) {
       await bestEffort(existing.setParent(categoryId, { lockPermissions: false }), ctx.log, `move #${spec.name}`)
     }
-    if ('permissionOverwrites' in existing) {
+    if (!ctx.config.preserveLayout && 'permissionOverwrites' in existing) {
       await existing.permissionOverwrites
         .set(await channelOverwritesFor(ctx, guild, spec), 'Guildmoot setup')
         .catch((error: unknown) => warnings.push(`Could not update permissions on #${spec.name}: ${String(error)}`))

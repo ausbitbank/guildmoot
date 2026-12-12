@@ -85,6 +85,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     logLevel: 'error',
     registerCommands: false,
     moderationEnabled: false,
+    preserveLayout: false,
     honeypotTimeoutMinutes: 60,
     joinAlertsEnabled: false,
     joinBurstThreshold: 5,
@@ -101,10 +102,18 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
   }
 }
 
-export function fakeGuild(): Guild & { calls: { createdRoles: number; createdChannels: number } } {
+export function fakeGuild(): Guild & {
+  calls: {
+    createdRoles: number
+    createdChannels: number
+    setPositions: number
+    roleEdits: number
+    permissionSets: number
+  }
+} {
   let roleId = 0
   let channelId = 0
-  const calls = { createdRoles: 0, createdChannels: 0 }
+  const calls = { createdRoles: 0, createdChannels: 0, setPositions: 0, roleEdits: 0, permissionSets: 0 }
   const roles = new Collection<string, FakeRole>()
   const channels = new Collection<string, FakeChannel>()
 
@@ -117,7 +126,9 @@ export function fakeGuild(): Guild & { calls: { createdRoles: number; createdCha
     mentionable: false,
     hoist: false,
     permissions: { has: () => true, bitfield: 0n },
-    setPermissions: async () => {},
+    setPermissions: async () => {
+      calls.roleEdits += 1
+    },
     setColor: async () => {},
     setMentionable: async () => {},
     setHoist: async () => {},
@@ -159,15 +170,19 @@ export function fakeGuild(): Guild & { calls: { createdRoles: number; createdCha
       permissions: { has: () => true, bitfield: 0n },
       setPermissions: async (bitfield) => {
         role.permissions.bitfield = bitfield
+        calls.roleEdits += 1
       },
       setColor: async (color) => {
         role.color = color
+        calls.roleEdits += 1
       },
       setMentionable: async (value) => {
         role.mentionable = value
+        calls.roleEdits += 1
       },
       setHoist: async (value) => {
         role.hoist = value
+        calls.roleEdits += 1
       },
     }
     roles.set(role.id, role)
@@ -182,7 +197,11 @@ export function fakeGuild(): Guild & { calls: { createdRoles: number; createdCha
       parentId: options.parent ?? null,
       position: 0,
       availableTags: [],
-      permissionOverwrites: { set: async () => {} },
+      permissionOverwrites: {
+        set: async () => {
+          calls.permissionSets += 1
+        },
+      },
       setName: async (name) => {
         channel.name = name
       },
@@ -219,6 +238,7 @@ export function fakeGuild(): Guild & { calls: { createdRoles: number; createdCha
         return makeRole(options.name)
       },
       setPositions: async (positions: { role: string; position: number }[]) => {
+        calls.setPositions += 1
         for (const entry of positions) {
           const role = roles.get(entry.role)
           if (role) {

@@ -10,6 +10,8 @@ export interface Config {
   logLevel: LogLevel
   registerCommands: boolean
   moderationEnabled: boolean
+  /** Keep existing roles, channel permissions, and ordering during setup. */
+  preserveLayout: boolean
   honeypotTimeoutMinutes: number
   joinAlertsEnabled: boolean
   joinBurstThreshold: number
@@ -120,6 +122,7 @@ export function loadConfig(env: Env = process.env): Config {
     logLevel: (isLogLevel(logLevel) ? logLevel : 'info') as LogLevel,
     registerCommands: bool('REGISTER_COMMANDS', true),
     moderationEnabled: bool('MODERATION_ENABLED', true),
+    preserveLayout: bool('SETUP_PRESERVE_LAYOUT', false),
     honeypotTimeoutMinutes: int('HONEYPOT_TIMEOUT_MINUTES', 60, 1, 28 * 24 * 60),
     joinAlertsEnabled: bool('JOIN_ALERTS_ENABLED', false),
     joinBurstThreshold: int('JOIN_BURST_THRESHOLD', 5, 2, 100),

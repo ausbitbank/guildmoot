@@ -19,6 +19,21 @@ Setup matches managed entities by configured `CHANNEL_<KEY>` / `ROLE_<KEY>`
 override, then the ID stored in the bot database, then name and compatible type.
 It records every ID it creates or adopts.
 
+## Preserving an existing layout
+
+Set `SETUP_PRESERVE_LAYOUT=true` when the preset is a snapshot of a server you
+do not want setup to reshape. Existing categories, channels and roles are reused
+through `CHANNEL_<KEY>` / `ROLE_<KEY>` overrides:
+
+- names, permissions and ordering are left alone;
+- category membership, topics and slowmode are still reconciled;
+- missing entities are still created;
+- onboarding, starter posts and role menus are skipped;
+- AutoMod rules, verification and the explicit-content filter still apply.
+
+This is the safe mode for an adopted server. It does not drop or recreate
+anything that already exists.
+
 ## Safe to change by hand
 
 - Anything the preset does not declare: extra channels, extra categories, extra

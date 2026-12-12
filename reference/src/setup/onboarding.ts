@@ -3,6 +3,7 @@ import { truncate } from '../util/text'
 import type { SetupContext } from './context'
 
 export async function setupOnboarding(ctx: SetupContext, guild: Guild, warnings: string[]): Promise<void> {
+  if (ctx.config.preserveLayout) return
   const preset = ctx.loaded.preset
   const screen = preset.onboarding.welcomeScreen
   if (screen) {

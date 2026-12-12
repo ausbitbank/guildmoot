@@ -66,7 +66,7 @@ export class SetupService {
     this.ctx.reused = []
     const warnings: string[] = []
 
-    if (loaded.preset.server?.description) {
+    if (!config.preserveLayout && loaded.preset.server?.description) {
       await guild.edit({ description: loaded.preset.server.description }).catch(() => null)
     }
 
@@ -82,10 +82,12 @@ export class SetupService {
       log.debug(`Ensuring role ${spec.key} (${spec.name})`)
       roles[spec.key] = await ensureRole(this.ctx, guild, spec, warnings)
     }
-    log.debug('Arranging role positions')
-    await arrangeRoles(this.ctx, guild, warnings)
-    if (config.moderationEnabled) {
-      await arrangeMemberPermissions(this.ctx, guild, warnings)
+    if (!config.preserveLayout) {
+      log.debug('Arranging role positions')
+      await arrangeRoles(this.ctx, guild, warnings)
+      if (config.moderationEnabled) {
+        await arrangeMemberPermissions(this.ctx, guild, warnings)
+      }
     }
 
     const categories: Record<string, string> = {}
@@ -93,7 +95,7 @@ export class SetupService {
       log.debug(`Ensuring category ${spec.key} (${spec.name})`)
       categories[spec.key] = await ensureCategory(this.ctx, guild, spec, warnings)
     }
-    await arrangeCategories(this.ctx, guild, warnings)
+    if (!config.preserveLayout) await arrangeCategories(this.ctx, guild, warnings)
 
     const channels: Record<string, string> = {}
     for (const spec of loaded.preset.channels) {
@@ -106,7 +108,7 @@ export class SetupService {
       channels[spec.key] = await ensureChannel(this.ctx, guild, categoryId, spec, warnings)
     }
 
-    await arrangeChannels(this.ctx, guild, warnings)
+    if (!config.preserveLayout) await arrangeChannels(this.ctx, guild, warnings)
     await setupOnboarding(this.ctx, guild, warnings)
     reportOnboardingGaps(this.ctx, warnings)
     await postStarterContent(this.ctx, guild, warnings)

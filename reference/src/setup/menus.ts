@@ -15,6 +15,7 @@ export async function postRoleMenus(
   guild: Guild,
   warnings: string[] = [],
 ): Promise<Record<string, string>> {
+  if (ctx.config.preserveLayout) return {}
   const preset = ctx.loaded.preset
   const channelKey = preset.onboarding.roleMenuChannel
   const channelId = ctx.store.managed('channel', channelKey)

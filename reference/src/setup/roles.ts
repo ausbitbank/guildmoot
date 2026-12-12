@@ -49,6 +49,11 @@ export async function ensureRole(ctx: SetupContext, guild: Guild, spec: RoleSpec
   ].filter((role): role is Role => Boolean(role))
 
   let role = candidates[0]
+  if (role && ctx.config.preserveLayout) {
+    ctx.store.setManaged('role', spec.key, role.id)
+    ctx.reused.push(`role:${spec.name}`)
+    return role.id
+  }
   if (role) {
     if (spec.updatePermissions && allowed.length > 0) {
       const wanted = permissionBits(allowed)

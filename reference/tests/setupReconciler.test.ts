@@ -29,6 +29,35 @@ describe('setup reconciler', () => {
     }
   })
 
+  test('preserve layout reuses existing entities without reordering or editing permissions', async () => {
+    const guild = fakeGuild()
+    const store = Store.open(':memory:', 'guild-1')
+    try {
+      const first = new SetupService(guild.client, testConfig(), loadedPreset(), store, new Logger('error'))
+      await first.setupGuild(guild)
+      const before = {
+        positions: guild.calls.setPositions,
+        roleEdits: guild.calls.roleEdits,
+        permissionSets: guild.calls.permissionSets,
+      }
+
+      const preserve = new SetupService(
+        guild.client,
+        testConfig({ preserveLayout: true }),
+        loadedPreset(),
+        store,
+        new Logger('error'),
+      )
+      const second = await preserve.setupGuild(guild)
+      expect(second.created).toEqual([])
+      expect(guild.calls.setPositions).toBe(before.positions)
+      expect(guild.calls.roleEdits).toBe(before.roleEdits)
+      expect(guild.calls.permissionSets).toBe(before.permissionSets)
+    } finally {
+      store.close()
+    }
+  })
+
   test('refuses to reconcile a different guild', async () => {
     const guild = fakeGuild()
     const store = Store.open(':memory:', 'guild-1')
