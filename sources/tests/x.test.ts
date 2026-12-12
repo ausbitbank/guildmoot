@@ -79,6 +79,30 @@ describe('X adapter', () => {
     expect(items[0]?.native).toBe(true)
   })
 
+  test('drops statuses authored by other accounts in a mixed timeline', () => {
+    const mixed = {
+      code: 200,
+      results: [
+        {
+          type: 'status',
+          id: '200',
+          url: 'https://x.com/examplegame/status/200',
+          text: 'Mine',
+          author: { screen_name: 'examplegame' },
+        },
+        {
+          type: 'status',
+          id: '201',
+          url: 'https://x.com/other/status/201',
+          text: 'Not mine',
+          author: { screen_name: 'other' },
+        },
+      ],
+    }
+    const items = parseXProfile(mixed, source)
+    expect(items.map((item) => item.externalId)).toEqual(['x:200'])
+  })
+
   test('rejects an unexpected response', () => {
     expect(() => parseXProfile({}, source)).toThrow('unexpected response')
   })

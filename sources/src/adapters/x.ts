@@ -92,6 +92,11 @@ export function parseXProfile(payload: unknown, source: XSource): Announcement[]
 
   for (const status of body.results) {
     if (status.type !== undefined && status.type !== 'status') continue
+    // FxTwitter's profile timeline mixes in retweets and recommended accounts.
+    // Post only statuses authored by the configured handle; otherwise the
+    // channel echoes unrelated people.
+    const author = status.author?.screen_name
+    if (author && author.toLowerCase() !== handle.toLowerCase()) continue
     if (!status.id || !status.url) continue
     if (status.replying_to && !source.replies) continue
     const title = titleOf(status, handle)
