@@ -63,6 +63,11 @@ describe('Hive mapping', () => {
     expect(mapHivePost(source, post(['devlog-9'], { depth: 1 }))).toBeNull()
   })
 
+  test('includes untagged posts when the source opts in', () => {
+    const everything: HiveSource = { ...source, types: ['post'] }
+    expect(mapHivePost(everything, post(['random']))?.title).toBe('A post')
+  })
+
   test('honours the per-source type filter', () => {
     const toursOnly: HiveSource = { ...source, types: ['tour'] }
     expect(mapHivePost(toursOnly, post(['devlog-9']))).toBeNull()

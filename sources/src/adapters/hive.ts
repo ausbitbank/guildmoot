@@ -82,7 +82,8 @@ function imageFor(post: HivePost, metadata: Record<string, unknown>): string | u
 export function mapHivePost(source: HiveSource, post: HivePost): Announcement | null {
   if (typeof post.depth === 'number' && post.depth !== 0) return null
   const type = classifyHivePost(post)
-  if (type === 'post') return null
+  // 'post' is opt-in: the default types stay devlog/tour/release, but a source
+  // that explicitly lists 'post' gets the author's untagged posts too.
   const allowed = source.types?.length ? source.types : DEFAULT_TYPES
   if (!allowed.includes(type)) return null
 
