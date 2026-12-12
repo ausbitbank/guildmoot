@@ -42,6 +42,8 @@ export interface ChannelSpec {
   access: Access
   memberRole?: string
   topic?: string
+  /** Unicode emoji, or a custom guild emoji as "name:id". */
+  icon?: string
   slowmodeSeconds?: number
   forumTags?: string[]
   starters?: string[]

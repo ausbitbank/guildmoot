@@ -241,6 +241,13 @@ export function validatePreset(preset, options = {}) {
       }
 
       if (channel.threadOnly !== undefined) err(`${path}.threadOnly`, 'unknown field')
+      if (channel.icon !== undefined) {
+        if (!isString(channel.icon) || channel.icon.trim().length === 0) {
+          err(`${path}.icon`, 'must be a non-empty emoji or custom emoji as name:id')
+        } else if (/\s/.test(channel.icon.trim()) || channel.icon.length > 64) {
+          err(`${path}.icon`, 'must be one emoji or name:id, at most 64 characters')
+        }
+      }
       if (channel.forumTags !== undefined) {
         if (!Array.isArray(channel.forumTags)) err(`${path}.forumTags`, 'must be an array')
         if (channel.type !== 'forum') warn(`${path}.forumTags`, 'forum tags only apply to forum channels')

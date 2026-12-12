@@ -150,6 +150,9 @@ export function presetFromGuild(input) {
         access: accessFromOverwrites(c, everyoneId),
         topic: c.topic ?? '',
       }
+      if (c.icon_emoji?.name) {
+        base.icon = c.icon_emoji.id ? `${c.icon_emoji.name}:${c.icon_emoji.id}` : c.icon_emoji.name
+      }
       if (c.type === 15 && c.available_tags?.length) {
         base.forumTags = c.available_tags.map((tag) => slug(tag.name))
       }

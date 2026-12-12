@@ -19,6 +19,7 @@ import { bestEffort } from '../util/best-effort'
 import { SetupError } from '../util/errors'
 import type { SetupContext } from './context'
 import { fetchChannel, isText } from './discord'
+import { applyChannelIcon } from './icons'
 import { memberRoleId, staffRoleIds } from './roles'
 
 /**
@@ -220,6 +221,7 @@ export async function ensureChannel(
     if (spec.type === 'forum' && existing.type === ChannelType.GuildText) {
       warnings.push(`#${spec.name} is a text channel. Enable Community and recreate it as a forum to get tags.`)
     }
+    await applyChannelIcon(ctx, existing, spec, warnings)
     ctx.store.setManaged('channel', spec.key, existing.id)
     ctx.reused.push(`channel:${spec.name}`)
     return existing.id
@@ -258,6 +260,7 @@ export async function ensureChannel(
       throw new SetupError(`Could not create #${spec.name}: ${String(error)}`)
     }
   }
+  await applyChannelIcon(ctx, channel, spec, warnings)
   ctx.store.setManaged('channel', spec.key, channel.id)
   ctx.created.push(`channel:${spec.name}`)
   return channel.id

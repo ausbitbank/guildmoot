@@ -69,6 +69,7 @@ interest roles, and the bot above everything it manages.
 | `access` | `read-only`, `open`, `staff`, `member` |
 | `memberRole` | Required for `member` access; must be a `member` role |
 | `topic` | One sentence purpose + one boundary |
+| `icon` | Optional channel icon: a Unicode emoji, or a custom guild emoji as `name:id` (custom icons need server boosts) |
 | `slowmodeSeconds` | 0–21600 |
 | `forumTags` | Forum only; stable tag names |
 | `starters` | Copy keys to post and pin here |
