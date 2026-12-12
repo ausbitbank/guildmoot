@@ -12,10 +12,13 @@ export function truncate(value: string, max: number): string {
  * alone.
  */
 export function linkChannels(content: string, channelsByName: Map<string, string>): string {
-  return content.replace(/(^|[^<\w/])#([a-z0-9][a-z0-9-]*)/g, (match, prefix: string, name: string) => {
-    const id = channelsByName.get(name)
-    return id ? `${prefix}<#${id}>` : match
-  })
+  return content.replace(
+    /(^|[^<\w/])#((?:[^\x00-\x7F]+-)?[a-z0-9][a-z0-9-]*)/g,
+    (match, prefix: string, name: string) => {
+      const id = channelsByName.get(name)
+      return id ? `${prefix}<#${id}>` : match
+    },
+  )
 }
 
 export function titleFromMarkdown(content: string, fallback: string): string {

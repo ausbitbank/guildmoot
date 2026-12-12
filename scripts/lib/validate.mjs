@@ -10,7 +10,9 @@ const EXPLICIT_FILTER = new Set(['disabled', 'members_without_roles', 'all_membe
 const AUDIENCES = new Set(['everyone', 'thread-owner', 'staff'])
 
 const KEY = /^[a-z][a-z0-9-]{0,39}$/
-const CHANNEL_NAME = /^[a-z0-9][a-z0-9-]{0,99}$/
+// Discord accepts a leading emoji in a channel name and renders it in the
+// list, so "🎵-music" is valid: the slug stays lowercase after the prefix.
+const CHANNEL_NAME = /^(?:[^\x00-\x7F]+-)?[a-z0-9][a-z0-9-]{0,99}$/
 const COLOR = /^#[0-9a-fA-F]{6}$/
 
 const PERMISSIONS = new Set([
@@ -215,8 +217,8 @@ export function validatePreset(preset, options = {}) {
       else if (channelKeys.has(channel.key)) err(`${path}.key`, `duplicate channel key "${channel.key}"`)
       else channelKeys.set(channel.key, channel)
 
-      if (!isString(channel.name) || !CHANNEL_NAME.test(channel.name)) {
-        err(`${path}.name`, 'must be a lowercase, hyphenated Discord channel name')
+      if (!isString(channel.name) || channel.name.length > 100 || !CHANNEL_NAME.test(channel.name)) {
+        err(`${path}.name`, 'must be lowercase and hyphenated, with an optional emoji prefix')
       } else if (channelNames.has(channel.name)) {
         warn(`${path}.name`, `duplicate channel name "${channel.name}" (allowed in Discord, confusing in practice)`)
       } else {
@@ -308,7 +310,7 @@ export function validatePreset(preset, options = {}) {
         const content = readCopy(relative)
         if (typeof content !== 'string') continue
         // Ignore URL fragments: https://example.com/page#readme is not a channel.
-        for (const match of content.matchAll(/(^|[^<\w/])#([a-z0-9][a-z0-9-]*)/g)) {
+        for (const match of content.matchAll(/(^|[^<\w/])#((?:[^\x00-\x7F]+-)?[a-z0-9][a-z0-9-]*)/g)) {
           if (!channelNames.has(match[2])) {
             warn(`copy.${key}`, `references unknown channel "#${match[2]}" (check for a stale name)`)
           }

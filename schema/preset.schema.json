@@ -251,7 +251,9 @@
           },
           "name": {
             "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+            "pattern": "^(?:[^\\x00-\\x7F]+-)?[a-z0-9][a-z0-9-]{0,99}$",
+            "maxLength": 100,
+            "description": "Discord channel name. An optional leading emoji is allowed (\"🎵-music\"); it renders in the channel list without needing boosts."
           },
           "type": {
             "enum": [

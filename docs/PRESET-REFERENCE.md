@@ -63,7 +63,7 @@ interest roles, and the bot above everything it manages.
 | Field | Notes |
 | --- | --- |
 | `key` | Stable reference |
-| `name` | Lowercase, hyphenated |
+| `name` | Lowercase, hyphenated; an optional leading emoji renders in the channel list (`🎵-music`), no boosts required |
 | `type` | `text`, `announcement`, `forum`, `voice` |
 | `category` | Category key |
 | `access` | `read-only`, `open`, `staff`, `member` |
