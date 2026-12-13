@@ -1,6 +1,11 @@
 import type { Store } from './store'
 import type { Announcement, QueuedItem } from './types'
 
+/** Spacing is per channel: one busy feed must not delay another channel's posts. */
+export function lastScheduledKey(channelKey: string | undefined): string {
+  return `queue.lastScheduledAt.${channelKey ?? 'default'}`
+}
+
 export function scheduleDueAt(now: Date, lastScheduledAt: string | undefined, minGapMs: number): string {
   const nowMs = now.getTime()
   const last = lastScheduledAt ? Date.parse(lastScheduledAt) : Number.NaN
@@ -22,10 +27,11 @@ export class Queue {
   ) {}
 
   enqueue(item: Announcement, now = new Date()): { queued: boolean; dueAt: string } {
-    const last = this.store.get('queue.lastScheduledAt') ?? this.store.lastSentAt()
+    const key = lastScheduledKey(item.channelKey)
+    const last = this.store.get(key) ?? this.store.lastSentAt(item.channelKey)
     const dueAt = scheduleDueAt(now, last, this.minGapSeconds * 1000)
     const queued = this.store.enqueue(item, dueAt)
-    if (queued) this.store.set('queue.lastScheduledAt', dueAt)
+    if (queued) this.store.set(key, dueAt)
     return { queued, dueAt }
   }
 

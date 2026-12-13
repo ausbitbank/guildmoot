@@ -210,10 +210,20 @@ export class Store {
     return items
   }
 
-  lastSentAt(): string | undefined {
-    const row = this.db
-      .query('SELECT MAX(sent_at) AS at FROM items WHERE sent_at IS NOT NULL AND baseline = 0')
-      .get() as { at: string | null } | null
+  /** Last real delivery overall, or for one channel when a key is given. */
+  lastSentAt(channelKey?: string): string | undefined {
+    const row =
+      channelKey === undefined
+        ? (this.db.query('SELECT MAX(sent_at) AS at FROM items WHERE sent_at IS NOT NULL AND baseline = 0').get() as {
+            at: string | null
+          } | null)
+        : (this.db
+            .query(
+              `SELECT MAX(sent_at) AS at FROM items
+               WHERE sent_at IS NOT NULL AND baseline = 0
+                 AND json_extract(CASE WHEN json_valid(payload) THEN payload ELSE '{}' END, '$.channelKey') = ?`,
+            )
+            .get(channelKey) as { at: string | null } | null)
     return row?.at ?? undefined
   }
 

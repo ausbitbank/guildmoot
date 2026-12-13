@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Sources space announcements per channel: `minGapSeconds` applies to each
+  `channelKey` independently, so a busy GitHub feed no longer delays devlogs or
+  other channels.
+
 - Digests can run on a restricted five-field `cron` schedule in an IANA
   `timezone`, instead of only `intervalHours`.
 - GitHub sources accept `ignoredActors`, and merged-PR digests accept the same,

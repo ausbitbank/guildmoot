@@ -38,6 +38,28 @@ describe('queue', () => {
     expect(queue.counts()).toEqual({ pending: 2, sent: 0, dead: 0 })
   })
 
+  test('spaces items per channel, not across channels', () => {
+    const now = new Date('2026-12-09T10:00:00Z')
+    const announcements = queue.enqueue({ ...item('ann-one'), channelKey: 'announcements' }, now)
+    const devlog = queue.enqueue({ ...item('dev-one'), channelKey: 'devlog' }, now)
+    expect(devlog.dueAt).toBe(announcements.dueAt)
+    const second = queue.enqueue({ ...item('ann-two'), channelKey: 'announcements' }, now)
+    expect(Date.parse(second.dueAt) - Date.parse(announcements.dueAt)).toBe(600_000)
+  })
+
+  test('a channel gap follows its own deliveries, not another channel', () => {
+    const at = new Date()
+    queue.enqueue({ ...item('ann'), channelKey: 'announcements' }, at)
+    const [queued] = queue.drain(5, new Date(at.getTime() + 1000))
+    queue.markSent(queued!)
+    const later = new Date(at.getTime() + 2000)
+    expect(queue.enqueue({ ...item('dev'), channelKey: 'devlog' }, later).dueAt).toBe(later.toISOString())
+    const sentAt = store.lastSentAt('announcements')!
+    expect(Date.parse(queue.enqueue({ ...item('ann-2'), channelKey: 'announcements' }, later).dueAt)).toBe(
+      Date.parse(sentAt) + 600_000,
+    )
+  })
+
   test('drains due items only', () => {
     const now = new Date('2026-12-09T10:00:00Z')
     queue.enqueue(item('one'), now)

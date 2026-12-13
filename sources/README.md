@@ -75,7 +75,7 @@ Discord for you.
 | `databasePath` | SQLite queue, default `./data/sources.sqlite` |
 | `pollSeconds` | Feed/GitHub poll interval, 30–86400 |
 | `drainSeconds` | Queue delivery interval, 5–300 |
-| `minGapSeconds` | Minimum gap between posts |
+| `minGapSeconds` | Minimum gap between posts in one channel |
 | `maxPerRun` | Maximum deliveries per drain |
 | `maxAttempts` | Retry attempts before an item is dead |
 | `baselineOnFirstRun` | Skip existing feed items on the first poll (default true) |
@@ -356,7 +356,8 @@ bun run start
 ## Queue behaviour
 
 - Items are deduplicated by `(source id, external id)`.
-- Posts are spaced by `minGapSeconds`.
+- Posts are spaced by `minGapSeconds` per channel: each `channelKey` has its own
+  gap, so a busy feed does not delay the other channels.
 - Failed delivery retries after 1, 5, 15, and 60 minutes.
 - After `maxAttempts`, the item is marked dead and is not retried automatically.
 - Delivery retries on network errors, `408`, `429`, and `5xx`. Other `4xx`
