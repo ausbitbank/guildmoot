@@ -94,6 +94,7 @@ tokens, and secret files.
 | `[SUPPORT LINK]` | Support or help URL |
 | `[RESPONSE TARGET]` | Support response commitment |
 | `[TIMEZONE]` | Community timezone |
+| `[PLACEHOLDER]` | Unknown fact to replace before publishing |
 
 Replace every placeholder before publishing. The copy generator prompt can do a
 first pass from a project brief.

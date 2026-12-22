@@ -15,6 +15,10 @@
     "links": "node scripts/check-links.mjs",
     "init": "node scripts/init.mjs",
     "languages": "node scripts/add-languages.mjs",
+    "reference": "node scripts/build-reference.mjs",
+    "upgrade": "node scripts/upgrade-preset.mjs",
+    "release:check": "node scripts/check-release.mjs",
+    "check-placeholders": "node scripts/check-placeholders.mjs",
     "check": "node --test tests/*.test.mjs && node scripts/validate-presets.mjs && node scripts/privacy-check.mjs && node scripts/check-links.mjs",
     "check:all": "npm run check && cd reference && bun run check && cd ../sources && bun run check"
   },

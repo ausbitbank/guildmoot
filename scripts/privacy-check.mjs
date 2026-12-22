@@ -1,81 +1,110 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { extname, join, relative, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { scanText } from './lib/privacy.mjs'
+import { scanDirectory, scanStaged } from './lib/privacy.mjs'
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
-const skipDirs = new Set(['.git', 'node_modules', 'dist', 'coverage', '.next', '.turbo', 'data'])
-const skipExt = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.pdf', '.zip', '.gz'])
-const secretFiles = new Set(['.env', '.env.local', '.env.production'])
-const secretExt = new Set(['.pem', '.key', '.p12', '.pfx'])
 
 const denyArg = process.argv.find((value) => value.startsWith('--deny='))
-const denylist = (denyArg ? denyArg.slice('--deny='.length) : process.env.PRIVACY_DENYLIST ?? '')
+const denylist = (denyArg ? denyArg.slice('--deny='.length) : (process.env.PRIVACY_DENYLIST ?? ''))
   .split(',')
   .map((value) => value.trim())
   .filter(Boolean)
 
-const findings = []
-let scanned = 0
 
-function isIgnored(full) {
-  const result = spawnSync('git', ['-C', root, 'check-ignore', '-q', relative(root, full)], { stdio: 'ignore' })
-  return result.status === 0
-}
-
-function walk(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === '.DS_Store') continue
-    const full = join(dir, entry.name)
-    if (entry.isDirectory()) {
-      if (skipDirs.has(entry.name)) continue
-      walk(full)
-      continue
-    }
-    if (!entry.isFile()) continue
-
-    const file = relative(root, full)
-    if (secretFiles.has(entry.name) || secretExt.has(extname(entry.name).toLowerCase())) {
-      // A local, gitignored .env is expected during a live deployment. A
-      // tracked secret file is the problem, and the file name is enough.
-      if (!isIgnored(full)) findings.push({ file, line: 1, column: 1, kind: 'secret-file', preview: entry.name })
-      continue
-    }
-    if (skipExt.has(extname(entry.name).toLowerCase())) continue
-
-    let buffer
-    try {
-      if (statSync(full).size > 2_000_000) continue
-      buffer = readFileSync(full)
-    } catch {
-      continue
-    }
-    if (buffer.includes(0)) continue
-    scanned += 1
-    const text = buffer.toString('utf8')
-    for (const finding of scanText(text, { denylist })) {
-      findings.push({ file, ...finding })
+function parseArgs(argv) {
+  const options = { paths: [], staged: false, help: false }
+  for (let index = 0; index < argv.length; index += 1) {
+    const value = argv[index]
+    if (value === '--staged') options.staged = true
+    else if (value.startsWith('--path=')) options.paths.push(value.slice('--path='.length))
+    else if (value === '--path') {
+      const next = argv[index + 1]
+      if (!next) throw new Error('--path requires a directory')
+      options.paths.push(next)
+      index += 1
+    } else if (value === '--help' || value === '-h') options.help = true
+    else if (value.startsWith('--deny=')) {
+      // Handled together with PRIVACY_DENYLIST above.
+    } else if (value.startsWith('-')) {
+      throw new Error(`Unknown option: ${value}`)
+    } else {
+      options.paths.push(value)
     }
   }
+  return options
 }
 
-walk(root)
+function usage() {
+  console.log(`Guildmoot privacy check
 
-if (denylist.length > 0) {
-  console.log(`Denylist terms: ${denylist.length}`)
+Scans the repository, a directory, or staged git files for material that must
+never be committed: real Discord IDs, invites, webhooks, tokens, private keys,
+populated secret assignments, and optional denylisted terms.
+
+Usage:
+  node scripts/privacy-check.mjs
+  node scripts/privacy-check.mjs --path=presets/local-my-project
+  node scripts/privacy-check.mjs --path path/to/dir --deny=term1,term2
+  node scripts/privacy-check.mjs --staged
+  PRIVACY_DENYLIST=term1,term2 npm run privacy
+`)
 }
 
-if (findings.length === 0) {
-  console.log(`PASS  scanned ${scanned} text file(s); no private material found`)
-  process.exit(0)
+function main() {
+  const options = parseArgs(process.argv.slice(2))
+  if (options.help) {
+    usage()
+    return 0
+  }
+  const findings = []
+  let scanned = 0
+  if (options.staged) {
+    const stagedFindings = scanStaged(root, { denylist, allowInvites })
+    findings.push(...stagedFindings)
+    scanned += stagedFindings.scanned
+  } else {
+    const targets = options.paths.length > 0 ? options.paths.map((path) => resolve(path)) : [root]
+    for (const target of targets) {
+      const scanOptions = { denylist, allowInvites }
+      // The default repository scan reports paths relative to the repo root
+      // and honors gitignore for local-only files. Explicit --path targets
+      // scan everything under the requested path (local presets are ignored
+      // by git but still need privacy checks).
+      if (options.paths.length === 0) {
+        scanOptions.root = root
+      } else {
+        scanOptions.isIgnored = () => false
+      }
+      const result = scanDirectory(target, scanOptions)
+      findings.push(...result)
+      scanned += result.scanned
+    }
+    for (const finding of scanText(text, { denylist })) {
+  }
+
+  if (denylist.length > 0) {
+    console.log(`Denylist terms: ${denylist.length}`)
+  }
+
+  if (findings.length === 0) {
+    const label = options.staged ? 'staged text file(s)' : 'text file(s)'
+    console.log(`PASS  scanned ${scanned} ${label}; no private material found`)
+    return 0
+  }
+
+  console.log(`FAIL  ${findings.length} finding(s) in ${scanned} scanned file(s)`)
+  for (const finding of findings) {
+    console.log(`      ${finding.file}:${finding.line}:${finding.column}  ${finding.kind}  ${finding.preview}`)
+  }
+  console.log('')
+  console.log('Remove the material, or pass --deny=term1,term2 to check project-specific terms.')
+  return 1
 }
 
-console.log(`FAIL  ${findings.length} finding(s) in ${scanned} scanned file(s)`)
-for (const finding of findings) {
-  console.log(`      ${finding.file}:${finding.line}:${finding.column}  ${finding.kind}  ${finding.preview}`)
+try {
+  process.exitCode = main()
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error)
+  process.exitCode = 1
 }
-console.log('')
-console.log('Remove the material, or pass --deny=term1,term2 to check project-specific terms.')
-process.exit(1)

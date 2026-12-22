@@ -3,10 +3,12 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { validatePreset } from './lib/validate.mjs'
+import { loadReferenceDataset } from './lib/reference.mjs'
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const presetsDir = join(root, 'presets')
 const json = process.argv.includes('--json')
+const strict = process.argv.includes('--strict')
 
 let failed = 0
 let totalWarnings = 0
@@ -51,8 +53,14 @@ for (const entry of readdirSync(presetsDir, { withFileTypes: true })) {
     }
   }
 
-  const { errors, warnings } = validatePreset(preset, { readCopy })
-  totalWarnings += warnings.length
+  const validation = validatePreset(preset, { readCopy, strict })
+  const errors = [...validation.errors]
+  let warnings = [...validation.warnings]
+
+  if (typeof preset.reference === 'string') {
+    const loaded = loadReferenceDataset(dir, preset.reference)
+    for (const problem of loaded.problems) errors.push(problem)
+  }
 
   // Flag copy files that exist but are not referenced by the preset.
   const copyDir = join(dir, 'copy')
@@ -71,6 +79,12 @@ for (const entry of readdirSync(presetsDir, { withFileTypes: true })) {
     warnings.push(`id: "${preset.id}" does not match folder name "${entry.name}"`)
   }
 
+  if (strict && warnings.length > 0) {
+    errors.push(...warnings)
+    warnings = []
+  }
+  totalWarnings += warnings.length
+
   if (errors.length > 0) failed += 1
   results.push({ preset: entry.name, errors, warnings })
 }
@@ -85,9 +99,7 @@ if (json) {
     for (const error of result.errors) console.log(`      error ${error}`)
   }
   console.log('')
-  console.log(
-    `${results.length} preset(s), ${failed} failed, ${totalWarnings} warning(s)`,
-  )
+  console.log(`${results.length} preset(s), ${failed} failed, ${totalWarnings} warning(s)`)
 }
 
 if (failed > 0) process.exit(1)

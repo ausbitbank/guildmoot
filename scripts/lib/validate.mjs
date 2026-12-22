@@ -1,3 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { checkSchemaFindings } from './schema-check.mjs'
+import { findPresetPlaceholders } from './placeholders.mjs'
+
+const PRESET_SCHEMA = JSON.parse(readFileSync(new URL('../../schema/preset.schema.json', import.meta.url), 'utf8'))
+
 const RISKS = new Set(['low', 'medium', 'high'])
 const ROLE_KINDS = new Set(['staff', 'ping', 'interest', 'member', 'bot'])
 const CHANNEL_TYPES = new Set(['text', 'announcement', 'forum', 'voice'])
@@ -93,6 +99,16 @@ export function validatePreset(preset, options = {}) {
     return { errors: ['preset: must be a JSON object'], warnings }
   }
 
+  const strict = options.strict === true
+  for (const finding of checkSchemaFindings(preset, PRESET_SCHEMA)) {
+    if (finding.keyword === 'additionalProperties') {
+      if (strict) errors.push(finding.message)
+      else warnings.push(finding.message)
+    } else {
+      errors.push(finding.message)
+    }
+  }
+
   for (const field of [
     'schemaVersion',
     'id',
@@ -136,7 +152,8 @@ export function validatePreset(preset, options = {}) {
       else if (categoryKeys.has(category.key)) err(`${path}.key`, `duplicate category key "${category.key}"`)
       else categoryKeys.set(category.key, category)
       if (!isString(category.name) || category.name.length < 2) err(`${path}.name`, 'must be at least 2 characters')
-      if (!isString(category.purpose) || category.purpose.length < 5) err(`${path}.purpose`, 'must be at least 5 characters')
+      if (!isString(category.purpose) || category.purpose.length < 5)
+        err(`${path}.purpose`, 'must be at least 5 characters')
       if (category.staffOnly !== undefined && typeof category.staffOnly !== 'boolean') {
         err(`${path}.staffOnly`, 'must be a boolean')
       }
@@ -173,8 +190,10 @@ export function validatePreset(preset, options = {}) {
       }
 
       if (role.kind === 'staff' && role.staff !== true) warn(`${path}.staff`, 'staff roles should set staff: true')
-      if (role.kind === 'ping' && role.mentionable !== true) warn(`${path}.mentionable`, 'ping roles should be mentionable')
-      if (role.kind === 'interest' && role.mentionable === true) warn(`${path}.mentionable`, 'interest roles should not be mentionable')
+      if (role.kind === 'ping' && role.mentionable !== true)
+        warn(`${path}.mentionable`, 'ping roles should be mentionable')
+      if (role.kind === 'interest' && role.mentionable === true)
+        warn(`${path}.mentionable`, 'interest roles should not be mentionable')
       if (role.kind !== 'staff' && role.updatePermissions === true) {
         warn(`${path}.updatePermissions`, 'only staff roles should have updatePermissions')
       }
@@ -198,7 +217,11 @@ export function validatePreset(preset, options = {}) {
     if (preset.automod?.enabled && !preset.roles.some((role) => role.kind === 'staff')) {
       err('roles', 'an enabled AutoMod policy needs at least one staff role for the mod-log')
     }
-    if (Array.isArray(preset.channels) && preset.channels.some((channel) => channel?.access === 'staff') && !preset.roles.some((role) => role.kind === 'staff')) {
+    if (
+      Array.isArray(preset.channels) &&
+      preset.channels.some((channel) => channel?.access === 'staff') &&
+      !preset.roles.some((role) => role.kind === 'staff')
+    ) {
       err('roles', 'staff channels need at least one staff role')
     }
   }
@@ -276,7 +299,10 @@ export function validatePreset(preset, options = {}) {
         }
       }
 
-      if ((channel.type === 'forum' || channel.type === 'announcement') && preset.server?.communityRecommended === false) {
+      if (
+        (channel.type === 'forum' || channel.type === 'announcement') &&
+        preset.server?.communityRecommended === false
+      ) {
         warn(`${path}.type`, `${channel.type} channels require Community; this preset recommends leaving it off`)
       }
     }
@@ -319,6 +345,33 @@ export function validatePreset(preset, options = {}) {
     }
   }
 
+  if (preset.notes !== undefined) {
+    if (!Array.isArray(preset.notes)) err('notes', 'must be an array')
+    else {
+      if (preset.notes.length > 10) err('notes', 'must have at most 10 items')
+      const seenNotes = new Set()
+      for (const [index, note] of preset.notes.entries()) {
+        if (!isString(note)) {
+          err(`notes[${index}]`, 'must be a string')
+          continue
+        }
+        if (note.length > 500) err(`notes[${index}]`, 'must be at most 500 characters')
+        if (seenNotes.has(note)) err(`notes[${index}]`, 'duplicate note')
+        seenNotes.add(note)
+      }
+    }
+  }
+
+  // Local presets must replace every known placeholder before going live.
+  // Shipped presets intentionally document the placeholders and are exempt.
+  if (isString(preset.id) && preset.id.startsWith('local-')) {
+    for (const entry of findPresetPlaceholders(preset, readCopy)) {
+      const message = `${entry.path}: unresolved placeholder ${entry.placeholder}`
+      if (strict) errors.push(message)
+      else warnings.push(message)
+    }
+  }
+
   // Re-check starters now that copy keys are known.
   if (Array.isArray(preset.channels)) {
     for (const [index, channel] of preset.channels.entries()) {
@@ -355,7 +408,8 @@ export function validatePreset(preset, options = {}) {
     const welcome = channelKeys.get(preset.onboarding.welcomeChannel)
     const rules = channelKeys.get(preset.onboarding.rulesChannel)
     const menu = channelKeys.get(preset.onboarding.roleMenuChannel)
-    if (welcome && welcome.access !== 'read-only') warn('onboarding.welcomeChannel', 'welcome channel should be read-only')
+    if (welcome && welcome.access !== 'read-only')
+      warn('onboarding.welcomeChannel', 'welcome channel should be read-only')
     if (rules && rules.access !== 'read-only') warn('onboarding.rulesChannel', 'rules channel should be read-only')
     if (menu && menu.access !== 'read-only') warn('onboarding.roleMenuChannel', 'role menu channel should be read-only')
     if (preset.onboarding.pingMenu && !preset.roles?.some((role) => role.selfServe?.menu === 'ping')) {
@@ -458,7 +512,10 @@ export function validatePreset(preset, options = {}) {
               if (!channelKeys.has(key)) err('onboarding.nativeOnboarding.defaultChannels', `unknown channel "${key}"`)
             }
             if (native.enabled && native.defaultChannels.length < 7) {
-              err('onboarding.nativeOnboarding.defaultChannels', 'Discord onboarding requires at least 7 default channels')
+              err(
+                'onboarding.nativeOnboarding.defaultChannels',
+                'Discord onboarding requires at least 7 default channels',
+              )
             }
           }
         } else if (native.enabled) {
@@ -595,7 +652,10 @@ export function validatePreset(preset, options = {}) {
             }
             const channel = channelKeys.get(channelKey)
             if (channel.type !== 'text' && channel.type !== 'announcement') {
-              warn(`${path}.exemptChannels`, `"${channelKey}" is a ${channel.type} channel; AutoMod only applies to text`)
+              warn(
+                `${path}.exemptChannels`,
+                `"${channelKey}" is a ${channel.type} channel; AutoMod only applies to text`,
+              )
             }
           }
         }
@@ -606,10 +666,7 @@ export function validatePreset(preset, options = {}) {
 
       const memberProfileRules = preset.automod.rules.filter((rule) => rule?.trigger === 'member-profile')
       if (memberProfileRules.length > 1) {
-        err(
-          'automod.rules',
-          'Discord allows only one member-profile rule per guild; combine or remove the extra rules',
-        )
+        err('automod.rules', 'Discord allows only one member-profile rule per guild; combine or remove the extra rules')
       }
     }
   }
@@ -713,6 +770,12 @@ export function validatePreset(preset, options = {}) {
 
   return { errors: [...new Set(errors)], warnings: [...new Set(warnings)] }
 }
+
+export function schemaCheckPreset(preset) {
+  return checkSchemaFindings(preset, PRESET_SCHEMA)
+}
+
+export { PRESET_SCHEMA }
 
 export const validatorConstants = {
   RISKS,

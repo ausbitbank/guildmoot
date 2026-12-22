@@ -27,7 +27,7 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9-]{1,40}$",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$",
       "description": "Stable identifier, used for filenames and telemetry."
     },
     "name": {
@@ -41,11 +41,7 @@
       "maxLength": 400
     },
     "risk": {
-      "enum": [
-        "low",
-        "medium",
-        "high"
-      ],
+      "enum": ["low", "medium", "high"],
       "description": "Expected abuse pressure. High-risk presets enable stricter defaults."
     },
     "useWhen": {
@@ -69,10 +65,7 @@
     "server": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "verificationLevel",
-        "explicitContentFilter"
-      ],
+      "required": ["verificationLevel", "explicitContentFilter"],
       "properties": {
         "communityRecommended": {
           "type": "boolean"
@@ -81,20 +74,10 @@
           "type": "boolean"
         },
         "verificationLevel": {
-          "enum": [
-            "none",
-            "low",
-            "medium",
-            "high",
-            "highest"
-          ]
+          "enum": ["none", "low", "medium", "high", "highest"]
         },
         "explicitContentFilter": {
-          "enum": [
-            "disabled",
-            "members_without_roles",
-            "all_members"
-          ]
+          "enum": ["disabled", "members_without_roles", "all_members"]
         },
         "description": {
           "type": "string",
@@ -109,11 +92,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "key",
-          "name",
-          "purpose"
-        ],
+        "required": ["key", "name", "purpose"],
         "properties": {
           "key": {
             "$ref": "#/$defs/key"
@@ -150,12 +129,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "key",
-          "name",
-          "kind",
-          "color"
-        ],
+        "required": ["key", "name", "kind", "color"],
         "properties": {
           "key": {
             "$ref": "#/$defs/key"
@@ -166,13 +140,7 @@
             "maxLength": 80
           },
           "kind": {
-            "enum": [
-              "staff",
-              "ping",
-              "interest",
-              "member",
-              "bot"
-            ]
+            "enum": ["staff", "ping", "interest", "member", "bot"]
           },
           "color": {
             "type": "string",
@@ -205,16 +173,10 @@
           "selfServe": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "menu",
-              "emoji"
-            ],
+            "required": ["menu", "emoji"],
             "properties": {
               "menu": {
-                "enum": [
-                  "ping",
-                  "interest"
-                ]
+                "enum": ["ping", "interest"]
               },
               "emoji": {
                 "type": "string",
@@ -237,14 +199,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "key",
-          "name",
-          "type",
-          "category",
-          "access",
-          "topic"
-        ],
+        "required": ["key", "name", "type", "category", "access", "topic"],
         "properties": {
           "key": {
             "$ref": "#/$defs/key"
@@ -256,23 +211,13 @@
             "description": "Discord channel name. An optional leading emoji is allowed (\"🎵-music\"); it renders in the channel list without needing boosts."
           },
           "type": {
-            "enum": [
-              "text",
-              "announcement",
-              "forum",
-              "voice"
-            ]
+            "enum": ["text", "announcement", "forum", "voice"]
           },
           "category": {
             "$ref": "#/$defs/key"
           },
           "access": {
-            "enum": [
-              "read-only",
-              "open",
-              "staff",
-              "member"
-            ]
+            "enum": ["read-only", "open", "staff", "member"]
           },
           "memberRole": {
             "$ref": "#/$defs/key"
@@ -323,11 +268,7 @@
     "onboarding": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "welcomeChannel",
-        "rulesChannel",
-        "roleMenuChannel"
-      ],
+      "required": ["welcomeChannel", "rulesChannel", "roleMenuChannel"],
       "properties": {
         "welcomeChannel": {
           "$ref": "#/$defs/key"
@@ -356,10 +297,7 @@
         "welcomeScreen": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "description",
-            "channels"
-          ],
+          "required": ["description", "channels"],
           "properties": {
             "description": {
               "type": "string",
@@ -373,10 +311,7 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "channel",
-                  "description"
-                ],
+                "required": ["channel", "description"],
                 "properties": {
                   "channel": {
                     "$ref": "#/$defs/key"
@@ -399,11 +334,7 @@
         "nativeOnboarding": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "enabled",
-            "promptTitle",
-            "options"
-          ],
+          "required": ["enabled", "promptTitle", "options"],
           "properties": {
             "enabled": {
               "type": "boolean"
@@ -431,9 +362,7 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "title"
-                ],
+                "required": ["title"],
                 "properties": {
                   "title": {
                     "type": "string",
@@ -475,10 +404,7 @@
     "automod": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "enabled",
-        "rules"
-      ],
+      "required": ["enabled", "rules"],
       "properties": {
         "enabled": {
           "type": "boolean"
@@ -504,22 +430,14 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "name",
-          "audience",
-          "description"
-        ],
+        "required": ["name", "audience", "description"],
         "properties": {
           "name": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]{0,31}$"
           },
           "audience": {
-            "enum": [
-              "everyone",
-              "thread-owner",
-              "staff"
-            ]
+            "enum": ["everyone", "thread-owner", "staff"]
           },
           "permission": {
             "$ref": "#/$defs/permission"
@@ -538,10 +456,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "when",
-          "action"
-        ],
+        "required": ["when", "action"],
         "properties": {
           "when": {
             "type": "string",
@@ -587,10 +502,7 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "name",
-                  "value"
-                ],
+                "required": ["name", "value"],
                 "properties": {
                   "name": {
                     "type": "string",
@@ -624,7 +536,8 @@
         "type": "string",
         "maxLength": 500
       },
-      "maxItems": 10
+      "maxItems": 10,
+      "uniqueItems": true
     }
   },
   "$defs": {
@@ -669,13 +582,7 @@
     "automodRule": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "key",
-        "name",
-        "trigger",
-        "actions",
-        "rationale"
-      ],
+      "required": ["key", "name", "trigger", "actions", "rationale"],
       "properties": {
         "key": {
           "$ref": "#/$defs/key"
@@ -686,13 +593,7 @@
           "maxLength": 100
         },
         "trigger": {
-          "enum": [
-            "spam",
-            "mention-spam",
-            "keyword-preset",
-            "keyword",
-            "member-profile"
-          ]
+          "enum": ["spam", "mention-spam", "keyword-preset", "keyword", "member-profile"]
         },
         "actions": {
           "type": "array",
@@ -700,12 +601,7 @@
           "maxItems": 4,
           "uniqueItems": true,
           "items": {
-            "enum": [
-              "block",
-              "timeout",
-              "alert",
-              "block-member-interaction"
-            ]
+            "enum": ["block", "timeout", "alert", "block-member-interaction"]
           }
         },
         "keywords": {
@@ -730,11 +626,7 @@
         "presets": {
           "type": "array",
           "items": {
-            "enum": [
-              "profanity",
-              "sexual-content",
-              "slurs"
-            ]
+            "enum": ["profanity", "sexual-content", "slurs"]
           },
           "maxItems": 3,
           "uniqueItems": true
@@ -782,11 +674,7 @@
           "maxLength": 500
         },
         "falsePositiveRisk": {
-          "enum": [
-            "low",
-            "medium",
-            "high"
-          ]
+          "enum": ["low", "medium", "high"]
         }
       }
     }
