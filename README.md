@@ -19,6 +19,17 @@ tools, with your own setup bot, or as a manual checklist in the Discord UI.
 > copying the Application ID and token, inviting it with the right permissions,
 > finding the server ID, enabling Community, and the first run.
 
+## A live example, and where to ask
+
+The [Guildmoot Discord](https://discord.gg/QZtjCyJwaf) is the live reference
+implementation, not a demo screenshot: its categories, access levels, roles,
+AutoMod rules, and pinned starter copy are built from these presets. Open it to
+see how the model behaves with real people in it.
+
+Use its support forum for questions about presets, the reference bot, the
+sources bridge, and installs that went sideways. Bug reports still belong in
+[issues](https://github.com/ausbitbank/guildmoot/issues).
+
 ## Point your agent at it
 
 [`AGENTS.md`](AGENTS.md) is the agent entry point. [`llms.txt`](llms.txt) is a
@@ -246,9 +257,10 @@ contract, and backups.
 ## Privacy
 
 This repository is project-independent. It contains no real server IDs, invite
-links, tokens, customer data, or private project copy. `scripts/privacy-check.mjs`
-fails on Discord snowflakes, invite URLs, and a configurable denylist so that
-case-specific material cannot be committed by accident.
+links, tokens, customer data, or private project copy. The single exception is
+the public support invite above, allowlisted by code in `scripts/privacy-check.mjs`.
+That check fails on Discord snowflakes, every other invite URL, and a configurable
+denylist so that case-specific material cannot be committed by accident.
 
 ## Status
 

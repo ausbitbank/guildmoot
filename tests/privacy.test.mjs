@@ -18,6 +18,18 @@ test('detects a Discord invite without leaking the code', () => {
   assert.ok(!findings[0].preview.includes('abc123'))
 })
 
+test('allows only the published invite code', () => {
+  const domain = ['discord', 'gg'].join('.')
+  const published = `${domain}/QZtjCyJwaf`
+  const other = `${domain}/${'abc123'}`
+  assert.equal(scanText(`join ${published}`, { allowInvites: [published] }).length, 0)
+  assert.equal(scanText(`join ${other}`, { allowInvites: [published] }).length, 1)
+  assert.equal(
+    scanText(`join ${domain.replace('.gg', '.com/invite')}/QZtjCyJwaf`, { allowInvites: [published] }).length,
+    0,
+  )
+})
+
 test('detects Discord snowflakes', () => {
   const findings = scanText(`channel ${snowflake}`)
   assert.equal(findings.length, 1)

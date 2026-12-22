@@ -11,6 +11,10 @@ const denylist = (denyArg ? denyArg.slice('--deny='.length) : (process.env.PRIVA
   .map((value) => value.trim())
   .filter(Boolean)
 
+// The guildmoot support server is published in README.md on purpose and is
+// the only invite link allowed. Anything else is still private material, so
+// the default stays "no invite links".
+const allowInvites = ['discord.gg/QZtjCyJwaf']
 
 function parseArgs(argv) {
   const options = { paths: [], staged: false, help: false }
@@ -80,7 +84,6 @@ function main() {
       findings.push(...result)
       scanned += result.scanned
     }
-    for (const finding of scanText(text, { denylist })) {
   }
 
   if (denylist.length > 0) {

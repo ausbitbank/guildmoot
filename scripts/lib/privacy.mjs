@@ -34,6 +34,12 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+/** Invite code from a discord.gg / discord.com/invite URL, or null. */
+function inviteCode(value) {
+  const match = /(?:discord\.gg|discord\.com\/invite)\/([A-Za-z0-9-]+)/i.exec(String(value))
+  return match ? match[1] : null
+}
+
 function mask(value) {
   const text = String(value)
   if (text.length <= 8) return `${text.slice(0, 2)}…`
@@ -44,12 +50,14 @@ function mask(value) {
  * Scan text for material that must never be committed: real Discord IDs,
  * invite links, webhooks, tokens, private keys, and populated secret
  * assignments. Optional denylist terms are matched case-insensitively as
- * whole words.
+ * whole words. `allowInvites` lists published invite codes that are allowed
+ * on purpose; every other invite stays a finding.
  *
  * Matches are masked so a report does not itself leak the secret.
  */
 export function scanText(text, options = {}) {
   const denylist = (options.denylist ?? []).filter(Boolean)
+  const allowInvites = new Set((options.allowInvites ?? []).map(inviteCode).filter(Boolean))
   const findings = []
   const seen = new Set()
 
@@ -63,6 +71,7 @@ export function scanText(text, options = {}) {
   for (const { kind, regex } of PATTERNS) {
     regex.lastIndex = 0
     for (const match of text.matchAll(regex)) {
+      if (kind === 'discord-invite' && allowInvites.has(inviteCode(match[0]))) continue
       const index = match.index ?? 0
       const before = text.slice(0, index)
       const line = before.split('\n').length

@@ -24,6 +24,9 @@ All notable changes to this project are documented here.
   and release/version consistency check.
 - Fleet: `new`/`adopt`/`plan`/`validate`/`upgrade`/`rotate-tokens`/`rm`
   workflows, export from a live server, and shared preset tooling.
+- README links the Guildmoot support server as the live `oss-project`
+  reference deployment and support forum. Its invite code is the one entry in
+  the privacy check's invite allowlist.
 - Sources space announcements per channel: `minGapSeconds` applies to each
   `channelKey` independently, so a busy GitHub feed no longer delays devlogs or
   other channels.

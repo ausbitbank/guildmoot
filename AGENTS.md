@@ -124,7 +124,9 @@ Administrator to work around it.
 
 - **No private material.** Never add real Discord IDs, invite links, webhooks,
   tokens, private project copy, customer data, or personal information.
-  `scripts/privacy-check.mjs` enforces this.
+  `scripts/privacy-check.mjs` enforces this. The public support invite in
+  `README.md` is the single allowlisted exception, by invite code, in that
+  script.
 - **No Administrator.** Never grant it to the bot or recommend it for a role.
   Request only the permissions listed in `reference/README.md`.
 - **No Message Content or Presence intents.** Use slash commands, AutoMod,
