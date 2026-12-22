@@ -1,5 +1,6 @@
 import { ChannelType, EmbedBuilder, type Client, type Guild, type NewsChannel, type TextChannel } from 'discord.js'
 import type { Logger } from './logger'
+import { recordAudit } from './moderation/modlog'
 import type { Store } from './store'
 import { UserError } from './util/errors'
 import { truncate } from './util/text'
@@ -17,6 +18,8 @@ export interface AnnouncementInput {
   roleKey?: string
   source?: string
   externalId?: string
+  /** Audit actor; defaults to the system identity for scheduled posts. */
+  actorId?: string
   /** Let Discord build a native link preview instead of a custom embed. */
   native?: boolean
 }
@@ -125,6 +128,23 @@ export class AnnouncementService {
       channelId: channel.id,
       messageId: message.id,
     })
+    recordAudit(
+      { store: this.store },
+      {
+        actorId: input.actorId ?? 'system',
+        action: 'announce.post',
+        targetId: channel.id,
+        detail: {
+          title: input.title,
+          kind: input.kind ?? 'announcement',
+          channelKey,
+          source: input.source ?? null,
+          externalId: input.externalId ?? null,
+          threadId: threadId ?? null,
+        },
+        discordMessageId: message.id,
+      },
+    )
     this.log.info(`Announced "${input.title}" in #${channel.name}`)
 
     return {

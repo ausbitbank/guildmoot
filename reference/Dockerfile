@@ -9,6 +9,8 @@ RUN cd reference && bun install --frozen-lockfile
 
 COPY reference ./reference
 COPY presets ./presets
+COPY scripts/lib/validate.mjs scripts/lib/schema-check.mjs scripts/lib/placeholders.mjs ./scripts/lib/
+COPY schema/preset.schema.json ./schema/preset.schema.json
 
 WORKDIR /app/reference
 

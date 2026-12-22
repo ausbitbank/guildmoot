@@ -3,9 +3,13 @@ import {
   EmbedBuilder,
   MessageFlags,
   PermissionFlagsBits,
+  type ActionRowBuilder,
+  type ButtonBuilder,
+  type Client,
   type Guild,
   type Interaction,
   type NewsChannel,
+  type StringSelectMenuBuilder,
   type TextBasedChannel,
   type TextChannel,
   type ThreadChannel,
@@ -24,6 +28,7 @@ import { UserError } from '../util/errors'
 import { truncate } from '../util/text'
 
 export interface AppContext {
+  client: Client
   config: Config
   loaded: LoadedPreset
   store: Store
@@ -76,15 +81,18 @@ export function channelMentions(ctx: AppContext): Map<string, string> {
   return map
 }
 
+export type ResponseRow = ActionRowBuilder<ButtonBuilder> | ActionRowBuilder<StringSelectMenuBuilder>
+
 export async function respond(
   interaction: Interaction,
   content: string,
   embeds: EmbedBuilder[] = [],
   ephemeral = true,
+  components: ResponseRow[] = [],
 ): Promise<void> {
   if (!interaction.isRepliable()) return
   const state = interaction as Interaction & { deferred?: boolean; replied?: boolean }
-  const payload = { content, embeds }
+  const payload = components.length > 0 ? { content, embeds, components } : { content, embeds }
   if (state.deferred || state.replied) {
     await interaction.editReply(payload).catch(() => null)
   } else {

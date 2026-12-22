@@ -4,6 +4,26 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Setup is dry-runnable, reports updated/failed entities per item, reconciles
+  role menus by fingerprint, and shares preset validation with the kit. Added
+  `doctor --json|--local|--check`, `map`, hierarchical backup verification and
+  restore checks.
+- Added `/doctor`, `/audit`, `/recap`, `/event`, `/invites`, `/schedule preview`,
+  self-service `/warnings`, warning expiry, stale-report/suggestion sweeps,
+  appeal outcomes and recusal, help claiming/escalation, FAQ search, preset-aware
+  `/help`, member pruning, and monthly summary posts; `schedule.json` drives
+  local rhythm posts.
+- Added structured `LOG_FORMAT=json` logging with secret redaction and
+  `x-request-id` request tracing to both services.
+- Sources: per-source poll cadence, dead-letter control endpoints, optional TTL,
+  durable digest catch-up/health, webhook repo/actor enforcement, cross-source
+  GitHub dedupe groups, CI recovery notices, idempotent `/issue`, and verified
+  backups.
+- Kit: schema parity checks, reference dataset builder, three-way preset upgrade
+  with provenance, placeholder catalog/checker, language catalog/removal guard,
+  and release/version consistency check.
+- Fleet: `new`/`adopt`/`plan`/`validate`/`upgrade`/`rotate-tokens`/`rm`
+  workflows, export from a live server, and shared preset tooling.
 - Sources space announcements per channel: `minGapSeconds` applies to each
   `channelKey` independently, so a busy GitHub feed no longer delays devlogs or
   other channels.

@@ -18,20 +18,72 @@ interface FakeRole {
   setHoist(value: boolean): Promise<void>
 }
 
+interface FakeMessage {
+  id: string
+  content: string
+  pinned: boolean
+  embeds: unknown[]
+  components: unknown[]
+  edit(options: Record<string, unknown>): Promise<void>
+  pin(): Promise<void>
+  delete(): Promise<void>
+}
+
 interface FakeChannel {
   id: string
   name: string
   type: ChannelType
   parentId: string | null
   position: number
-  permissionOverwrites: { set(overwrites: unknown, reason?: string): Promise<void> }
+  topic: string | null
+  rateLimitPerUser: number
+  permissionOverwrites: {
+    cache: Map<string, { id: string; allow: bigint; deny: bigint }>
+    set(overwrites: unknown, reason?: string): Promise<void>
+  }
+  messages: {
+    cache: Map<string, FakeMessage>
+    fetch(id: string): Promise<FakeMessage | null>
+    send(options: Record<string, unknown>): Promise<FakeMessage>
+  }
+  send(options: Record<string, unknown>): Promise<FakeMessage>
+  threads?: {
+    fetch(id: string): Promise<null>
+    create(options: Record<string, unknown>): Promise<{ id: string }>
+  }
   setName(name: string): Promise<void>
   setParent(id: string, options?: unknown): Promise<void>
-  setTopic(topic: string, reason?: string): Promise<void>
+  setTopic(topic: string): Promise<void>
   setRateLimitPerUser(seconds: number, reason?: string): Promise<void>
   setPosition(position: number, options?: unknown): Promise<void>
   setAvailableTags(tags: unknown, reason?: string): Promise<void>
   availableTags: { id: string; name: string; moderated: boolean; emoji?: string }[]
+}
+
+function bitValue(value: unknown): bigint {
+  if (typeof value === 'bigint') return value
+  if (typeof value === 'number') return BigInt(value)
+  if (typeof value === 'string') return BigInt(value || '0')
+  if (Array.isArray(value)) return value.reduce((sum, item) => sum | bitValue(item), 0n)
+  return 0n
+}
+
+function messageOptions(options: Record<string, unknown>): {
+  content: string
+  embeds: unknown[]
+  components: unknown[]
+} {
+  const rawEmbeds = Array.isArray(options.embeds) ? options.embeds : []
+  const rawComponents = Array.isArray(options.components) ? options.components : []
+  const embeds = rawEmbeds.map((embed) => {
+    const value = embed as { data?: unknown; toJSON?: () => unknown }
+    return value.data ?? (typeof value.toJSON === 'function' ? value.toJSON() : embed)
+  })
+  const components = rawComponents.map((component) => {
+    const value = component as { data?: unknown; toJSON?: () => unknown }
+    return (typeof value.toJSON === 'function' ? value.toJSON() : value.data) ?? component
+  })
+  return { content: typeof options.content === 'string' ? options.content : '', embeds, components }
 }
 
 export function preset(overrides: Partial<Preset> = {}): Preset {
@@ -83,6 +135,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     presetPath: './preset.json',
     databasePath: ':memory:',
     logLevel: 'error',
+    logFormat: 'text',
     registerCommands: false,
     moderationEnabled: false,
     preserveLayout: false,
@@ -92,6 +145,10 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     joinBurstWindowSeconds: 60,
     helpNudgeEnabled: false,
     helpNudgeHours: 24,
+    warningExpiryDays: 90,
+    reportStaleHours: 24,
+    helpEscalateHours: 48,
+    suggestionStaleDays: 30,
     httpEnabled: false,
     httpHost: '127.0.0.1',
     httpPort: 0,
@@ -109,13 +166,32 @@ export function fakeGuild(): Guild & {
     setPositions: number
     roleEdits: number
     permissionSets: number
+    createdMessages: number
+    editedMessages: number
+    pinnedMessages: number
+    createdAutoMod: number
+    editedAutoMod: number
   }
 } {
   let roleId = 0
   let channelId = 0
-  const calls = { createdRoles: 0, createdChannels: 0, setPositions: 0, roleEdits: 0, permissionSets: 0 }
+  let messageId = 0
+  let autoModId = 0
+  const calls = {
+    createdRoles: 0,
+    createdChannels: 0,
+    setPositions: 0,
+    roleEdits: 0,
+    permissionSets: 0,
+    createdMessages: 0,
+    editedMessages: 0,
+    pinnedMessages: 0,
+    createdAutoMod: 0,
+    editedAutoMod: 0,
+  }
   const roles = new Collection<string, FakeRole>()
   const channels = new Collection<string, FakeChannel>()
+  const autoModRules = new Collection<string, Record<string, unknown> & { id: string }>()
 
   const everyone: FakeRole = {
     id: 'everyone',
@@ -125,8 +201,9 @@ export function fakeGuild(): Guild & {
     color: 0,
     mentionable: false,
     hoist: false,
-    permissions: { has: () => true, bitfield: 0n },
-    setPermissions: async () => {
+    permissions: { has: (bit) => (everyone.permissions.bitfield & bit) !== 0n, bitfield: 0n },
+    setPermissions: async (bitfield) => {
+      everyone.permissions.bitfield = bitfield
       calls.roleEdits += 1
     },
     setColor: async () => {},
@@ -158,16 +235,25 @@ export function fakeGuild(): Guild & {
     joinedAt: new Date(),
   }
 
-  const makeRole = (name: string): FakeRole => {
+  const makeRole = (
+    name: string,
+    options: {
+      colors?: { primaryColor?: number }
+      color?: number
+      permissions?: bigint
+      mentionable?: boolean
+      hoist?: boolean
+    } = {},
+  ): FakeRole => {
     const role: FakeRole = {
       id: `role-${++roleId}`,
       name,
       position: 0,
       rawPosition: 0,
-      color: 0,
-      mentionable: false,
-      hoist: false,
-      permissions: { has: () => true, bitfield: 0n },
+      color: options.colors?.primaryColor ?? options.color ?? 0,
+      mentionable: options.mentionable ?? false,
+      hoist: options.hoist ?? false,
+      permissions: { has: (bit) => (role.permissions.bitfield & bit) !== 0n, bitfield: options.permissions ?? 0n },
       setPermissions: async (bitfield) => {
         role.permissions.bitfield = bitfield
         calls.roleEdits += 1
@@ -189,18 +275,83 @@ export function fakeGuild(): Guild & {
     return role
   }
 
-  const makeChannel = (options: { name: string; type: ChannelType; parent?: string | null }): FakeChannel => {
+  const makeMessage = (options: Record<string, unknown>): FakeMessage => {
+    const parsed = messageOptions(options)
+    const message: FakeMessage = {
+      id: `message-${++messageId}`,
+      content: parsed.content,
+      pinned: false,
+      embeds: parsed.embeds,
+      components: parsed.components,
+      edit: async (update) => {
+        const next = messageOptions(update)
+        if (update.content !== undefined) message.content = next.content
+        if (Array.isArray(update.embeds)) message.embeds = next.embeds
+        if (Array.isArray(update.components)) message.components = next.components
+        calls.editedMessages += 1
+      },
+      pin: async () => {
+        message.pinned = true
+        calls.pinnedMessages += 1
+      },
+      delete: async () => {},
+    }
+    return message
+  }
+
+  const makeChannel = (options: {
+    name: string
+    type: ChannelType
+    parent?: string | null
+    topic?: string | null
+    rateLimitPerUser?: number
+    permissionOverwrites?: unknown[]
+    availableTags?: unknown[]
+  }): FakeChannel => {
+    const messages = new Map<string, FakeMessage>()
+    const overwrites = new Map<string, { id: string; allow: bigint; deny: bigint }>()
+    const applyOverwrites = async (values: unknown) => {
+      if (!Array.isArray(values)) return
+      overwrites.clear()
+      for (const raw of values) {
+        const entry = raw as { id?: string; allow?: unknown; deny?: unknown }
+        if (!entry || typeof entry.id !== 'string') continue
+        overwrites.set(entry.id, { id: entry.id, allow: bitValue(entry.allow), deny: bitValue(entry.deny) })
+      }
+      calls.permissionSets += 1
+    }
+    const rawTags = Array.isArray(options.availableTags) ? options.availableTags : []
     const channel: FakeChannel = {
       id: `channel-${++channelId}`,
       name: options.name,
       type: options.type,
       parentId: options.parent ?? null,
       position: 0,
-      availableTags: [],
+      topic: options.topic ?? null,
+      rateLimitPerUser: options.rateLimitPerUser ?? 0,
+      availableTags: rawTags.map((tag, index) => {
+        const info = tag as { name?: string; id?: string; moderated?: boolean; emoji?: string }
+        return {
+          id: info.id ?? `tag-${index + 1}`,
+          name: info.name ?? '',
+          moderated: info.moderated ?? false,
+          emoji: info.emoji,
+        }
+      }),
       permissionOverwrites: {
-        set: async () => {
-          calls.permissionSets += 1
-        },
+        cache: overwrites,
+        set: applyOverwrites,
+      },
+      messages: {
+        cache: messages,
+        fetch: async (id) => messages.get(id) ?? null,
+        send: async (payload) => channel.send(payload),
+      },
+      send: async (payload) => {
+        calls.createdMessages += 1
+        const message = makeMessage(payload)
+        messages.set(message.id, message)
+        return message
       },
       setName: async (name) => {
         channel.name = name
@@ -208,12 +359,37 @@ export function fakeGuild(): Guild & {
       setParent: async (id) => {
         channel.parentId = id
       },
-      setTopic: async () => {},
-      setRateLimitPerUser: async () => {},
+      setTopic: async (topic) => {
+        channel.topic = topic
+      },
+      setRateLimitPerUser: async (seconds) => {
+        channel.rateLimitPerUser = seconds
+      },
       setPosition: async (position) => {
         channel.position = position
       },
-      setAvailableTags: async () => {},
+      setAvailableTags: async (tags) => {
+        if (!Array.isArray(tags)) return
+        channel.availableTags = tags.map((tag, index) => {
+          const info = tag as { name?: string; id?: string; moderated?: boolean; emoji?: string }
+          return {
+            id: info.id ?? `tag-${index + 1}`,
+            name: info.name ?? '',
+            moderated: info.moderated ?? false,
+            emoji: info.emoji,
+          }
+        })
+      },
+    }
+    if (options.permissionOverwrites) applyOverwrites(options.permissionOverwrites)
+    if (options.type === ChannelType.GuildForum) {
+      channel.threads = {
+        fetch: async () => null,
+        create: async () => {
+          calls.createdMessages += 1
+          return { id: `thread-${++messageId}` }
+        },
+      }
     }
     channels.set(channel.id, channel)
     return channel
@@ -222,8 +398,11 @@ export function fakeGuild(): Guild & {
   const guild = {
     id: 'guild-1',
     name: 'Test guild',
+    description: null as string | null,
     features: [] as string[],
     client: { user: { id: 'bot-user' } },
+    welcomeScreen: null as unknown,
+    onboarding: { enabled: false, prompts: [] as unknown[] },
     members: {
       me,
       fetchMe: async () => me,
@@ -233,9 +412,16 @@ export function fakeGuild(): Guild & {
       everyone,
       cache: roles,
       fetch: async (id: string) => roles.get(id) ?? null,
-      create: async (options: { name: string }) => {
+      create: async (options: {
+        name: string
+        colors?: { primaryColor?: number }
+        color?: number
+        permissions?: bigint
+        mentionable?: boolean
+        hoist?: boolean
+      }) => {
         calls.createdRoles += 1
-        return makeRole(options.name)
+        return makeRole(options.name, options)
       },
       setPositions: async (positions: { role: string; position: number }[]) => {
         calls.setPositions += 1
@@ -251,18 +437,45 @@ export function fakeGuild(): Guild & {
     channels: {
       cache: channels,
       fetch: async (id: string) => channels.get(id) ?? null,
-      create: async (options: { name: string; type: ChannelType; parent?: string | null }) => {
+      create: async (options: {
+        name: string
+        type: ChannelType
+        parent?: string | null
+        topic?: string | null
+        rateLimitPerUser?: number
+        permissionOverwrites?: unknown[]
+        availableTags?: unknown[]
+      }) => {
         calls.createdChannels += 1
         return makeChannel(options)
       },
     },
     autoModerationRules: {
-      fetch: async () => new Collection(),
-      create: async () => ({ id: 'automod-1' }),
+      fetch: async () => autoModRules,
+      create: async (options: Record<string, unknown>) => {
+        calls.createdAutoMod += 1
+        const rule = { ...options, id: `automod-${++autoModId}` }
+        const stored = {
+          ...rule,
+          edit: async (update: Record<string, unknown>) => {
+            Object.assign(rule, update)
+            calls.editedAutoMod += 1
+            return stored
+          },
+        }
+        autoModRules.set(rule.id, stored)
+        return stored
+      },
     },
-    edit: async () => {},
-    editWelcomeScreen: async () => {},
-    editOnboarding: async () => {},
+    edit: async (options: { description?: string | null }) => {
+      if (options.description !== undefined) guild.description = options.description
+    },
+    editWelcomeScreen: async (options: unknown) => {
+      guild.welcomeScreen = options
+    },
+    editOnboarding: async (options: unknown) => {
+      guild.onboarding = options as { enabled: boolean; prompts: unknown[] }
+    },
     setVerificationLevel: async () => {},
     setExplicitContentFilter: async () => {},
   }

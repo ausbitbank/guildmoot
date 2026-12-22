@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import type { APIEmbed, Client } from 'discord.js'
 import type { AnnouncementKind, AnnouncementService } from './announce'
 import type { CommunityService } from './community'
@@ -23,6 +23,30 @@ function json(status: number, body: unknown): Response {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8' },
   })
+}
+
+function requestIdFor(request: Request): string {
+  const incoming = request.headers.get('x-request-id')
+  return incoming && /^[A-Za-z0-9._-]{1,64}$/.test(incoming) ? incoming : randomUUID()
+}
+
+function withRequestId(response: Response, requestId: string): Response {
+  const headers = new Headers(response.headers)
+  headers.set('x-request-id', requestId)
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
+
+function logRequest(log: Logger, requestId: string, request: Request, started: number, status: number): void {
+  const fields = {
+    requestId,
+    method: request.method,
+    path: new URL(request.url).pathname,
+    status,
+    durationMs: Date.now() - started,
+  }
+  if (status >= 500) log.error('http.request', fields)
+  else if (status >= 400) log.warn('http.request', fields)
+  else log.debug('http.request', fields)
 }
 
 function safeEqual(left: string, right: string): boolean {
@@ -117,222 +141,286 @@ export function parseEmbed(value: unknown): APIEmbed {
 }
 
 export function startHttp(ctx: HttpContext) {
+  const route = async (request: Request): Promise<Response> => {
+    const url = new URL(request.url)
+
+    if (request.method === 'GET' && url.pathname === '/health') {
+      return json(200, {
+        ok: true,
+        preset: ctx.loaded.preset.id,
+        uptimeSeconds: Math.floor((Date.now() - ctx.startedAt) / 1000),
+        channels: ctx.store.managedIds('channel').size,
+        roles: ctx.store.managedIds('role').size,
+        announcements: ctx.store.announcementCount(),
+      })
+    }
+
+    if (request.method === 'GET' && url.pathname === '/pulse') {
+      // Aggregate community activity for the sources digest. No member data.
+      const denied = requireToken(request, ctx.config.announceToken, 'pulse')
+      if (denied) return denied
+      const daysRaw = Number.parseInt(url.searchParams.get('days') ?? '7', 10)
+      const days = Number.isInteger(daysRaw) && daysRaw >= 1 && daysRaw <= 30 ? daysRaw : 7
+      const stats = ctx.store.stats(days)
+      const reports = ctx.store.reportCounts()
+      const reportMetrics = ctx.store.reportMetrics()
+      const since = new Date(Date.now() - days * 86_400_000).toISOString()
+      return json(200, {
+        ok: true,
+        windowDays: days,
+        joins: stats.joins,
+        helpPosts: stats.helpPosts,
+        helpSolved: stats.helpSolved,
+        suggestions: stats.suggestions,
+        suggestionStatuses: ctx.store.suggestionCountsSince(since),
+        warnings: stats.warnings,
+        openReports: reports.open,
+        unclaimedReports: reportMetrics.unclaimed,
+        oldestReportAgeHours: stats.oldestReportAgeHours,
+        reportFirstResponseSeconds: stats.reportFirstResponseSeconds,
+        handledReports: reports.handled,
+        helpFirstResponseSeconds: stats.helpFirstResponseSeconds,
+        helpFirstResponses: stats.helpFirstResponses,
+        staleSuggestions: stats.staleSuggestions,
+      })
+    }
+
+    if (request.method === 'GET' && url.pathname === '/audit') {
+      const denied = requireToken(request, ctx.config.announceToken, 'audit')
+      if (denied) return denied
+      const sinceRaw = url.searchParams.get('since')
+      let since = new Date(Date.now() - 7 * 86_400_000).toISOString()
+      if (sinceRaw) {
+        const parsed = Date.parse(sinceRaw)
+        if (!Number.isFinite(parsed)) return json(400, { error: 'since must be an ISO date' })
+        since = new Date(parsed).toISOString()
+      }
+      const actionRaw = url.searchParams.get('action')
+      const action = actionRaw && /^[a-z0-9_.:-]{1,100}$/i.test(actionRaw) ? actionRaw : undefined
+      if (actionRaw && !action) return json(400, { error: 'invalid action filter' })
+      const limitRaw = Number.parseInt(url.searchParams.get('limit') ?? '50', 10)
+      const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 200 ? limitRaw : 50
+      const entries = ctx.store.auditSince(since, { action, limit })
+      return json(200, { ok: true, guildId: ctx.config.guildId, since, entries })
+    }
+
+    if (request.method === 'GET' && url.pathname === '/suggestions') {
+      const denied = requireToken(request, ctx.config.announceToken, 'suggestions')
+      if (denied) return denied
+      const daysRaw = Number.parseInt(url.searchParams.get('days') ?? '30', 10)
+      const days = Number.isInteger(daysRaw) && daysRaw >= 1 && daysRaw <= 90 ? daysRaw : 30
+      const limitRaw = Number.parseInt(url.searchParams.get('limit') ?? '50', 10)
+      const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 100 ? limitRaw : 50
+      const since = new Date(Date.now() - days * 86_400_000).toISOString()
+      try {
+        const suggestions = await ctx.community.listSuggestions(since, limit)
+        return json(200, { ok: true, guildId: ctx.config.guildId, suggestions })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        ctx.log.error(`HTTP suggestions read failed: ${message}`)
+        return json(500, { error: message })
+      }
+    }
+
+    const suggestionComment = url.pathname.match(/^\/suggestions\/(\d{15,22})\/comment$/)
+    if (request.method === 'POST' && suggestionComment) {
+      const denied = requireToken(request, ctx.config.announceToken, 'suggestions')
+      if (denied) return denied
+      const parsed = await readJson(request)
+      if (!parsed.ok) return parsed.response
+      const body = parsed.body
+      const content = typeof body.content === 'string' ? body.content.trim() : ''
+      if (content.length > 2000) return json(400, { error: 'content must be at most 2000 characters' })
+      const status = typeof body.status === 'string' ? body.status.trim().toLowerCase() : undefined
+      if (status && !['idea', 'planned', 'shipped', 'declined'].includes(status)) {
+        return json(400, { error: 'status must be idea, planned, shipped or declined' })
+      }
+      let embed: APIEmbed | undefined
+      try {
+        embed = body.embed === undefined ? undefined : parseEmbed(body.embed)
+      } catch (error) {
+        return json(400, { error: error instanceof Error ? error.message : String(error) })
+      }
+      if (!content && !embed) return json(400, { error: 'content or embed is required' })
+      try {
+        await ctx.community.commentSuggestion(
+          suggestionComment[1],
+          { content: content || undefined, embed, status },
+          'dashboard',
+        )
+        ctx.store.addAudit({
+          actorId: 'dashboard',
+          action: 'suggestion.http_comment',
+          targetId: ctx.store.suggestion(suggestionComment[1])?.author_id ?? suggestionComment[1],
+          detail: { threadId: suggestionComment[1], status: status ?? null, hasEmbed: Boolean(embed) },
+        })
+        return json(200, { ok: true, threadId: suggestionComment[1] })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        ctx.log.error(`HTTP suggestion comment failed: ${message}`)
+        return json(400, { error: message })
+      }
+    }
+
+    const approvalMatch = url.pathname.match(/^\/suggestions\/(\d{15,22})\/approval$/)
+    if (approvalMatch && (request.method === 'GET' || request.method === 'POST')) {
+      const denied = requireToken(request, ctx.config.announceToken, 'suggestions')
+      if (denied) return denied
+      const threadId = approvalMatch[1]
+      if (request.method === 'GET') {
+        const approval = ctx.store.suggestionApproval(threadId)
+        return json(200, { ok: true, approval: approval ?? { status: 'none' } })
+      }
+      const parsed = await readJson(request)
+      if (!parsed.ok) return parsed.response
+      const body = parsed.body
+      try {
+        const approval = await ctx.community.requestApproval(threadId, {
+          decisionId: optionalString(body.decisionId, 'decisionId', 200),
+          summary: optionalString(body.summary, 'summary', 1500),
+          rationale: optionalString(body.rationale, 'rationale', 1024),
+          progress: optionalString(body.progress, 'progress', 500),
+          kind: optionalString(body.kind, 'kind', 20),
+        })
+        ctx.store.addAudit({
+          actorId: 'dashboard',
+          action: 'suggestion.http_approval',
+          targetId: ctx.store.suggestion(threadId)?.author_id ?? threadId,
+          detail: { threadId, kind: optionalString(body.kind, 'kind', 20) ?? null },
+        })
+        return json(200, { ok: true, approval: approval ?? { status: 'none' } })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        ctx.log.error(`HTTP suggestion approval failed: ${message}`)
+        return json(400, { error: message })
+      }
+    }
+
+    const approvalStatus = url.pathname.match(/^\/suggestions\/(\d{15,22})\/approval\/status$/)
+    if (request.method === 'POST' && approvalStatus) {
+      const denied = requireToken(request, ctx.config.announceToken, 'suggestions')
+      if (denied) return denied
+      const parsed = await readJson(request)
+      if (!parsed.ok) return parsed.response
+      const body = parsed.body
+      const status = typeof body.status === 'string' ? body.status.trim().toLowerCase() : ''
+      if (!['approved', 'rejected'].includes(status)) {
+        return json(400, { error: 'status must be approved or rejected' })
+      }
+      const note = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : ''
+      try {
+        const approval = await ctx.community.resolveApproval(
+          approvalStatus[1],
+          status as 'approved' | 'rejected',
+          'dashboard',
+          note || undefined,
+        )
+        ctx.store.addAudit({
+          actorId: 'dashboard',
+          action: 'suggestion.http_approval_status',
+          targetId: ctx.store.suggestion(approvalStatus[1])?.author_id ?? approvalStatus[1],
+          detail: { threadId: approvalStatus[1], status, hasNote: Boolean(note) },
+        })
+        return json(200, { ok: true, approval: approval ?? { status } })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        ctx.log.error(`HTTP suggestion approval update failed: ${message}`)
+        return json(400, { error: message })
+      }
+    }
+
+    if (request.method !== 'POST' || url.pathname !== '/announce') {
+      return json(404, { error: 'not found' })
+    }
+
+    const denied = requireToken(request, ctx.config.announceToken, 'announcing')
+    if (denied) return denied
+
+    const parsed = await readJson(request)
+    if (!parsed.ok) return parsed.response
+    const body = parsed.body
+
+    const title = typeof body.title === 'string' ? body.title.trim() : ''
+    const summary = typeof body.summary === 'string' ? body.summary.trim() : ''
+    const channelKey = typeof body.channelKey === 'string' ? body.channelKey : 'announcements'
+    const kind = typeof body.kind === 'string' ? body.kind : 'announcement'
+    if (!title || title.length > 250) return json(400, { error: 'title must be 1-250 characters' })
+    if (summary.length > 2000) return json(400, { error: 'summary must be at most 2000 characters' })
+    if (!/^[a-z0-9-]+$/.test(channelKey)) return json(400, { error: 'invalid channelKey' })
+    if (!KINDS.has(kind as AnnouncementKind)) return json(400, { error: 'invalid kind' })
+    if (body.thread !== undefined && typeof body.thread !== 'boolean')
+      return json(400, { error: 'thread must be boolean' })
+    if (body.roleKey !== undefined && (typeof body.roleKey !== 'string' || !/^[a-z0-9-]+$/.test(body.roleKey))) {
+      return json(400, { error: 'invalid roleKey' })
+    }
+    if (body.source !== undefined && typeof body.source !== 'string') return json(400, { error: 'invalid source' })
+    if (body.externalId !== undefined && typeof body.externalId !== 'string') {
+      return json(400, { error: 'invalid externalId' })
+    }
+    if (body.native !== undefined && typeof body.native !== 'boolean') {
+      return json(400, { error: 'native must be boolean' })
+    }
+
+    let link: string | undefined
+    for (const [name, value] of [
+      ['url', body.url],
+      ['image', body.image],
+    ] as const) {
+      if (value === undefined) continue
+      if (typeof value !== 'string' || !value.trim()) return json(400, { error: `${name} must be a URL` })
+      try {
+        const parsed = new URL(value.trim())
+        if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('unsupported protocol')
+        if (name === 'url') link = parsed.toString()
+      } catch {
+        return json(400, { error: `${name} must be an absolute http(s) URL` })
+      }
+    }
+
+    const guild =
+      ctx.client.guilds.cache.get(ctx.config.guildId) ??
+      (await ctx.client.guilds.fetch(ctx.config.guildId).catch(() => null))
+    if (!guild) return json(503, { error: 'bot is not connected to the configured guild' })
+
+    try {
+      const result = await ctx.announcements.post(guild, {
+        title,
+        summary,
+        url: link,
+        image: typeof body.image === 'string' ? body.image.trim() : undefined,
+        kind: kind as AnnouncementKind,
+        channelKey,
+        thread: body.thread === true,
+        roleKey: typeof body.roleKey === 'string' ? body.roleKey : undefined,
+        source: typeof body.source === 'string' ? body.source : undefined,
+        externalId: typeof body.externalId === 'string' ? body.externalId : undefined,
+        actorId: 'dashboard',
+        native: body.native === true,
+      })
+      return json(result.skipped ? 200 : 201, result)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      ctx.log.error(`HTTP announcement failed: ${message}`)
+      return json(400, { error: message })
+    }
+  }
+
   const server = Bun.serve({
     hostname: ctx.config.httpHost,
     port: ctx.config.httpPort,
     async fetch(request) {
-      const url = new URL(request.url)
-
-      if (request.method === 'GET' && url.pathname === '/health') {
-        return json(200, {
-          ok: true,
-          preset: ctx.loaded.preset.id,
-          uptimeSeconds: Math.floor((Date.now() - ctx.startedAt) / 1000),
-          channels: ctx.store.managedIds('channel').size,
-          roles: ctx.store.managedIds('role').size,
-          announcements: ctx.store.announcementCount(),
-        })
-      }
-
-      if (request.method === 'GET' && url.pathname === '/pulse') {
-        // Aggregate community activity for the sources digest. No member data.
-        const denied = requireToken(request, ctx.config.announceToken, 'pulse')
-        if (denied) return denied
-        const daysRaw = Number.parseInt(url.searchParams.get('days') ?? '7', 10)
-        const days = Number.isInteger(daysRaw) && daysRaw >= 1 && daysRaw <= 30 ? daysRaw : 7
-        const stats = ctx.store.stats(days)
-        const reports = ctx.store.reportCounts()
-        const since = new Date(Date.now() - days * 86_400_000).toISOString()
-        return json(200, {
-          ok: true,
-          windowDays: days,
-          joins: stats.joins,
-          helpPosts: stats.helpPosts,
-          helpSolved: stats.helpSolved,
-          suggestions: stats.suggestions,
-          suggestionStatuses: ctx.store.suggestionCountsSince(since),
-          warnings: stats.warnings,
-          openReports: reports.open,
-          handledReports: reports.handled,
-        })
-      }
-
-      if (request.method === 'GET' && url.pathname === '/suggestions') {
-        const denied = requireToken(request, ctx.config.announceToken, 'suggestions')
-        if (denied) return denied
-        const daysRaw = Number.parseInt(url.searchParams.get('days') ?? '30', 10)
-        const days = Number.isInteger(daysRaw) && daysRaw >= 1 && daysRaw <= 90 ? daysRaw : 30
-        const limitRaw = Number.parseInt(url.searchParams.get('limit') ?? '50', 10)
-        const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 100 ? limitRaw : 50
-        const since = new Date(Date.now() - days * 86_400_000).toISOString()
-        try {
-          const suggestions = await ctx.community.listSuggestions(since, limit)
-          return json(200, { ok: true, guildId: ctx.config.guildId, suggestions })
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error)
-          ctx.log.error(`HTTP suggestions read failed: ${message}`)
-          return json(500, { error: message })
-        }
-      }
-
-      const suggestionComment = url.pathname.match(/^\/suggestions\/(\d{15,22})\/comment$/)
-      if (request.method === 'POST' && suggestionComment) {
-        const denied = requireToken(request, ctx.config.announceToken, 'suggestions')
-        if (denied) return denied
-        const parsed = await readJson(request)
-        if (!parsed.ok) return parsed.response
-        const body = parsed.body
-        const content = typeof body.content === 'string' ? body.content.trim() : ''
-        if (content.length > 2000) return json(400, { error: 'content must be at most 2000 characters' })
-        const status = typeof body.status === 'string' ? body.status.trim().toLowerCase() : undefined
-        if (status && !['idea', 'planned', 'shipped', 'declined'].includes(status)) {
-          return json(400, { error: 'status must be idea, planned, shipped or declined' })
-        }
-        let embed: APIEmbed | undefined
-        try {
-          embed = body.embed === undefined ? undefined : parseEmbed(body.embed)
-        } catch (error) {
-          return json(400, { error: error instanceof Error ? error.message : String(error) })
-        }
-        if (!content && !embed) return json(400, { error: 'content or embed is required' })
-        try {
-          await ctx.community.commentSuggestion(suggestionComment[1], { content: content || undefined, embed, status })
-          return json(200, { ok: true, threadId: suggestionComment[1] })
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error)
-          ctx.log.error(`HTTP suggestion comment failed: ${message}`)
-          return json(400, { error: message })
-        }
-      }
-
-      const approvalMatch = url.pathname.match(/^\/suggestions\/(\d{15,22})\/approval$/)
-      if (approvalMatch && (request.method === 'GET' || request.method === 'POST')) {
-        const denied = requireToken(request, ctx.config.announceToken, 'suggestions')
-        if (denied) return denied
-        const threadId = approvalMatch[1]
-        if (request.method === 'GET') {
-          const approval = ctx.store.suggestionApproval(threadId)
-          return json(200, { ok: true, approval: approval ?? { status: 'none' } })
-        }
-        const parsed = await readJson(request)
-        if (!parsed.ok) return parsed.response
-        const body = parsed.body
-        try {
-          const approval = await ctx.community.requestApproval(threadId, {
-            decisionId: optionalString(body.decisionId, 'decisionId', 200),
-            summary: optionalString(body.summary, 'summary', 1500),
-            rationale: optionalString(body.rationale, 'rationale', 1024),
-            progress: optionalString(body.progress, 'progress', 500),
-            kind: optionalString(body.kind, 'kind', 20),
-          })
-          return json(200, { ok: true, approval: approval ?? { status: 'none' } })
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error)
-          ctx.log.error(`HTTP suggestion approval failed: ${message}`)
-          return json(400, { error: message })
-        }
-      }
-
-      const approvalStatus = url.pathname.match(/^\/suggestions\/(\d{15,22})\/approval\/status$/)
-      if (request.method === 'POST' && approvalStatus) {
-        const denied = requireToken(request, ctx.config.announceToken, 'suggestions')
-        if (denied) return denied
-        const parsed = await readJson(request)
-        if (!parsed.ok) return parsed.response
-        const body = parsed.body
-        const status = typeof body.status === 'string' ? body.status.trim().toLowerCase() : ''
-        if (!['approved', 'rejected'].includes(status)) {
-          return json(400, { error: 'status must be approved or rejected' })
-        }
-        const note = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : ''
-        try {
-          const approval = await ctx.community.resolveApproval(
-            approvalStatus[1],
-            status as 'approved' | 'rejected',
-            'dashboard',
-            note || undefined,
-          )
-          return json(200, { ok: true, approval: approval ?? { status } })
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error)
-          ctx.log.error(`HTTP suggestion approval update failed: ${message}`)
-          return json(400, { error: message })
-        }
-      }
-
-      if (request.method !== 'POST' || url.pathname !== '/announce') {
-        return json(404, { error: 'not found' })
-      }
-
-      const denied = requireToken(request, ctx.config.announceToken, 'announcing')
-      if (denied) return denied
-
-      const parsed = await readJson(request)
-      if (!parsed.ok) return parsed.response
-      const body = parsed.body
-
-      const title = typeof body.title === 'string' ? body.title.trim() : ''
-      const summary = typeof body.summary === 'string' ? body.summary.trim() : ''
-      const channelKey = typeof body.channelKey === 'string' ? body.channelKey : 'announcements'
-      const kind = typeof body.kind === 'string' ? body.kind : 'announcement'
-      if (!title || title.length > 250) return json(400, { error: 'title must be 1-250 characters' })
-      if (summary.length > 2000) return json(400, { error: 'summary must be at most 2000 characters' })
-      if (!/^[a-z0-9-]+$/.test(channelKey)) return json(400, { error: 'invalid channelKey' })
-      if (!KINDS.has(kind as AnnouncementKind)) return json(400, { error: 'invalid kind' })
-      if (body.thread !== undefined && typeof body.thread !== 'boolean')
-        return json(400, { error: 'thread must be boolean' })
-      if (body.roleKey !== undefined && (typeof body.roleKey !== 'string' || !/^[a-z0-9-]+$/.test(body.roleKey))) {
-        return json(400, { error: 'invalid roleKey' })
-      }
-      if (body.source !== undefined && typeof body.source !== 'string') return json(400, { error: 'invalid source' })
-      if (body.externalId !== undefined && typeof body.externalId !== 'string') {
-        return json(400, { error: 'invalid externalId' })
-      }
-      if (body.native !== undefined && typeof body.native !== 'boolean') {
-        return json(400, { error: 'native must be boolean' })
-      }
-
-      let link: string | undefined
-      for (const [name, value] of [
-        ['url', body.url],
-        ['image', body.image],
-      ] as const) {
-        if (value === undefined) continue
-        if (typeof value !== 'string' || !value.trim()) return json(400, { error: `${name} must be a URL` })
-        try {
-          const parsed = new URL(value.trim())
-          if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('unsupported protocol')
-          if (name === 'url') link = parsed.toString()
-        } catch {
-          return json(400, { error: `${name} must be an absolute http(s) URL` })
-        }
-      }
-
-      const guild =
-        ctx.client.guilds.cache.get(ctx.config.guildId) ??
-        (await ctx.client.guilds.fetch(ctx.config.guildId).catch(() => null))
-      if (!guild) return json(503, { error: 'bot is not connected to the configured guild' })
-
+      const requestId = requestIdFor(request)
+      const started = Date.now()
+      let response: Response
       try {
-        const result = await ctx.announcements.post(guild, {
-          title,
-          summary,
-          url: link,
-          image: typeof body.image === 'string' ? body.image.trim() : undefined,
-          kind: kind as AnnouncementKind,
-          channelKey,
-          thread: body.thread === true,
-          roleKey: typeof body.roleKey === 'string' ? body.roleKey : undefined,
-          source: typeof body.source === 'string' ? body.source : undefined,
-          externalId: typeof body.externalId === 'string' ? body.externalId : undefined,
-          native: body.native === true,
-        })
-        return json(result.skipped ? 200 : 201, result)
+        response = await route(request)
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        ctx.log.error(`HTTP announcement failed: ${message}`)
-        return json(400, { error: message })
+        ctx.log.error('http.request failed', { requestId, error })
+        response = json(500, { error: 'internal error' })
       }
+      const tagged = withRequestId(response, requestId)
+      logRequest(ctx.log, requestId, request, started, tagged.status)
+      return tagged
     },
   })
 

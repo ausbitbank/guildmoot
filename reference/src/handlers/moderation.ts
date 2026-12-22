@@ -1,7 +1,8 @@
-import type { ChatInputCommandInteraction } from 'discord.js'
+import { PermissionFlagsBits, type ChatInputCommandInteraction } from 'discord.js'
 import { parseDuration } from '../util/text'
 import {
   APPEAL_COOLDOWN_MS,
+  hasPermission,
   isWritable,
   markCooldown,
   REPORT_COOLDOWN_MS,
@@ -22,7 +23,12 @@ export async function handleWarn(interaction: ChatInputCommandInteraction, ctx: 
 }
 
 export async function handleWarnings(interaction: ChatInputCommandInteraction, ctx: AppContext): Promise<void> {
-  const target = interaction.options.getUser('member', true)
+  const target = interaction.options.getUser('member') ?? interaction.user
+  const self = target.id === interaction.user.id
+  const isStaff =
+    hasPermission(interaction, PermissionFlagsBits.ModerateMembers) ||
+    hasPermission(interaction, PermissionFlagsBits.ManageGuild)
+  if (!self && !isStaff) throw new UserError('You can only view your own warnings.')
   await respond(interaction, '', [ctx.moderation.warningsEmbed(target.id)])
 }
 
@@ -40,7 +46,7 @@ export async function handlePurge(interaction: ChatInputCommandInteraction, ctx:
   if (!isWritable(channel)) throw new UserError('This channel does not support purging.')
   const count = interaction.options.getInteger('count', true)
   const target = interaction.options.getUser('member')
-  const deleted = await ctx.moderation.purge(channel as WritableChannel, count, target?.id)
+  const deleted = await ctx.moderation.purge(channel as WritableChannel, count, target?.id, interaction.user.id)
   await respond(interaction, `Deleted ${deleted} message(s).`)
 }
 
@@ -48,7 +54,7 @@ export async function handleSlowmode(interaction: ChatInputCommandInteraction, c
   const channel = interaction.channel
   if (!isWritable(channel)) throw new UserError('This channel does not support slowmode.')
   const seconds = interaction.options.getInteger('seconds', true)
-  await ctx.moderation.slowmode(channel as WritableChannel, seconds)
+  await ctx.moderation.slowmode(channel as WritableChannel, seconds, interaction.user.id)
   await respond(interaction, seconds === 0 ? 'Slowmode disabled.' : `Slowmode set to ${seconds}s.`)
 }
 
@@ -59,8 +65,8 @@ export async function handleLockdownOrUnlock(interaction: ChatInputCommandIntera
   const reason = interaction.options.getString('reason') ?? 'Not given'
   const changed =
     name === 'lockdown'
-      ? await ctx.moderation.lockdown(guild, scope, reason)
-      : await ctx.moderation.unlock(guild, scope)
+      ? await ctx.moderation.lockdown(guild, scope, reason, interaction.user.id)
+      : await ctx.moderation.unlock(guild, scope, interaction.user.id)
   await respond(
     interaction,
     changed.length > 0
@@ -92,7 +98,13 @@ export async function handleAppeal(interaction: ChatInputCommandInteraction, ctx
     throw new UserError('You just sent an appeal. Wait a few minutes before sending another.')
   }
   const reason = interaction.options.getString('reason', true)
-  const appeal = ctx.store.createAppeal({ memberId: interaction.user.id, action: 'Moderation action', reason })
+  const actionRef = interaction.options.getString('reference') ?? undefined
+  const appeal = ctx.store.createAppeal({
+    memberId: interaction.user.id,
+    action: actionRef ? `Moderation action (${actionRef})` : 'Moderation action',
+    reason,
+    actionRef,
+  })
   markCooldown(ctx, key)
   await ctx.moderation.postAppeal(guild, appeal)
   await respond(interaction, `Appeal #${appeal.id} sent to the moderators.`)

@@ -77,7 +77,7 @@ Guildmoot packages the decisions that take a server from "created" to
 | [`fleet/`](fleet/) | Run several servers from one image and a private configuration directory |
 | [`prompts/`](prompts/) | Agent prompts for install, audit, copywriting, and incident response |
 | [`templates/`](templates/) | Fill-in server briefs, moderation policy, and incident note |
-| [`scripts/`](scripts/) | Preset validator, privacy check, init wizard, language-room generator |
+| [`scripts/`](scripts/) | Preset validator/schema parity, privacy check, init wizard, language rooms, reference builder, preset upgrade, placeholder check, release check |
 
 ## Presets
 
@@ -126,7 +126,9 @@ before creating, moving, renaming, or deleting anything.
 ```
 
 Or follow [`docs/SERVER-MODEL.md`](docs/SERVER-MODEL.md) manually and use the
-preset JSON as your checklist.
+preset JSON as your checklist. For a local copy of a preset, keep provenance
+with `npm run upgrade -- --check|--apply` and validate placeholders with
+`npm run check-placeholders`; see [`AGENTS.md`](AGENTS.md).
 
 ### 4. Or run the reference bot
 

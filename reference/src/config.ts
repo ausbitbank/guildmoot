@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { isLogLevel, type LogLevel } from './logger'
+import { isLogFormat, isLogLevel, type LogFormat, type LogLevel } from './logger'
 
 export interface Config {
   discordToken: string
@@ -8,6 +8,7 @@ export interface Config {
   presetPath: string
   databasePath: string
   logLevel: LogLevel
+  logFormat: LogFormat
   registerCommands: boolean
   moderationEnabled: boolean
   /** Keep existing roles, channel permissions, and ordering during setup. */
@@ -18,6 +19,14 @@ export interface Config {
   joinBurstWindowSeconds: number
   helpNudgeEnabled: boolean
   helpNudgeHours: number
+  /** Days a warning stays active; 0 disables expiry. */
+  warningExpiryDays: number
+  /** Hours an open report can sit before the stale-report sweep flags it; 0 disables. */
+  reportStaleHours: number
+  /** Hours an unanswered/unclaimed help thread can sit before escalation; 0 disables. */
+  helpEscalateHours: number
+  /** Days an idea/planned suggestion can sit untouched before stale review; 0 disables. */
+  suggestionStaleDays: number
   httpEnabled: boolean
   httpHost: string
   httpPort: number
@@ -112,6 +121,8 @@ export function loadConfig(env: Env = process.env): Config {
 
   const logLevel = (read('LOG_LEVEL') ?? 'info').toLowerCase()
   if (!isLogLevel(logLevel)) problems.push(`LOG_LEVEL must be debug, info, warn, or error (got "${logLevel}")`)
+  const logFormat = (read('LOG_FORMAT') ?? 'text').toLowerCase()
+  if (!isLogFormat(logFormat)) problems.push(`LOG_FORMAT must be text or json (got "${logFormat}")`)
 
   const config: Config = {
     discordToken: required('DISCORD_TOKEN'),
@@ -120,6 +131,7 @@ export function loadConfig(env: Env = process.env): Config {
     presetPath: read('PRESET_PATH') ?? defaultPresetPath(),
     databasePath: read('DATABASE_PATH') ?? './data/guildmoot.sqlite',
     logLevel: (isLogLevel(logLevel) ? logLevel : 'info') as LogLevel,
+    logFormat: (isLogFormat(logFormat) ? logFormat : 'text') as LogFormat,
     registerCommands: bool('REGISTER_COMMANDS', true),
     moderationEnabled: bool('MODERATION_ENABLED', true),
     preserveLayout: bool('SETUP_PRESERVE_LAYOUT', false),
@@ -129,6 +141,10 @@ export function loadConfig(env: Env = process.env): Config {
     joinBurstWindowSeconds: int('JOIN_BURST_WINDOW_SECONDS', 60, 10, 3600),
     helpNudgeEnabled: bool('HELP_NUDGE_ENABLED', true),
     helpNudgeHours: int('HELP_NUDGE_HOURS', 24, 1, 24 * 14),
+    warningExpiryDays: int('WARNING_EXPIRY_DAYS', 90, 0, 3650),
+    reportStaleHours: int('REPORT_STALE_HOURS', 24, 0, 24 * 30),
+    helpEscalateHours: int('HELP_ESCALATE_HOURS', 48, 0, 24 * 30),
+    suggestionStaleDays: int('SUGGESTION_STALE_DAYS', 30, 0, 3650),
     httpEnabled: bool('HTTP_ENABLED', true),
     httpHost: read('HTTP_HOST') ?? '127.0.0.1',
     httpPort: int('HTTP_PORT', 8790, 1, 65535),

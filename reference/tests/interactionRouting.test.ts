@@ -17,7 +17,7 @@ describe('interaction routing', () => {
   })
 
   test('destructive commands declare a permission re-check', () => {
-    for (const name of ['purge', 'slowmode', 'lockdown', 'unlock', 'warn', 'warnings', 'timeout']) {
+    for (const name of ['purge', 'slowmode', 'lockdown', 'unlock', 'warn', 'timeout']) {
       expect(COMMAND_PERMISSIONS[name]).toBeDefined()
     }
   })

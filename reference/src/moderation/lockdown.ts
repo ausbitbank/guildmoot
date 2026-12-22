@@ -1,6 +1,6 @@
 import { ChannelType, EmbedBuilder, type Guild } from 'discord.js'
 import type { LoadedPreset } from '../preset'
-import { channelByKey, logAction, type ModerationContext, type WritableChannel } from './modlog'
+import { channelByKey, logAction, recordAudit, type ModerationContext, type WritableChannel } from './modlog'
 import { UserError } from '../util/errors'
 
 export type LockdownScope = 'community' | 'support' | 'all'
@@ -53,6 +53,7 @@ export async function lockdownGuild(
   guild: Guild,
   scope: LockdownScope,
   reason: string,
+  actorId = 'system',
 ): Promise<string[]> {
   const changed = await setLockdown(ctx, guild, scope, false, reason)
   ctx.store.set('moderation.lockdown', JSON.stringify({ scope, reason, changed, at: new Date().toISOString() }))
@@ -65,11 +66,17 @@ export async function lockdownGuild(
       .setDescription(changed.length > 0 ? changed.map((name) => `#${name}`).join(', ') : 'No channels matched.')
       .addFields({ name: 'Scope', value: scope, inline: true }, { name: 'Reason', value: reason || 'Not given' })
       .setColor(0xcf222e),
+    { actorId, action: 'lockdown.enable', detail: { scope, channels: changed.length } },
   )
   return changed
 }
 
-export async function unlockGuild(ctx: ModerationContext, guild: Guild, scope: LockdownScope): Promise<string[]> {
+export async function unlockGuild(
+  ctx: ModerationContext,
+  guild: Guild,
+  scope: LockdownScope,
+  actorId = 'system',
+): Promise<string[]> {
   const changed = await setLockdown(ctx, guild, scope, true, 'Lockdown lifted')
   ctx.store.delete('moderation.lockdown')
   ctx.log.info(`Unlocked (${scope}): ${changed.join(', ')}`)
@@ -81,24 +88,47 @@ export async function unlockGuild(ctx: ModerationContext, guild: Guild, scope: L
       .setDescription(changed.length > 0 ? changed.map((name) => `#${name}`).join(', ') : 'No channels matched.')
       .addFields({ name: 'Scope', value: scope, inline: true })
       .setColor(0x2ea44f),
+    { actorId, action: 'lockdown.lift', detail: { scope, channels: changed.length } },
   )
   return changed
 }
 
-export async function purgeChannel(channel: WritableChannel, count: number, targetId?: string): Promise<number> {
+export async function purgeChannel(
+  ctx: ModerationContext,
+  channel: WritableChannel,
+  count: number,
+  targetId?: string,
+  actorId = 'system',
+): Promise<number> {
   const messages = await channel.messages.fetch({ limit: count })
   const deletable = messages.filter((message) => !message.pinned && (!targetId || message.author.id === targetId))
-  if (deletable.size === 0) return 0
-  if (deletable.size === 1) {
-    await deletable.first()?.delete()
-    return 1
-  }
-  const deleted = await channel.bulkDelete(deletable, true)
-  return deleted.size
+  const deletedCount =
+    deletable.size === 0
+      ? 0
+      : deletable.size === 1
+        ? (await deletable.first()?.delete(), 1)
+        : (await channel.bulkDelete(deletable, true)).size
+  recordAudit(ctx, {
+    actorId,
+    action: 'purge',
+    targetId: targetId ?? null,
+    detail: { channelId: channel.id, scanned: count, deleted: deletedCount, targetOnly: Boolean(targetId) },
+  })
+  return deletedCount
 }
 
-export async function setSlowmode(channel: WritableChannel, seconds: number): Promise<void> {
+export async function setSlowmode(
+  ctx: ModerationContext,
+  channel: WritableChannel,
+  seconds: number,
+  actorId = 'system',
+): Promise<void> {
   if (typeof channel.setRateLimitPerUser !== 'function')
     throw new UserError('Slowmode is not available in this channel.')
   await channel.setRateLimitPerUser(seconds, 'Moderation action')
+  recordAudit(ctx, {
+    actorId,
+    action: seconds === 0 ? 'slowmode.disable' : 'slowmode.set',
+    detail: { channelId: channel.id, seconds },
+  })
 }

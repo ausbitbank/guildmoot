@@ -11,6 +11,7 @@ import {
 } from 'discord.js'
 import { truncate } from '../util/text'
 import type { CommunityContext } from './context'
+import { logAction, recordAudit, type ModerationContext } from '../moderation/modlog'
 import { applyStatusTag, channelId } from './tags'
 import { SUGGESTION_STATUSES, type SuggestionStatus } from './statuses'
 import { UserError } from '../util/errors'
@@ -39,12 +40,87 @@ export interface SuggestionView {
     resolvedBy: string | null
     note: string | null
   } | null
+  events: {
+    from: string | null
+    to: string
+    note: string | null
+    actorId: string | null
+    createdAt: string
+  }[]
 }
 
 export interface SuggestionComment {
   content?: string
   embed?: APIEmbed
   status?: string
+}
+
+const SIMILAR_STOP_WORDS = new Set([
+  'a',
+  'an',
+  'and',
+  'are',
+  'as',
+  'at',
+  'be',
+  'by',
+  'for',
+  'from',
+  'have',
+  'in',
+  'is',
+  'it',
+  'of',
+  'on',
+  'or',
+  'that',
+  'the',
+  'this',
+  'to',
+  'with',
+  'would',
+  'should',
+  'could',
+  'please',
+  'add',
+  'make',
+  'more',
+])
+
+export function titleTokens(title: string): Set<string> {
+  const tokens = new Set<string>()
+  for (const token of title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .split(/\s+/)) {
+    if (token.length >= 3 && !SIMILAR_STOP_WORDS.has(token)) tokens.add(token)
+  }
+  return tokens
+}
+
+export function similarSuggestionLinks(
+  title: string,
+  candidates: { thread_id: string; title: string; guild_id: string }[],
+  limit = 3,
+): { threadId: string; title: string; url: string; score: number }[] {
+  const tokens = titleTokens(title)
+  if (tokens.size === 0) return []
+  const matches: { threadId: string; title: string; url: string; score: number }[] = []
+  for (const candidate of candidates) {
+    const other = titleTokens(candidate.title)
+    if (other.size === 0) continue
+    let shared = 0
+    for (const token of tokens) if (other.has(token)) shared += 1
+    const ratio = shared / Math.min(tokens.size, other.size)
+    if (shared === 0 || ratio < 0.5) continue
+    matches.push({
+      threadId: candidate.thread_id,
+      title: candidate.title,
+      url: `https://discord.com/channels/${candidate.guild_id}/${candidate.thread_id}`,
+      score: ratio + shared / (tokens.size + other.size),
+    })
+  }
+  return matches.sort((a, b) => b.score - a.score).slice(0, limit)
 }
 
 function suggestionBody(draft: SuggestionDraft): string {
@@ -63,7 +139,7 @@ export async function createSuggestion(
   guild: Guild,
   authorId: string,
   draft: SuggestionDraft,
-): Promise<{ threadId: string; url: string }> {
+): Promise<{ threadId: string; url: string; similar: { threadId: string; title: string; url: string }[] }> {
   const suggestionsId = channelId(ctx, 'suggestions')
   if (!suggestionsId) throw new UserError('This server has no suggestion channel configured.')
   const channel = await ctx.client.channels.fetch(suggestionsId).catch(() => null)
@@ -94,9 +170,29 @@ export async function createSuggestion(
 
   if (!thread) throw new UserError('I could not start a suggestion thread here.')
 
+  const similar = similarSuggestionLinks(
+    name,
+    (ctx.store.openSuggestions?.() ?? []).map((record) => ({
+      thread_id: record.thread_id,
+      title: record.title,
+      guild_id: record.guild_id,
+    })),
+  ).map(({ threadId, title, url }) => ({ threadId, title, url }))
   ctx.store.createSuggestion({ threadId: thread.id, channelId: suggestionsId, authorId, title: name })
   ctx.log.info(`Created suggestion thread ${thread.id} for ${authorId}`)
-  return { threadId: thread.id, url: `https://discord.com/channels/${guild.id}/${thread.id}` }
+  if (similar.length > 0 && typeof (thread as { send?: unknown }).send === 'function') {
+    await thread
+      .send({
+        content: `Related open suggestions:\n${similar.map((item) => `- <${item.url}> (${item.title})`).join('\n')}`,
+        allowedMentions: { parse: [] },
+      })
+      .catch(() => null)
+  }
+  return {
+    threadId: thread.id,
+    url: `https://discord.com/channels/${guild.id}/${thread.id}`,
+    similar,
+  }
 }
 
 /**
@@ -122,6 +218,13 @@ export async function listSuggestions(ctx: CommunityContext, sinceIso: string, l
       // The thread may be archived or deleted. Keep the stored workflow row.
     }
     const approval = ctx.store.suggestionApproval(record.thread_id)
+    const events = (ctx.store.suggestionEvents?.(record.thread_id, 20) ?? []).map((event) => ({
+      from: event.from_status,
+      to: event.to_status,
+      note: event.note,
+      actorId: event.actor_id,
+      createdAt: event.created_at,
+    }))
     out.push({
       id: record.thread_id,
       threadId: record.thread_id,
@@ -142,6 +245,7 @@ export async function listSuggestions(ctx: CommunityContext, sinceIso: string, l
             note: approval.note,
           }
         : null,
+      events,
     })
   }
   return out
@@ -152,6 +256,7 @@ export async function commentSuggestion(
   ctx: CommunityContext,
   threadId: string,
   comment: SuggestionComment,
+  actorId?: string,
 ): Promise<string> {
   const suggestionsId = channelId(ctx, 'suggestions')
   if (!suggestionsId) throw new UserError('This server has no suggestion channel configured.')
@@ -165,7 +270,12 @@ export async function commentSuggestion(
   if (comment.status !== undefined) {
     const status = comment.status.toLowerCase()
     if (!SUGGESTION_STATUSES.has(status)) throw new UserError('Unknown suggestion status.')
-    ctx.store.setSuggestionStatus(channel.id, status as SuggestionStatus)
+    ctx.store.setSuggestionStatus(
+      channel.id,
+      status as SuggestionStatus,
+      content ? truncate(content, 500) : undefined,
+      actorId ?? 'dashboard',
+    )
     await applyStatusTag(channel, status)
     if (status === 'shipped') {
       await announceShipped(ctx, channel.guild, channel, content).catch((error: unknown) => {
@@ -183,12 +293,22 @@ export async function setSuggestionStatus(
   status: string,
   note?: string,
   guild?: Guild,
+  actorId?: string,
 ): Promise<void> {
   const suggestionsId = channelId(ctx, 'suggestions')
   if (!suggestionsId || thread.parentId !== suggestionsId)
     throw new UserError('Use `/suggestion` inside a suggestion thread.')
   if (!SUGGESTION_STATUSES.has(status)) throw new UserError('Unknown suggestion status.')
-  ctx.store.setSuggestionStatus(thread.id, status as SuggestionStatus)
+  const before = ctx.store.suggestion(thread.id)
+  ctx.store.setSuggestionStatus(thread.id, status as SuggestionStatus, note?.trim() || undefined, actorId)
+  if (before?.status !== status) {
+    recordAudit(ctx, {
+      actorId: actorId ?? 'system',
+      action: 'suggestion.status',
+      targetId: before?.author_id ?? thread.id,
+      detail: { threadId: thread.id, from: before?.status ?? null, to: status, note: note?.trim() || null },
+    })
+  }
   await applyStatusTag(thread, status)
   const message = note?.trim() ? `Status: **${status}**. ${note.trim()}` : `Status: **${status}**.`
   await thread.send({ content: message }).catch(() => null)
@@ -301,4 +421,38 @@ export async function announceShipped(
   })
   if (!result.skipped) ctx.log.info(`Announced shipped suggestion ${thread.id}`)
   return !result.skipped
+}
+
+export async function sweepStaleSuggestions(ctx: CommunityContext): Promise<number> {
+  const days = ctx.config.suggestionStaleDays ?? 30
+  if (days <= 0) return 0
+  const today = new Date().toISOString().slice(0, 10)
+  if (ctx.store.get('suggestions.stale.date') === today) return 0
+  const cutoff = new Date(Date.now() - days * 86_400_000).toISOString()
+  const stale = ctx.store.staleSuggestions(cutoff)
+  ctx.store.set('suggestions.stale.date', today)
+  if (stale.length === 0) return 0
+  ctx.store.set('suggestions.stale.lastAt', new Date().toISOString())
+  const guild =
+    ctx.client.guilds?.cache.get(ctx.config.guildId) ??
+    (await ctx.client.guilds?.fetch(ctx.config.guildId).catch(() => null)) ??
+    null
+  if (guild) {
+    const embed = new EmbedBuilder()
+      .setTitle('Stale suggestions need review')
+      .setDescription(
+        stale
+          .slice(0, 10)
+          .map((record) => `- <#${record.thread_id}> **${record.title}** (${record.status})`)
+          .join('\n'),
+      )
+      .addFields({ name: 'Untouched for', value: `more than ${days} days`, inline: true })
+      .setColor(0xd29922)
+    await logAction(ctx as unknown as ModerationContext, guild, embed, {
+      actorId: 'system',
+      action: 'suggestion.stale',
+      detail: { count: stale.length, threadIds: stale.slice(0, 20).map((record) => record.thread_id) },
+    })
+  }
+  return stale.length
 }

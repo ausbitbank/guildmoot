@@ -15,6 +15,9 @@ const report: ReportRecord = {
   resolved_at: null,
   channel_id: null,
   message_id: null,
+  resolved_by: null,
+  resolution: null,
+  claimed_at: null,
 }
 
 const appeal: AppealRecord = {
@@ -29,6 +32,9 @@ const appeal: AppealRecord = {
   resolved_at: null,
   channel_id: null,
   message_id: null,
+  outcome: null,
+  resolution_note: null,
+  action_ref: null,
 }
 
 describe('moderation embeds', () => {

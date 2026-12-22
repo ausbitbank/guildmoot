@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { faqChoices, parseFaq } from '../src/faq'
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { faqChoices, parseFaq, refreshCopy } from '../src/faq'
+import { loadedPreset, preset } from './helpers/fake-guild'
 
 const COPY = `# Questions
 
@@ -45,5 +49,28 @@ describe('faq', () => {
   test('limits select choices to 25', () => {
     const many = Array.from({ length: 30 }, (_, index) => `## Question ${index}\n\nAnswer ${index}`).join('\n\n')
     expect(faqChoices(parseFaq(many))).toHaveLength(25)
+  })
+
+  test('reloads copy files when their mtime changes', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'guildmoot-faq-'))
+    try {
+      const file = join(dir, 'faq.md')
+      writeFileSync(file, '## First\n\nOriginal answer.')
+      const loaded = loadedPreset(preset({ copy: { faq: 'faq.md' } }))
+      loaded.dir = dir
+      loaded.path = join(dir, 'preset.json')
+      loaded.copy.set('faq', 'stale')
+
+      refreshCopy(loaded, ['faq'])
+      expect(loaded.copy.get('faq')).toContain('Original answer.')
+
+      const later = new Date(Date.now() + 5_000)
+      writeFileSync(file, '## First\n\nUpdated answer.')
+      utimesSync(file, later, later)
+      refreshCopy(loaded, ['faq'])
+      expect(loaded.copy.get('faq')).toContain('Updated answer.')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

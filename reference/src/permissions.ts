@@ -180,12 +180,13 @@ export interface RoleOrderInput {
 }
 
 /**
- * Absolute positions for the role list: bot on top, preset roles directly below
- * it in preset order, unmanaged roles below those in their existing order.
+ * Absolute positions for the role list: unmanaged roles (including human
+ * admins) keep their existing order at the top, the bot stays above every
+ * managed role, and preset roles sit directly below it in preset order.
  * `@everyone` keeps position 0, so the highest position equals the role count.
  */
 export function desiredRolePositions(input: RoleOrderInput): { id: string; position: number }[] {
-  const ids = [input.botId, ...input.presetRoleIds, ...input.otherRoleIds]
+  const ids = [...input.otherRoleIds, input.botId, ...input.presetRoleIds]
   const top = ids.length
   return ids.map((id, index) => ({ id, position: top - index }))
 }

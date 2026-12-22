@@ -18,7 +18,9 @@ import {
   postReport as postReportRecord,
   refreshAppeal as refreshAppealRecord,
   refreshReport as refreshReportRecord,
+  sweepStaleReports as sweepStaleReportsRecord,
 } from './moderation/reports'
+export { appealEmbed, reportEmbed } from './moderation/reports'
 import { timeoutMember, warnMember, warningsEmbed as buildWarningsEmbed } from './moderation/warnings'
 
 export type { LockdownScope }
@@ -48,20 +50,28 @@ export class ModerationService {
     return timeoutMember(this.ctx, guild, targetId, moderatorId, durationMs, reason)
   }
 
-  purge(channel: WritableChannel, count: number, targetId?: string) {
-    return purgeChannel(channel, count, targetId)
+  purge(channel: WritableChannel, count: number, targetId?: string, actorId = 'system') {
+    return purgeChannel(this.ctx, channel, count, targetId, actorId)
   }
 
-  slowmode(channel: WritableChannel, seconds: number) {
-    return setSlowmode(channel, seconds)
+  slowmode(channel: WritableChannel, seconds: number, actorId = 'system') {
+    return setSlowmode(this.ctx, channel, seconds, actorId)
   }
 
-  lockdown(guild: Guild, scope: LockdownScope, reason: string) {
-    return lockdownGuild(this.ctx, guild, scope, reason)
+  lockdown(guild: Guild, scope: LockdownScope, reason: string, actorId = 'system') {
+    return lockdownGuild(this.ctx, guild, scope, reason, actorId)
   }
 
-  unlock(guild: Guild, scope: LockdownScope) {
-    return unlockGuild(this.ctx, guild, scope)
+  unlock(guild: Guild, scope: LockdownScope, actorId = 'system') {
+    return unlockGuild(this.ctx, guild, scope, actorId)
+  }
+
+  sweepStaleReports(guild: Guild): Promise<number> {
+    return sweepStaleReportsRecord(this.ctx, guild)
+  }
+
+  recusalNotice(memberId: string, reviewerId: string): boolean {
+    return this.ctx.store.warningsFor(memberId, 50).some((warning) => warning.moderator_id === reviewerId)
   }
 
   onSystemMessage(message: Message): Promise<boolean> {

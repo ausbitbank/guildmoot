@@ -39,6 +39,12 @@ If a row has no name, it will not happen.
 
 Drift is a difference between the intended preset and the live server.
 
+Run `cd reference && bun run doctor` for the full drift audit (topics, overwrites,
+role permissions, AutoMod fields, role menus, onboarding, starter posts); add
+`-- --json` for a machine-readable report or `-- --local` for offline preset
+and env checks. Preview a repair with `bun run setup -- --dry-run` before
+applying it.
+
 Common drift:
 
 - A human renamed a managed channel.
@@ -84,11 +90,18 @@ bun run backup --source=/var/lib/guildmoot/sources.sqlite --out=/var/backups/gui
 ```
 
 Each run writes a timestamped copy (`guildmoot-<timestamp>.sqlite` or
-`sources-<timestamp>.sqlite`) and prunes older copies of its own prefix. The two
-prefixes are separate, so both services can share one backup directory. Both
-default to 14 copies and work while the service is running. Retain at least 14
-daily copies and store them off the host. Test a restore quarterly into a scratch
-directory.
+`sources-<timestamp>.sqlite`), a `.sha256` manifest, and prunes older copies of
+its own prefix. The two prefixes are separate, so both services can share one
+backup directory. Both default to 14 copies and work while the service is
+running. Verify and restore-test without touching the live database:
+
+```bash
+bun run backup -- --verify=/var/backups/guildmoot/guildmoot-<timestamp>.sqlite
+bun run backup -- --restore-check --out=/var/backups/guildmoot
+```
+
+Retain at least 14 daily copies and store them off the host. Test a restore
+quarterly into a scratch directory.
 
 Restore a sources copy:
 

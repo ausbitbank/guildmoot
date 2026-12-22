@@ -55,6 +55,6 @@ export async function handleSuggestion(interaction: ChatInputCommandInteraction,
   if (!channel?.isThread()) throw new UserError('Use `/suggestion` inside a suggestion thread.')
   const status = interaction.options.getString('status', true)
   const note = interaction.options.getString('note') ?? undefined
-  await ctx.community.setSuggestionStatus(channel, status, note, guild)
+  await ctx.community.setSuggestionStatus(channel, status, note, guild, interaction.user.id)
   await respond(interaction, `Suggestion moved to **${status}**.`)
 }

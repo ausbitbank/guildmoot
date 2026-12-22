@@ -14,13 +14,14 @@ against a test server before using it on a community you care about.
 | --- | --- |
 | Setup | Idempotent roles, categories, channels, permissions, starter posts, AutoMod rules, role menus, welcome screen, native onboarding |
 | Roles | Self-serve ping and interest menus, hierarchy checks |
-| Moderation | Warnings, timeouts, purge, slowmode, lockdown/unlock, staff log |
-| Reports | `/report` → mod-log with claim/resolve buttons, reporter notification |
-| Appeals | `/appeal` → mod-log with a review button and member notification |
-| Anti-spam | AutoMod provisioning from the preset, honeypot channel, join-burst alerts, pin-notice cleanup |
-| Community | Help forum tagging, `/solved`, nudges, suggestion statuses, optional welcome DM |
-| Operations | `/status`, `/announce`, health endpoint, protected HTTP announcements |
-| Safety | Preset validation, dry-run audit, no Administrator, no Message Content intent |
+| Moderation | Warnings with expiry, timeouts, purge, slowmode, lockdown/unlock, staff log, append-only audit trail |
+| Reports | `/report` → mod-log with claim/resolve buttons, resolution notes, stale-report sweep |
+| Appeals | `/appeal` with optional action reference, outcome review modal, member DM and recusal notice |
+| Anti-spam | AutoMod provisioning from the preset, honeypot channel, join-burst alerts, pin-notice cleanup, false-positive feedback |
+| Community | Help forum tagging, `/solved`, nudges, helper claim button, escalation, suggestion status events, optional welcome DM |
+| Rhythm | Scheduled posts from `schedule.json`, `/recap`, local events with reminders, invite attribution |
+| Operations | `/status`, `/announce`, `/audit`, health endpoint, protected HTTP API |
+| Safety | Preset validation, dry-run audit, no Administrator, no Message Content intent, metadata-only audit rows |
 
 It deliberately does **not** include external source feeds, a web dashboard,
 tickets, music, economy, or leveling. RSS/Atom, GitHub, Hive, CI, deploys, and
@@ -100,8 +101,18 @@ bun run setup      # reconcile the preset
 bun run doctor     # verify again
 ```
 
+Useful variants:
+
+```bash
+bun run doctor -- --json          # machine-readable report
+bun run doctor -- --local         # offline preset/env checks, no Discord login
+bun run setup -- --dry-run        # show planned changes without applying them
+bun run map                       # suggest CHANNEL_/ROLE_ overrides for an existing server
+```
+
 `bun run setup` is safe to repeat. It reuses by stored ID, then by name and
-compatible type, and reports what it created, reused, and skipped.
+compatible type, and reports what it created, updated, reused, failed, and
+warned about.
 
 Community is required for forums and announcement channels, and only the server
 owner can enable it. Without Community, the bot creates text channels and warns.
@@ -119,27 +130,33 @@ Commands are registered in the configured guild on startup
 
 | Command | Who | Purpose |
 | --- | --- | --- |
-| `/setup` | Manage Server | Reconcile the preset |
+| `/setup` | Manage Server | Reconcile the preset; reports created, updated, reused, failed, and warnings |
+| `/doctor` | Manage Server | Audit the live server against the preset and print fixes |
 | `/status` | Manage Server | Preset, uptime, counts, lockdown state |
 | `/roles` | Manage Server | Repost and pin the role menus |
 | `/announce` | Manage Server | Post an announcement, release, event, or digest now; optional image URL |
-| `/help` | Everyone | Where to read, ask, and report |
+| `/help` | Everyone | Where to read, ask, and report; renders `copy/help.md` with channel links and buttons when present |
 | `/rules` | Everyone | Show the rules copy |
-| `/suggest` | Everyone | Open a modal and post a structured suggestion |
-| `/faq` | Everyone | Browse short answers from `copy/faq.md` |
+| `/suggest` | Everyone | Open a modal and post a structured suggestion; mentions similar open suggestions |
+| `/faq` | Everyone | Browse short answers from `copy/faq.md`; paginates past 25 entries and supports search/autocomplete |
 | `/lookup` | Everyone | Look up an entry in the preset’s reference dataset |
-| `/report` | Everyone | Private report with claim/resolve buttons |
-| `/appeal` | Everyone | Request a moderation review |
+| `/report` | Everyone | Private report with claim/resolve buttons and resolution note modal |
+| `/appeal` | Everyone | Request a moderation review; optional action reference or message link |
 | `/solved` | Thread owner / staff | Close a help thread |
 | `/suggestion` | Manage Threads | Move a suggestion through statuses; shipped posts to announcements |
 | `/issue` | Manage Threads | Open a GitHub issue from a thread (allow-listed repos) |
 | `/warn` | Moderate Members | Log a warning and DM the member |
-| `/warnings` | Moderate Members | Show warning history |
+| `/warnings` | Everyone (staff for others) | Show your active and lifetime warnings, or a member’s history with Moderate Members |
 | `/timeout` | Moderate Members | Time out a member |
 | `/purge` | Manage Messages | Delete recent messages, preserving pins |
 | `/slowmode` | Moderate Members | Set channel slowmode |
 | `/lockdown` / `/unlock` | Moderate Members | Pause or restore posting |
-| `/stats` | Everyone | Last 7 days of activity |
+| `/stats` | Everyone | Last 7 days of activity, report response and help response metrics |
+| `/audit` | Moderate Members or Manage Server | Filter the append-only audit trail by member, action, days, and limit |
+| `/recap [days]` | Moderate Members or Manage Server | Build and post a local weekly community recap; skips empty windows and dedupes by week |
+| `/event create/list/cancel` | Moderate Members or Manage Server | Manage local community events with reminder and start announcements |
+| `/invites [days]` | Moderate Members or Manage Server | Aggregate recent joins by invite and channel (requires Manage Server for attribution) |
+| `/schedule preview` | Manage Server | Preview next due scheduled posts without posting |
 | `/digest` | Manage Guild | Preview or post the digest via the sources bridge |
 | `/sync` | Manage Guild | Poll sources now via the sources bridge |
 | `/queue` | Manage Guild | Inspect or flush the sources queue |
@@ -200,7 +217,8 @@ Set `HTTP_ENABLED=true` (default) and optionally `ANNOUNCE_TOKEN`.
 | --- | --- | --- | --- |
 | `GET` | `/health` | none | Liveness, preset, uptime, counts |
 | `GET` | `/pulse` | Bearer | Aggregate 7-day community activity |
-| `GET` | `/suggestions` | Bearer | Read suggestion threads for an external growth loop |
+| `GET` | `/audit` | Bearer | Append-only audit rows filtered by `since`, `action`, and `limit` |
+| `GET` | `/suggestions` | Bearer | Read suggestion threads for an external growth loop (includes latest status events) |
 | `POST` | `/suggestions/:threadId/comment` | Bearer | Post a lifecycle update into a suggestion thread |
 | `GET` | `/suggestions/:threadId/approval` | Bearer | Read the owner approval state |
 | `POST` | `/suggestions/:threadId/approval` | Bearer | Post or reuse the owner approval prompt |
@@ -213,6 +231,12 @@ curl -X POST http://127.0.0.1:8790/announce \
   -H "Content-Type: application/json" \
   -d '{"title":"Release 1.2","summary":"What changed and where to read more.","url":"https://example.com/release","channelKey":"announcements","kind":"release","thread":true,"source":"deploys","externalId":"release-1.2"}'
 ```
+
+`GET /audit` uses the same `ANNOUNCE_TOKEN` gate as `/announce` and returns
+500 if the token is unset; never expose it without authentication. Query
+parameters are `since` (ISO date, default 7 days ago), `action` (exact action
+name), and `limit` (1–200, default 50). Audit rows store actor, action, target,
+and capped JSON metadata only — never message content.
 
 Optional fields:
 
@@ -291,6 +315,7 @@ GitHub, and authenticated webhooks.
 | `PRESET_PATH` | `../presets/oss-project/preset.json` | Preset to reconcile |
 | `DATABASE_PATH` | `./data/guildmoot.sqlite` | SQLite state |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+| `LOG_FORMAT` | `text` | `text` or `json` (one object per line, secret fields redacted) |
 | `REGISTER_COMMANDS` | `true` | Register guild commands on ready |
 | `MODERATION_ENABLED` | `true` | Provision AutoMod and safety settings |
 | `SETUP_PRESERVE_LAYOUT` | `false` | Keep existing roles, channel permissions and ordering; still create missing entities |
@@ -300,14 +325,18 @@ GitHub, and authenticated webhooks.
 | `JOIN_BURST_WINDOW_SECONDS` | `60` | Join-burst window |
 | `HELP_NUDGE_ENABLED` | `true` | Nudge unanswered help threads |
 | `HELP_NUDGE_HOURS` | `24` | Hours before the nudge |
+| `HELP_ESCALATE_HOURS` | `48` | Escalate unanswered, unclaimed help threads to staff; `0` disables |
+| `WARNING_EXPIRY_DAYS` | `90` | Days a warning stays active; `0` disables expiry (range 1–3650 when set) |
+| `REPORT_STALE_HOURS` | `24` | Sweep open/claimed reports older than this once; `0` disables |
+| `SUGGESTION_STALE_DAYS` | `30` | Flag untouched idea/planned suggestions on stale review; `0` disables |
 | `SOURCES_URL` | — | Optional sources control API; enables `/digest`, `/sync`, `/queue`, `/issue` |
 | `SOURCES_ADMIN_TOKEN` | — | Bearer token for that API; required with `SOURCES_URL` |
 | `ISSUE_DEFAULT_REPO` | — | Fallback repo for `/issue` when the preset lists none |
 | `ISSUE_REDACT_PATTERNS` | — | Extra regexes for transcript redaction |
 | `OWNER_DISCORD_IDS` | — | Project-owner Discord IDs allowed to approve a build; defaults to the guild owner |
-| `HTTP_ENABLED` | `true` | Health, pulse, suggestions, and announce API |
+| `HTTP_ENABLED` | `true` | Health, pulse, audit, suggestions, and announce API |
 | `HTTP_HOST` / `HTTP_PORT` | `127.0.0.1` / `8790` | Bind address |
-| `ANNOUNCE_TOKEN` | — | Bearer token for announce and suggestions; at least 24 characters |
+| `ANNOUNCE_TOKEN` | — | Bearer token for announce, audit, and suggestions; at least 24 characters |
 | `SOURCE_URL` | — | Optional source link shown by `/about` |
 
 ## Architecture
@@ -328,13 +357,15 @@ src/
   moderation/       warnings, lockdown, protections, and report embeds
   community.ts      community facade
   community/        help threads, suggestions, and forum tags
-  faq.ts            markdown FAQ parser for /faq
+  faq.ts            markdown FAQ parser, paging, and copy reload for /faq
   issues.ts         thread transcript, redaction, and issue drafts for /issue
+  schedule.ts       optional schedule.json rhythm posts and preview
   sources-client.ts control-API client for /digest, /sync, /queue, /issue
-  store.ts          SQLite state and workflow records
-  http.ts           health, pulse, and announcement API
+  store.ts          SQLite state, workflow records, audit, events, and retention
+  http.ts           health, pulse, audit, and announcement API
   cli/setup.ts      setup/audit entry point
   cli/backup.ts     backup entry point
+  cli/prune.ts      retention and member erasure CLI (dry-run by default)
   doctor.ts         read-only checks
 ```
 
@@ -387,15 +418,90 @@ bun run backup --source=/var/lib/guildmoot/guildmoot.sqlite --out=/var/backups/g
 ```
 
 The command uses SQLite's serializer to take a consistent copy while the bot is
-running, writes `guildmoot-<timestamp>.sqlite`, and prunes older copies. Test a
-restore into a scratch directory before you need it.
+running, writes `guildmoot-<timestamp>.sqlite`, a `.sha256` manifest, and prunes
+older copies. Check a backup before restoring:
+
+```bash
+bun run backup -- --verify=/var/backups/guildmoot/guildmoot-<timestamp>.sqlite
+bun run backup -- --restore-check --out=/var/backups/guildmoot
+```
+
+`--restore-check` verifies and opens a temporary copy without touching the live
+database.
+
+### Retention and member erasure
+
+`reference/src/cli/prune.ts` removes old local records or erases one member’s
+data. It is a dry run by default; pass `--yes` to apply changes. Set
+`DATABASE_PATH` and `DISCORD_GUILD_ID` in the environment.
+
+```bash
+bun src/cli/prune.ts --older-than=90d --joins-older-than=180d
+bun src/cli/prune.ts --older-than 2026-01-01 --joins-older-than 180d --yes
+bun src/cli/prune.ts --member <discord-id>
+bun src/cli/prune.ts --member=<discord-id> --yes
+```
+
+Flags: `--older-than` / `--joins-older-than` accept an ISO date or relative
+`<n>d` / `<n>h` value and must be in the past; `--member` erases or
+pseudonymises one member’s rows and cannot be combined with date cutoffs;
+`--dry-run` is the default and `--yes` applies the change. Output prints masked
+row counts only, never member IDs or message content. Pruning resolves data
+transactionally.
+
+## Scheduled community rhythm
+
+Create an optional `schedule.json` beside the preset file (or inside the preset
+folder). Each entry needs:
+
+| Field | Notes |
+| --- | --- |
+| `name` | Unique stable name, used in dedupe ids |
+| `everyHours` or `cron` | Positive interval or restricted five-field numeric cron |
+| `timezone` | IANA timezone, required for validation and cron matching |
+| `channelKey` | Managed text/announcement channel key |
+| `title` + `summary`, or `copyFile` | Inline content or a preset copy file |
+| `roleKey`, `thread` | Optional managed role ping (never `@everyone`) and discussion thread |
+
+Bad entries are warned about and skipped at startup; the timer never crashes the
+bot. Posts go through `AnnouncementService` with stable occurrence ids, so a
+restart cannot double-post. `schedule preview` shows next due posts without
+posting. Feed ingestion stays in `sources/`.
+
+## Community notes
+
+- Report and appeal embeds show resolver/reviewer, note, outcome, and age; an
+  appeal reviewed by a member’s original warning moderator shows a recusal
+  notice. Members receive a DM with the appeal outcome.
+- Help threads track `first_response_at`, a staff “I’ll take this” claim button,
+  and one-time escalation after `HELP_ESCALATE_HOURS`. Tracking stores metadata
+  only, never message content.
+- Suggestion status changes from slash commands and the HTTP API are appended
+  to `suggestion_events` and exposed in suggestion reads. Stale review runs on
+  the maintenance timer with daily dedupe.
+- FAQ supports more than 25 entries with 25-item pages and autocomplete search;
+  its copy is reloaded when the known preset copy file mtime changes. A “My
+  question isn’t here” button links configured help/suggestion channels.
+- `/help` renders `copy/help.md` with managed channel mentions and links to
+  rules, FAQ, roles, help, and any languages channel, falling back to built-in
+  copy. No `@everyone` pings are sent.
+- Events ping a role only when configured. Invite attribution refreshes cached
+  invites on ready and invite create/delete and degrades gracefully without
+  Manage Server. `/recap` uses local store metadata only and never includes
+  private report content.
+- AutoMod alerts store an event and add **False positive** / **Good catch**
+  buttons for staff; verdicts update the embed without changing Discord’s
+  AutoMod rules or alert-only security vocabulary.
 
 ## Security notes
 
 - The bot does not request Message Content or Presence.
 - Do not grant Administrator.
 - Tokens stay in the environment or a secret manager.
-- The HTTP announce endpoint is disabled until `ANNOUNCE_TOKEN` is set.
+- The HTTP announce, audit, and suggestion endpoints are disabled until
+  `ANNOUNCE_TOKEN` is set; `/audit` has the same server-side permission check.
+- Audit and tracking tables store metadata only, never message content.
+- `schedule.json`, events, and role pings never mention `@everyone`.
 - Setup never deletes a channel, role, or rule.
 - The honeypot ignores staff and users with Manage Messages.
 - Report and appeal contents stay in the staff mod-log.
@@ -407,8 +513,15 @@ restore into a scratch directory before you need it.
   bridge when you need dynamic content.
 - No member verification flow beyond Discord's verification level and role gates.
 - No automatic ban on join bursts; staff decide.
-- No multi-language framework; copy is whatever the preset provides.
+- No multi-language framework; copy is whatever the preset provides. `/help`
+  links a languages channel when one exists.
+- Copy reload relies on the preset copy path being known; inline/custom copy is
+  loaded at startup only.
+- Invite attribution requires Manage Server; without it joins are recorded
+  without invite metadata.
 - SQLite is enough for one community; use a different store for a fleet.
+- Audit retention keeps the latest rows per target; use the prune CLI for
+  broader retention.
 
 If you need any of these, add them as a separate service rather than growing
 this reference bot.

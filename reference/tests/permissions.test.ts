@@ -125,18 +125,18 @@ describe('member permissions and role order', () => {
     expect(stripMemberBits(start)).toBe(start)
   })
 
-  test('puts the bot on top and keeps preset order below it', () => {
+  test('keeps unmanaged roles above the bot and orders managed roles below it', () => {
     const positions = desiredRolePositions({
       presetRoleIds: ['maintainer', 'releases', 'author'],
       otherRoleIds: ['booster'],
       botId: 'bot',
     })
     expect(positions).toEqual([
-      { id: 'bot', position: 5 },
-      { id: 'maintainer', position: 4 },
-      { id: 'releases', position: 3 },
-      { id: 'author', position: 2 },
-      { id: 'booster', position: 1 },
+      { id: 'booster', position: 5 },
+      { id: 'bot', position: 4 },
+      { id: 'maintainer', position: 3 },
+      { id: 'releases', position: 2 },
+      { id: 'author', position: 1 },
     ])
   })
 

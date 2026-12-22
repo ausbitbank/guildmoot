@@ -51,6 +51,24 @@ describe('config', () => {
     )
     expect(() => loadConfig({ ...base, SOURCE_URL: 'not-a-url' })).toThrow()
   })
+
+  test('parses aging and expiry settings within their allowed ranges', () => {
+    const defaults = loadConfig(base)
+    expect(defaults.warningExpiryDays).toBe(90)
+    expect(defaults.reportStaleHours).toBe(24)
+    expect(defaults.helpEscalateHours).toBe(48)
+    expect(defaults.suggestionStaleDays).toBe(30)
+    expect(loadConfig({ ...base, WARNING_EXPIRY_DAYS: '0' }).warningExpiryDays).toBe(0)
+    expect(loadConfig({ ...base, REPORT_STALE_HOURS: '0' }).reportStaleHours).toBe(0)
+    expect(loadConfig({ ...base, HELP_ESCALATE_HOURS: '0' }).helpEscalateHours).toBe(0)
+    expect(loadConfig({ ...base, SUGGESTION_STALE_DAYS: '0' }).suggestionStaleDays).toBe(0)
+    expect(loadConfig({ ...base, WARNING_EXPIRY_DAYS: '3650' }).warningExpiryDays).toBe(3650)
+    expect(() => loadConfig({ ...base, WARNING_EXPIRY_DAYS: '3651' })).toThrow()
+    expect(() => loadConfig({ ...base, WARNING_EXPIRY_DAYS: '-1' })).toThrow()
+    expect(() => loadConfig({ ...base, REPORT_STALE_HOURS: '721' })).toThrow()
+    expect(() => loadConfig({ ...base, HELP_ESCALATE_HOURS: '721' })).toThrow()
+    expect(() => loadConfig({ ...base, SUGGESTION_STALE_DAYS: 'nope' })).toThrow()
+  })
 })
 
 test('parses the project-owner allow-list', () => {

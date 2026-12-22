@@ -3,13 +3,16 @@ import { AnnouncementService } from './announce'
 import { commandData } from './commands'
 import { CommunityService } from './community'
 import { loadConfig } from './config'
-import { parseFaq } from './faq'
+import { parseFaq, refreshCopy } from './faq'
 import { handleInteraction, type AppContext } from './interactions'
 import { startHttp } from './http'
 import { issueRepos } from './issues'
+import { runEventAnnouncements } from './handlers/operations'
 import { Logger } from './logger'
 import { ModerationService } from './moderation'
+import { clearInviteCache, forgetInvite, rememberInvite, refreshInvites } from './moderation/invites'
 import { loadPreset } from './preset'
+import { loadScheduleFile, runSchedule, schedulePath } from './schedule'
 import { SetupService } from './setup'
 import { SourcesClient } from './sources-client'
 import { Store } from './store'
@@ -17,8 +20,18 @@ import { Store } from './store'
 async function main(): Promise<void> {
   const startedAt = Date.now()
   const config = loadConfig()
-  const log = new Logger(config.logLevel)
+  const log = new Logger(config.logLevel, config.logFormat)
   const loaded = loadPreset(config.presetPath)
+  refreshCopy(loaded, ['faq'], log)
+  const faqCount = parseFaq(loaded.copy.get('faq') ?? '').length
+  if (faqCount > 25) {
+    log.warn(`FAQ has ${faqCount} entries; /faq paginates and supports autocomplete search.`)
+  }
+  const scheduleLoaded = loadScheduleFile(schedulePath(loaded), loaded, log)
+  const scheduleEntries = scheduleLoaded.entries
+  if (scheduleEntries.length > 0) {
+    log.info(`Loaded ${scheduleEntries.length} scheduled community post(s) from ${scheduleLoaded.path}`)
+  }
   const store = Store.open(config.databasePath, config.guildId)
 
   const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildMessages]
@@ -35,6 +48,7 @@ async function main(): Promise<void> {
     ? new SourcesClient({ baseUrl: config.sourcesUrl, token: config.sourcesToken })
     : undefined
   const ctx: AppContext = {
+    client,
     config,
     loaded,
     store,
@@ -49,6 +63,7 @@ async function main(): Promise<void> {
 
   let http: ReturnType<typeof startHttp> | undefined
   let nudgeTimer: ReturnType<typeof setInterval> | undefined
+  let scheduleTimer: ReturnType<typeof setInterval> | undefined
 
   client.once(Events.ClientReady, async (ready) => {
     log.info(`Logged in as ${ready.user.tag}`)
@@ -93,9 +108,32 @@ async function main(): Promise<void> {
       }
     }
 
-    nudgeTimer = setInterval(() => {
+    const invitesReady = await refreshInvites(guild).catch(() => false)
+    if (!invitesReady) {
+      log.info('Invite attribution is inactive (Manage Server permission unavailable or no invites).')
+    }
+
+    const runMaintenance = (): void => {
       void community.nudgeHelpThreads().catch((error: unknown) => log.error('Help nudge failed', error))
-    }, 15 * 60_000)
+      void community.escalateHelpThreads().catch((error: unknown) => log.error('Help escalation failed', error))
+      void community
+        .sweepStaleSuggestions()
+        .catch((error: unknown) => log.error('Stale suggestion sweep failed', error))
+      void moderation.sweepStaleReports(guild).catch((error: unknown) => log.error('Stale report sweep failed', error))
+    }
+    runMaintenance()
+    nudgeTimer = setInterval(runMaintenance, 15 * 60_000)
+
+    const tickSchedule = async (): Promise<void> => {
+      await runSchedule(ctx, scheduleEntries).catch((error: unknown) =>
+        log.warn(`Scheduled posts failed: ${error instanceof Error ? error.message : String(error)}`),
+      )
+      await runEventAnnouncements(ctx).catch((error: unknown) =>
+        log.warn(`Event announcements failed: ${error instanceof Error ? error.message : String(error)}`),
+      )
+    }
+    scheduleTimer = setInterval(() => void tickSchedule(), 60_000)
+    void tickSchedule()
     log.info(`Preset ${loaded.preset.id} loaded from ${loaded.path}`)
   })
 
@@ -120,7 +158,20 @@ async function main(): Promise<void> {
       return
     }
     if (message.author.bot) return
+    void community
+      .noteHelpMessage(message)
+      .catch((error: unknown) => log.error('Help first-response tracking failed', error))
     void moderation.onHoneypot(message.guild!, message).catch((error: unknown) => log.error('Honeypot failed', error))
+  })
+
+  client.on(Events.InviteCreate, (invite) => {
+    if (invite.guild?.id !== config.guildId) return
+    rememberInvite(config.guildId, invite)
+  })
+
+  client.on(Events.InviteDelete, (invite) => {
+    if (invite.guild?.id !== config.guildId) return
+    forgetInvite(config.guildId, invite.code)
   })
 
   client.on(Events.AutoModerationActionExecution, (execution) => {
@@ -134,6 +185,8 @@ async function main(): Promise<void> {
   async function shutdown(code = 0): Promise<void> {
     log.info('Shutting down')
     if (nudgeTimer) clearInterval(nudgeTimer)
+    if (scheduleTimer) clearInterval(scheduleTimer)
+    clearInviteCache()
     http?.stop()
     await client.destroy().catch(() => null)
     store.close()

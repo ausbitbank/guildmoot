@@ -120,7 +120,25 @@ describe('reference datasets', () => {
   test('rejects a reference path that escapes the preset folder', () => {
     expectPresetError(
       () => withReference({ name: 'Example', entries: [{ id: 'a', title: 'A', category: 'B' }] }, '../reference.json'),
-      'escapes the preset folder',
+      'reference',
     )
+  })
+
+  test('rejects a security-vocabulary AutoMod rule with block or timeout action', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'guildmoot-preset-'))
+    cpSync(join(presetsDir, 'oss-project'), dir, { recursive: true })
+    const presetPath = join(dir, 'preset.json')
+    const value = JSON.parse(readFileSync(presetPath, 'utf8')) as {
+      automod: { rules: { key: string; actions: string[] }[] }
+    }
+    const rule = value.automod.rules.find((item) => item.key === 'security-vocabulary')
+    expect(rule).toBeDefined()
+    rule!.actions = ['block', 'alert']
+    writeFileSync(presetPath, JSON.stringify(value, null, 2))
+    try {
+      expectPresetError(() => loadPreset(presetPath), 'alert-only')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

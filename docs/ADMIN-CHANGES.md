@@ -126,8 +126,9 @@ Change the source of truth, then reconcile:
 1. Edit `presets/<preset>/preset.json` (and `copy/` for text).
 2. Run `node scripts/validate-presets.mjs` and `node scripts/privacy-check.mjs`.
 3. Run `bun run doctor` to capture the current state.
-4. Run `bun run setup`, then `bun run doctor` again.
-5. Verify with a non-staff account.
+4. Run `bun run setup -- --dry-run` and review the planned diff.
+5. Run `bun run setup`, then `bun run doctor` again.
+6. Verify with a non-staff account.
 
 Common permanent changes:
 

@@ -19,8 +19,10 @@ import { bestEffort } from '../util/best-effort'
 import { SetupError } from '../util/errors'
 import type { SetupContext } from './context'
 import { fetchChannel, isText } from './discord'
+import { channelDrift, type LiveChannelLike } from './drift'
 import { applyChannelIcon } from './icons'
 import { memberRoleId, staffRoleIds } from './roles'
+import { isPlannedId, managed, managedIds, plannedId, remember } from './state'
 
 /**
  * Forum tags are additive on an existing channel. Discord caps a forum at 20
@@ -60,10 +62,10 @@ export async function ensureCategory(
 ): Promise<string> {
   const names = [spec.name, ...(spec.aliases ?? [])].map((name) => name.toLowerCase())
   const envId = ctx.config.channelOverrides[spec.key]
-  const storedId = ctx.store.managed('category', spec.key)
+  const storedId = managed(ctx, 'category', spec.key)
   const existing =
     (envId ? await fetchChannel(guild, envId) : null) ??
-    (storedId ? await fetchChannel(guild, storedId) : null) ??
+    (storedId && !isPlannedId(storedId) ? await fetchChannel(guild, storedId) : null) ??
     guild.channels.cache.find(
       (channel) => channel.type === ChannelType.GuildCategory && names.includes(channel.name.toLowerCase()),
     ) ??
@@ -74,31 +76,53 @@ export async function ensureCategory(
       warnings.push(`"${spec.name}" exists but is not a category; creating a new category.`)
     } else {
       if (ctx.config.preserveLayout) {
-        ctx.store.setManaged('category', spec.key, existing.id)
+        remember(ctx, 'category', spec.key, existing.id)
         ctx.reused.push(`category:${spec.name}`)
         return existing.id
       }
-      if (existing.name !== spec.name) {
-        await bestEffort(existing.setName(spec.name, 'Guildmoot setup'), ctx.log, `rename category ${spec.name}`)
+      const desiredOverwrites = spec.staffOnly
+        ? staffOverwrites({
+            everyoneId: guild.roles.everyone.id,
+            botId: botId(ctx),
+            staffRoleIds: await staffRoleIds(ctx),
+          })
+        : undefined
+      const drift = channelDrift({
+        live: existing as unknown as LiveChannelLike,
+        desired: { name: spec.name },
+        desiredOverwrites,
+      })
+      if (drift.drift) {
+        if (drift.overwrites?.drift) {
+          warnings.push(`Permissions on category "${spec.name}" will be replaced (${drift.replacements}).`)
+        }
+        if (!ctx.dryRun) {
+          if (existing.name !== spec.name) {
+            await bestEffort(existing.setName(spec.name, 'Guildmoot setup'), ctx.log, `rename category ${spec.name}`)
+          }
+          if (spec.staffOnly) {
+            await bestEffort(
+              existing.permissionOverwrites.set(desiredOverwrites!, 'Guildmoot setup'),
+              ctx.log,
+              `set staff permissions on category ${spec.name}`,
+            )
+          }
+        }
+        remember(ctx, 'category', spec.key, existing.id)
+        ctx.updated.push(`category:${spec.name}`)
+        return existing.id
       }
-      if (spec.staffOnly) {
-        await bestEffort(
-          existing.permissionOverwrites.set(
-            staffOverwrites({
-              everyoneId: guild.roles.everyone.id,
-              botId: botId(ctx),
-              staffRoleIds: await staffRoleIds(ctx),
-            }),
-            'Guildmoot setup',
-          ),
-          ctx.log,
-          `set staff permissions on category ${spec.name}`,
-        )
-      }
-      ctx.store.setManaged('category', spec.key, existing.id)
+      remember(ctx, 'category', spec.key, existing.id)
       ctx.reused.push(`category:${spec.name}`)
       return existing.id
     }
+  }
+
+  if (ctx.dryRun) {
+    const id = plannedId('category', spec.key)
+    remember(ctx, 'category', spec.key, id)
+    ctx.created.push(`category:${spec.name}`)
+    return id
   }
 
   const category = await guild.channels.create({
@@ -113,7 +137,7 @@ export async function ensureCategory(
       : undefined,
     reason: 'Guildmoot setup',
   })
-  ctx.store.setManaged('category', spec.key, category.id)
+  remember(ctx, 'category', spec.key, category.id)
   ctx.created.push(`category:${spec.name}`)
   return category.id
 }
@@ -144,8 +168,12 @@ export async function ensureChannel(
   const community = guild.features.includes('COMMUNITY')
   const wantedType = (spec.type === 'forum' || spec.type === 'announcement') && !community ? 'text' : spec.type
   const envId = ctx.config.channelOverrides[spec.key]
-  const storedId = ctx.store.managed('channel', spec.key)
-  let existing = envId ? await fetchChannel(guild, envId) : storedId ? await fetchChannel(guild, storedId) : null
+  const storedId = managed(ctx, 'channel', spec.key)
+  let existing = envId
+    ? await fetchChannel(guild, envId)
+    : storedId && !isPlannedId(storedId)
+      ? await fetchChannel(guild, storedId)
+      : null
 
   if (existing && !compatibleType(existing.type, spec.type)) {
     warnings.push(`Channel #${spec.name} exists but has type ${existing.type}; creating a compatible channel instead.`)
@@ -169,21 +197,39 @@ export async function ensureChannel(
   }
 
   if (existing) {
+    const desiredOverwrites = ctx.config.preserveLayout ? undefined : await channelOverwritesFor(ctx, guild, spec)
+    const drift = channelDrift({
+      live: existing as unknown as LiveChannelLike,
+      desired: { name: spec.name, topic: spec.topic, slowmodeSeconds: spec.slowmodeSeconds, forumTags: spec.forumTags },
+      categoryId,
+      skipName: Boolean(envId),
+      desiredOverwrites,
+    })
+    if (drift.drift) {
+      if (drift.overwrites?.drift) {
+        warnings.push(`Permissions on #${spec.name} will be replaced (${drift.replacements}).`)
+      }
+      if (ctx.dryRun) {
+        remember(ctx, 'channel', spec.key, existing.id)
+        ctx.updated.push(`channel:${spec.name}`)
+        return existing.id
+      }
+    }
     if (!ctx.config.preserveLayout && !envId && existing.name !== spec.name && 'setName' in existing) {
       await bestEffort(existing.setName(spec.name, 'Guildmoot setup'), ctx.log, `rename #${spec.name}`)
     }
-    if ('setParent' in existing) {
+    if (drift.fields.includes('category') && 'setParent' in existing) {
       await bestEffort(existing.setParent(categoryId, { lockPermissions: false }), ctx.log, `move #${spec.name}`)
     }
-    if (!ctx.config.preserveLayout && 'permissionOverwrites' in existing) {
+    if (!ctx.config.preserveLayout && drift.overwrites?.drift && 'permissionOverwrites' in existing) {
       await existing.permissionOverwrites
-        .set(await channelOverwritesFor(ctx, guild, spec), 'Guildmoot setup')
+        .set(desiredOverwrites!, 'Guildmoot setup')
         .catch((error: unknown) => warnings.push(`Could not update permissions on #${spec.name}: ${String(error)}`))
     }
-    if (spec.topic && isText(existing) && spec.type !== 'voice') {
+    if (spec.topic && drift.fields.includes('topic') && isText(existing) && spec.type !== 'voice') {
       await bestEffort(existing.setTopic(spec.topic, 'Guildmoot setup'), ctx.log, `set topic on #${spec.name}`)
     }
-    if (spec.slowmodeSeconds !== undefined && isText(existing)) {
+    if (spec.slowmodeSeconds !== undefined && drift.fields.includes('slowmode') && isText(existing)) {
       await bestEffort(
         existing.setRateLimitPerUser(spec.slowmodeSeconds, 'Guildmoot setup'),
         ctx.log,
@@ -222,13 +268,20 @@ export async function ensureChannel(
       warnings.push(`#${spec.name} is a text channel. Enable Community and recreate it as a forum to get tags.`)
     }
     await applyChannelIcon(ctx, existing, spec, warnings)
-    ctx.store.setManaged('channel', spec.key, existing.id)
-    ctx.reused.push(`channel:${spec.name}`)
+    remember(ctx, 'channel', spec.key, existing.id)
+    if (drift.drift) ctx.updated.push(`channel:${spec.name}`)
+    else ctx.reused.push(`channel:${spec.name}`)
     return existing.id
   }
 
   if (wantedType !== spec.type) {
     warnings.push(`Created #${spec.name} as text because the server is not a Community server.`)
+  }
+  if (ctx.dryRun) {
+    const id = plannedId('channel', spec.key)
+    remember(ctx, 'channel', spec.key, id)
+    ctx.created.push(`channel:${spec.name}`)
+    return id
   }
   const base = {
     name: spec.name,
@@ -261,14 +314,14 @@ export async function ensureChannel(
     }
   }
   await applyChannelIcon(ctx, channel, spec, warnings)
-  ctx.store.setManaged('channel', spec.key, channel.id)
+  remember(ctx, 'channel', spec.key, channel.id)
   ctx.created.push(`channel:${spec.name}`)
   return channel.id
 }
 
 export function channelNameMap(ctx: SetupContext): Map<string, string> {
   const map = new Map<string, string>()
-  for (const [key, id] of ctx.store.managedIds('channel')) {
+  for (const [key, id] of managedIds(ctx, 'channel')) {
     const spec = ctx.loaded.channels.get(key)
     if (spec) map.set(spec.name, id)
   }
@@ -276,8 +329,9 @@ export function channelNameMap(ctx: SetupContext): Map<string, string> {
 }
 
 export async function arrangeCategories(ctx: SetupContext, guild: Guild, warnings: string[]): Promise<void> {
+  if (ctx.dryRun) return
   for (const [index, spec] of ctx.loaded.preset.categories.entries()) {
-    const id = ctx.store.managed('category', spec.key)
+    const id = managed(ctx, 'category', spec.key)
     const category = id ? guild.channels.cache.get(id) : undefined
     if (category && category.type === ChannelType.GuildCategory) {
       const categoryChannel = category as CategoryChannel
@@ -285,15 +339,17 @@ export async function arrangeCategories(ctx: SetupContext, guild: Guild, warning
       await categoryChannel.setPosition(index, { reason: 'Guildmoot layout' }).catch((error: unknown) => {
         warnings.push(`Could not order category ${spec.name}: ${String(error)}`)
       })
+      ctx.updated.push(`category-order:${spec.name}`)
     }
   }
 }
 
 export async function arrangeChannels(ctx: SetupContext, guild: Guild, warnings: string[]): Promise<void> {
+  if (ctx.dryRun) return
   for (const category of ctx.loaded.preset.categories) {
     const specs = ctx.loaded.preset.channels.filter((channel) => channel.category === category.key)
     for (const [index, spec] of specs.entries()) {
-      const id = ctx.store.managed('channel', spec.key)
+      const id = managed(ctx, 'channel', spec.key)
       const channel = id ? guild.channels.cache.get(id) : undefined
       if (channel && 'setPosition' in channel) {
         const guildChannel = channel as GuildChannel
@@ -301,6 +357,7 @@ export async function arrangeChannels(ctx: SetupContext, guild: Guild, warnings:
         await guildChannel.setPosition(index, { reason: 'Guildmoot layout' }).catch((error: unknown) => {
           warnings.push(`Could not order #${spec.name}: ${String(error)}`)
         })
+        ctx.updated.push(`channel-order:${spec.name}`)
       }
     }
   }

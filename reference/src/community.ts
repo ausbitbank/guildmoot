@@ -6,7 +6,14 @@ import type { LoadedPreset } from './preset'
 import type { Stats, Store } from './store'
 import { nowIso } from './util/time'
 import type { CommunityContext } from './community/context'
-import { markHelpSolved as markSolved, nudgeHelpThreads as nudgeThreads } from './community/help'
+import {
+  claimHelpThread,
+  escalateHelpThreads,
+  hasHelperRole,
+  markHelpSolved as markSolved,
+  nudgeHelpThreads as nudgeThreads,
+  recordHelpFirstResponseFromMessage,
+} from './community/help'
 import { SUGGESTION_STATUSES } from './community/statuses'
 import {
   announceShipped as announceShippedSuggestion,
@@ -16,6 +23,7 @@ import {
   requestApproval as requestSuggestionApproval,
   resolveApproval as resolveSuggestionApproval,
   setSuggestionStatus as setStatus,
+  sweepStaleSuggestions,
   type SuggestionComment,
   type SuggestionDraft,
   type SuggestionView,
@@ -84,11 +92,37 @@ export class CommunityService {
     return nudgeThreads(this.ctx)
   }
 
-  setSuggestionStatus(thread: ThreadChannel, status: string, note?: string, guild?: Guild): Promise<void> {
-    return setStatus(this.ctx, thread, status, note, guild)
+  claimHelpThread(threadId: string, userId: string): Promise<string> {
+    return claimHelpThread(this.ctx, threadId, userId)
   }
 
-  createSuggestion(guild: Guild, authorId: string, draft: SuggestionDraft): Promise<{ threadId: string; url: string }> {
+  escalateHelpThreads(): Promise<number> {
+    return escalateHelpThreads(this.ctx)
+  }
+
+  hasHelperRole(roles: readonly string[]): boolean {
+    return hasHelperRole(this.ctx, roles)
+  }
+
+  noteHelpMessage(message: Parameters<typeof recordHelpFirstResponseFromMessage>[1]): Promise<boolean> {
+    return recordHelpFirstResponseFromMessage(this.ctx, message)
+  }
+
+  setSuggestionStatus(
+    thread: ThreadChannel,
+    status: string,
+    note?: string,
+    guild?: Guild,
+    actorId?: string,
+  ): Promise<void> {
+    return setStatus(this.ctx, thread, status, note, guild, actorId)
+  }
+
+  createSuggestion(
+    guild: Guild,
+    authorId: string,
+    draft: SuggestionDraft,
+  ): Promise<{ threadId: string; url: string; similar: { threadId: string; title: string; url: string }[] }> {
     return createSuggestionThread(this.ctx, guild, authorId, draft)
   }
 
@@ -96,8 +130,12 @@ export class CommunityService {
     return listSuggestionThreads(this.ctx, sinceIso, limit)
   }
 
-  commentSuggestion(threadId: string, comment: SuggestionComment): Promise<string> {
-    return commentOnSuggestion(this.ctx, threadId, comment)
+  commentSuggestion(threadId: string, comment: SuggestionComment, actorId?: string): Promise<string> {
+    return commentOnSuggestion(this.ctx, threadId, comment, actorId)
+  }
+
+  sweepStaleSuggestions(): Promise<number> {
+    return sweepStaleSuggestions(this.ctx)
   }
 
   requestApproval(
@@ -121,6 +159,6 @@ export class CommunityService {
   }
 
   stats(days = 7): Stats {
-    return this.ctx.store.stats(days)
+    return this.ctx.store.stats(days, this.ctx.config.suggestionStaleDays ?? 30)
   }
 }

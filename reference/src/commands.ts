@@ -6,6 +6,10 @@ export const baseCommandBuilders = [
     .setDescription('Reconcile the configured preset into this server')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   new SlashCommandBuilder()
+    .setName('doctor')
+    .setDescription('Audit the server against the configured preset')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+  new SlashCommandBuilder()
     .setName('status')
     .setDescription('Show bot health, preset, and moderation counts')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
@@ -28,6 +32,13 @@ export const baseCommandBuilders = [
     .setDescription('Ask the moderators to review a moderation action')
     .addStringOption((option) =>
       option.setName('reason').setDescription('What should be reviewed?').setRequired(true).setMaxLength(1000),
+    )
+    .addStringOption((option) =>
+      option
+        .setName('reference')
+        .setDescription('Optional warning number, message link, or action reference')
+        .setRequired(false)
+        .setMaxLength(200),
     ),
   new SlashCommandBuilder().setName('solved').setDescription('Mark this help thread solved'),
   new SlashCommandBuilder()
@@ -57,9 +68,8 @@ export const baseCommandBuilders = [
     .addStringOption((option) => option.setName('reason').setDescription('Why').setRequired(true).setMaxLength(1000)),
   new SlashCommandBuilder()
     .setName('warnings')
-    .setDescription('Show a member’s warning history')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
-    .addUserOption((option) => option.setName('member').setDescription('The member').setRequired(true)),
+    .setDescription('Show warning history (yours, or a member’s if staff)')
+    .addUserOption((option) => option.setName('member').setDescription('The member (default: you)').setRequired(false)),
   new SlashCommandBuilder()
     .setName('timeout')
     .setDescription('Time out a member')
@@ -138,6 +148,108 @@ export const baseCommandBuilders = [
         ),
     ),
   new SlashCommandBuilder().setName('stats').setDescription('Show this week’s community activity'),
+  new SlashCommandBuilder()
+    .setName('audit')
+    .setDescription('Browse the append-only staff audit trail')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers | PermissionFlagsBits.ManageGuild)
+    .addUserOption((option) => option.setName('member').setDescription('Filter to this member').setRequired(false))
+    .addStringOption((option) =>
+      option
+        .setName('action')
+        .setDescription('Filter to an exact action, e.g. warn')
+        .setRequired(false)
+        .setMaxLength(100),
+    )
+    .addIntegerOption((option) =>
+      option
+        .setName('days')
+        .setDescription('Look back this many days (default 7)')
+        .setRequired(false)
+        .setMinValue(1)
+        .setMaxValue(365),
+    )
+    .addIntegerOption((option) =>
+      option
+        .setName('limit')
+        .setDescription('Maximum entries (default 25)')
+        .setRequired(false)
+        .setMinValue(1)
+        .setMaxValue(100),
+    ),
+  new SlashCommandBuilder()
+    .setName('recap')
+    .setDescription('Post a community recap from local activity')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers | PermissionFlagsBits.ManageGuild)
+    .addIntegerOption((option) =>
+      option
+        .setName('days')
+        .setDescription('Window in days (default 7)')
+        .setRequired(false)
+        .setMinValue(1)
+        .setMaxValue(30),
+    ),
+  new SlashCommandBuilder()
+    .setName('event')
+    .setDescription('Manage local community events')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers | PermissionFlagsBits.ManageGuild)
+    .addSubcommand((subcommand) =>
+      subcommand
+        .setName('create')
+        .setDescription('Schedule an event')
+        .addStringOption((option) =>
+          option.setName('title').setDescription('Event title').setRequired(true).setMaxLength(200),
+        )
+        .addStringOption((option) =>
+          option
+            .setName('starts')
+            .setDescription('ISO start time, e.g. 2026-12-31T18:00:00Z')
+            .setRequired(true)
+            .setMaxLength(40),
+        )
+        .addIntegerOption((option) =>
+          option
+            .setName('duration')
+            .setDescription('Minutes (default 60)')
+            .setRequired(false)
+            .setMinValue(5)
+            .setMaxValue(1440),
+        )
+        .addStringOption((option) =>
+          option.setName('description').setDescription('Short description').setRequired(false).setMaxLength(1000),
+        )
+        .addStringOption((option) =>
+          option.setName('channel').setDescription('Channel key (default events)').setRequired(false).setMaxLength(50),
+        )
+        .addRoleOption((option) =>
+          option.setName('role').setDescription('Optional preset role to ping').setRequired(false),
+        ),
+    )
+    .addSubcommand((subcommand) => subcommand.setName('list').setDescription('List upcoming events'))
+    .addSubcommand((subcommand) =>
+      subcommand
+        .setName('cancel')
+        .setDescription('Cancel an event')
+        .addIntegerOption((option) =>
+          option.setName('id').setDescription('Event number').setRequired(true).setMinValue(1),
+        ),
+    ),
+  new SlashCommandBuilder()
+    .setName('invites')
+    .setDescription('Show invite attribution for recent joins')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers | PermissionFlagsBits.ManageGuild)
+    .addIntegerOption((option) =>
+      option
+        .setName('days')
+        .setDescription('Look back this many days (default 7)')
+        .setRequired(false)
+        .setMinValue(1)
+        .setMaxValue(90),
+    ),
+  new SlashCommandBuilder()
+    .setName('schedule')
+    .setDescription('Preview the configured community rhythm')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addSubcommand((subcommand) => subcommand.setName('preview').setDescription('Show next due posts without posting')),
   new SlashCommandBuilder().setName('about').setDescription('About Guildmoot and this server’s preset'),
 ]
 
@@ -174,7 +286,17 @@ function lookupCommand() {
 }
 
 function faqCommand() {
-  return new SlashCommandBuilder().setName('faq').setDescription('Browse short answers to common questions')
+  return new SlashCommandBuilder()
+    .setName('faq')
+    .setDescription('Browse short answers to common questions')
+    .addStringOption((option) =>
+      option
+        .setName('search')
+        .setDescription('Search the FAQ (optional)')
+        .setRequired(false)
+        .setAutocomplete(true)
+        .setMaxLength(100),
+    )
 }
 
 function suggestCommand() {

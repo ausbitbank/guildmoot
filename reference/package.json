@@ -12,6 +12,7 @@
     "start": "bun src/index.ts",
     "dev": "bun --watch src/index.ts",
     "setup": "bun src/cli/setup.ts",
+    "map": "bun src/cli/map.ts",
     "doctor": "bun src/cli/setup.ts --check",
     "backup": "bun src/cli/backup.ts",
     "typecheck": "tsc --noEmit",

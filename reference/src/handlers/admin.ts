@@ -1,5 +1,6 @@
 import { EmbedBuilder, MessageFlags, type ChatInputCommandInteraction } from 'discord.js'
 import type { AnnouncementKind } from '../announce'
+import { auditGuild } from '../doctor'
 import { parseSourcesHealth } from '../sources-client'
 import { truncate } from '../util/text'
 import { absoluteUrl, describeSourcesResult, requireGuild, respond, type AppContext } from './shared'
@@ -10,19 +11,46 @@ export async function handleSetup(interaction: ChatInputCommandInteraction, ctx:
   await interaction.deferReply({ flags: MessageFlags.Ephemeral })
   const result = await ctx.setup.setupGuild(guild)
   const embed = new EmbedBuilder()
-    .setTitle('Setup complete')
+    .setTitle(result.failed.length > 0 ? 'Setup finished with errors' : 'Setup complete')
     .setDescription(
       [
         `Created: ${result.created.length}`,
+        `Updated: ${result.updated.length}`,
         `Reused: ${result.reused.length}`,
+        `Failed: ${result.failed.length}`,
         `Warnings: ${result.warnings.length}`,
         `AutoMod: ${result.autoModRules.length}`,
       ].join(' · '),
     )
-    .setColor(result.warnings.length > 0 ? 0xd29922 : 0x2ea44f)
+    .setColor(result.failed.length > 0 ? 0xf85149 : result.warnings.length > 0 ? 0xd29922 : 0x2ea44f)
+  if (result.failed.length > 0) {
+    embed.addFields({
+      name: 'Failed',
+      value: truncate(result.failed.map((item) => `${item.entity}: ${item.error}`).join('\n'), 1024),
+    })
+  }
   if (result.warnings.length > 0) {
     embed.addFields({ name: 'Warnings', value: truncate(result.warnings.join('\n'), 1024) })
   }
+  await interaction.editReply({ embeds: [embed] })
+}
+
+export async function handleDoctor(interaction: ChatInputCommandInteraction, ctx: AppContext): Promise<void> {
+  const guild = requireGuild(interaction)
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral })
+  const checks = await auditGuild(guild, ctx.loaded, ctx.config, ctx.store)
+  const failed = checks.filter((check) => check.status === 'fail')
+  const warnings = checks.filter((check) => check.status === 'warn')
+  const lines = checks.map((check) => {
+    const label = check.status === 'pass' ? 'PASS' : check.status === 'warn' ? 'WARN' : 'FAIL'
+    const fix = check.fix ? `\n  fix: ${check.fix}` : ''
+    return `${label} **${check.name}** — ${check.detail}${fix}`
+  })
+  const embed = new EmbedBuilder()
+    .setTitle('Server doctor')
+    .setDescription(truncate(lines.join('\n'), 4000))
+    .setFooter({ text: `${checks.length} checks · ${failed.length} failed · ${warnings.length} warnings` })
+    .setColor(failed.length > 0 ? 0xf85149 : warnings.length > 0 ? 0xd29922 : 0x2ea44f)
   await interaction.editReply({ embeds: [embed] })
 }
 
@@ -70,7 +98,7 @@ export async function handleRoles(interaction: ChatInputCommandInteraction, ctx:
   const guild = requireGuild(interaction)
   await interaction.deferReply({ flags: MessageFlags.Ephemeral })
   const warnings: string[] = []
-  const ids = await ctx.setup.postRoleMenus(guild, warnings)
+  const ids = await ctx.setup.postRoleMenus(guild, warnings, true)
   await interaction.editReply({
     content: `Reposted ${Object.keys(ids).length} role menu(s).${warnings.length ? `\n${warnings.join('\n')}` : ''}`,
   })

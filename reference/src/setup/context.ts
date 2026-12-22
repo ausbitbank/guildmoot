@@ -9,6 +9,11 @@ import type { Store } from '../store'
  * reconciler receives this context plus the guild and the warning sink, so a
  * single concern can be exercised without constructing every other one.
  */
+export interface SetupFailure {
+  entity: string
+  error: string
+}
+
 export interface SetupContext {
   client: Client
   config: Config
@@ -16,6 +21,10 @@ export interface SetupContext {
   store: Store
   log: Logger
   canMentionEveryone: boolean
+  dryRun: boolean
+  planned: Map<string, string>
   created: string[]
   reused: string[]
+  updated: string[]
+  failed: SetupFailure[]
 }

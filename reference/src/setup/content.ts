@@ -4,6 +4,7 @@ import { linkChannels, placeholdersIn, titleFromMarkdown, truncate } from '../ut
 import { channelNameMap } from './channels'
 import type { SetupContext } from './context'
 import { fetchChannel, isForum, isText } from './discord'
+import { errorMessage, isPlannedId, managed, plannedId, remember } from './state'
 
 async function starterContent(
   ctx: SetupContext,
@@ -23,28 +24,85 @@ async function starterContent(
   }
 
   const storeKey = `${spec.key}:${copyKey}`
-  const existingId = ctx.store.managed('starter', storeKey)
+  const existingId = managed(ctx, 'starter', storeKey)
+  const entity = `starter:${storeKey}`
+  const channelIsPlanned = isPlannedId(channel.id)
 
   if (isText(channel)) {
-    const existing = existingId ? await channel.messages.fetch(existingId).catch(() => null) : null
+    if (ctx.dryRun && channelIsPlanned) {
+      remember(ctx, 'starter', storeKey, plannedId('starter', storeKey))
+      ctx.created.push(entity)
+      return
+    }
+    const fetchExisting = async () => {
+      if (!existingId || isPlannedId(existingId)) return null
+      if (!channel.messages || typeof channel.messages.fetch !== 'function') return null
+      return channel.messages.fetch(existingId).catch(() => null)
+    }
+    const existing = await fetchExisting()
+    if (ctx.dryRun) {
+      if (existing && existing.content === body) {
+        remember(ctx, 'starter', storeKey, existing.id)
+        ctx.reused.push(entity)
+      } else if (existing) {
+        remember(ctx, 'starter', storeKey, existing.id)
+        ctx.updated.push(entity)
+      } else if (existingId && !isPlannedId(existingId) && !channel.messages) {
+        ctx.reused.push(entity)
+      } else {
+        remember(ctx, 'starter', storeKey, plannedId('starter', storeKey))
+        ctx.created.push(entity)
+      }
+      return
+    }
     if (existing) {
-      await existing.edit({ content: body }).catch(() => null)
-      await existing.pin().catch(() => warnings.push(`Could not pin #${spec.name}; grant Pin Messages.`))
-      ctx.store.setManaged('starter', storeKey, existing.id)
+      if (existing.content !== body) {
+        await existing.edit({ content: body })
+        ctx.updated.push(entity)
+      } else {
+        ctx.reused.push(entity)
+      }
+      remember(ctx, 'starter', storeKey, existing.id)
       return
     }
     const message = await channel.send({ content: body, allowedMentions: { parse: [] } })
     await message.pin().catch(() => warnings.push(`Could not pin #${spec.name}; grant Pin Messages.`))
-    ctx.store.setManaged('starter', storeKey, message.id)
+    remember(ctx, 'starter', storeKey, message.id)
+    ctx.created.push(entity)
     return
   }
 
   if (isForum(channel)) {
-    const existing = existingId ? await channel.threads.fetch(existingId).catch(() => null) : null
+    if (ctx.dryRun && channelIsPlanned) {
+      remember(ctx, 'starter', storeKey, plannedId('starter', storeKey))
+      ctx.created.push(entity)
+      return
+    }
+    const fetchExistingThread = async () => {
+      if (!existingId || isPlannedId(existingId)) return null
+      if (!channel.threads || typeof channel.threads.fetch !== 'function') return null
+      return channel.threads.fetch(existingId).catch(() => null)
+    }
+    const existing = await fetchExistingThread()
     if (existing) {
+      if (ctx.dryRun) {
+        remember(ctx, 'starter', storeKey, existing.id)
+        ctx.reused.push(entity)
+        return
+      }
       const starter = await existing.fetchStarterMessage().catch(() => null)
-      if (starter) await starter.edit({ content: body }).catch(() => null)
-      ctx.store.setManaged('starter', storeKey, existing.id)
+      if (starter && starter.content !== body) {
+        await starter.edit({ content: body }).catch(() => null)
+        ctx.updated.push(entity)
+      } else {
+        ctx.reused.push(entity)
+      }
+      remember(ctx, 'starter', storeKey, existing.id)
+      return
+    }
+    if (ctx.dryRun) {
+      remember(ctx, 'starter', storeKey, plannedId('starter', storeKey))
+      ctx.created.push(entity)
       return
     }
     const thread = await channel.threads.create({
@@ -52,7 +110,8 @@ async function starterContent(
       message: { content: body },
       reason: 'Guildmoot starter content',
     })
-    ctx.store.setManaged('starter', storeKey, thread.id)
+    remember(ctx, 'starter', storeKey, thread.id)
+    ctx.created.push(entity)
     return
   }
 
@@ -63,12 +122,24 @@ export async function postStarterContent(ctx: SetupContext, guild: Guild, warnin
   if (ctx.config.preserveLayout) return
   for (const spec of ctx.loaded.preset.channels) {
     if (!spec.starters?.length) continue
-    const channelId = ctx.store.managed('channel', spec.key)
+    const channelId = managed(ctx, 'channel', spec.key)
     if (!channelId) continue
-    const channel = await fetchChannel(guild, channelId)
+    let channel: GuildBasedChannel | null = null
+    try {
+      channel = await fetchChannel(guild, channelId)
+    } catch (error) {
+      for (const copyKey of spec.starters) {
+        ctx.failed.push({ entity: `starter:${spec.key}:${copyKey}`, error: errorMessage(error) })
+      }
+      continue
+    }
     if (!channel) continue
     for (const copyKey of spec.starters) {
-      await starterContent(ctx, channel, spec, copyKey, warnings)
+      try {
+        await starterContent(ctx, channel, spec, copyKey, warnings)
+      } catch (error) {
+        ctx.failed.push({ entity: `starter:${spec.key}:${copyKey}`, error: errorMessage(error) })
+      }
     }
   }
 }

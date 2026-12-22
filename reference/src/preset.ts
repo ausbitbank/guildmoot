@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { CategorySpec, ChannelSpec, Preset, ReferenceDataset, ReferenceEntry, RoleSpec } from './types'
+// @ts-ignore - the shared validator is plain ESM JavaScript at the repository root.
+import { validatePreset as validatePresetPolicy } from '../../scripts/lib/validate.mjs'
 
 export class PresetError extends Error {
   readonly problems: string[]
@@ -36,6 +38,9 @@ export function loadPreset(presetPath: string): LoadedPreset {
   } catch (error) {
     throw new PresetError([`invalid JSON: ${error instanceof Error ? error.message : String(error)}`])
   }
+
+  const policy = validatePresetPolicy(preset) as { errors: string[]; warnings: string[] }
+  if (policy.errors.length > 0) throw new PresetError(policy.errors)
 
   const problems: string[] = []
   const dir = dirname(path)

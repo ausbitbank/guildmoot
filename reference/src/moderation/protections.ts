@@ -1,4 +1,7 @@
 import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ChannelType,
   EmbedBuilder,
   MessageType,
@@ -10,6 +13,7 @@ import {
 } from 'discord.js'
 import { isoSinceMinutes } from '../util/time'
 import { truncate } from '../util/text'
+import { attributeJoin } from './invites'
 import { channelByKey, isWritable, logAction, type ModerationContext } from './modlog'
 
 export function isBotPinMessage(message: { type: MessageType; author: { id: string } }, botId?: string): boolean {
@@ -105,8 +109,9 @@ export async function onJoin(ctx: ModerationContext, member: GuildMember): Promi
       ctx.log.warn(`Could not post the public welcome: ${String(error)}`)
     })
   }
+  const attribution = await attributeJoin(member.guild).catch(() => undefined)
+  ctx.store.addJoin(member.id, undefined, attribution)
   if (!ctx.config.joinAlertsEnabled) return
-  ctx.store.addJoin(member.id)
   const since = isoSinceMinutes(ctx.config.joinBurstWindowSeconds / 60)
   const count = ctx.store.joinsSince(since)
   if (count < ctx.config.joinBurstThreshold) return
@@ -130,7 +135,24 @@ export async function onAutoMod(ctx: ModerationContext, execution: AutoModeratio
   const guild = execution.guild
   const rule = execution.autoModerationRule?.name ?? 'AutoMod'
   const action = execution.action.type
-  await logAction(
+  const eventId = ctx.store.recordAutomodEvent({
+    ruleName: rule,
+    actionType: String(action),
+    channelId: execution.channelId ?? null,
+    memberId: execution.userId ?? null,
+    matchedKeyword: execution.matchedKeyword ?? null,
+  })
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`gw:automod:false-positive:${eventId}`)
+      .setLabel('False positive')
+      .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId(`gw:automod:good-catch:${eventId}`)
+      .setLabel('Good catch')
+      .setStyle(ButtonStyle.Success),
+  )
+  const messageId = await logAction(
     ctx,
     guild,
     new EmbedBuilder()
@@ -144,5 +166,13 @@ export async function onAutoMod(ctx: ModerationContext, execution: AutoModeratio
           : []),
       )
       .setColor(0xd29922),
+    {
+      actorId: 'system',
+      action: 'automod.action',
+      targetId: execution.userId ?? null,
+      detail: { eventId, rule, actionType: String(action) },
+      components: [row],
+    },
   )
+  if (messageId) ctx.store.setAutomodMessage(eventId, messageId)
 }
