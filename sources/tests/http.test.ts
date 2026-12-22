@@ -66,8 +66,9 @@ function post(body: unknown, headers: Record<string, string> = {}) {
 
 describe('webhook API', () => {
   test('reports health without the queue needing the bot', async () => {
-    const response = await fetch(`${base}/health`)
+    const response = await fetch(`${base}/health`, { headers: { 'x-request-id': 'trace-1' } })
     expect(response.status).toBe(200)
+    expect(response.headers.get('x-request-id')).toBe('trace-1')
     const body = (await response.json()) as Record<string, unknown>
     expect(body.ok).toBe(true)
     expect(body.sources).toBe(1)

@@ -12,6 +12,10 @@ export interface BaseSource {
   baseline?: boolean
   /** Post the URL bare so Discord builds its own playable link preview. */
   native?: boolean
+  /** Per-source poll cadence in seconds (30-86400). Defaults to pollSeconds. */
+  pollSeconds?: number
+  /** Drop queued items this many seconds after creation. Defaults to no TTL. */
+  ttlSeconds?: number
 }
 
 export interface RssSource extends BaseSource {
@@ -34,6 +38,8 @@ export interface GithubSource extends BaseSource {
   ignoredActors?: string[]
   /** Group a poll's commits into one post per branch. Defaults to true. */
   groupCommits?: boolean
+  /** Share object dedupe with other GitHub sources using the same group name. */
+  dedupeGroup?: string
 }
 
 export interface XSource extends BaseSource {
@@ -59,6 +65,10 @@ export interface GithubWebhookSource extends BaseSource {
   secretEnv: string
   repo?: string
   events?: ('release' | 'commit' | 'pull' | 'issue')[]
+  /** Logins to skip in addition to GitHub's own `[bot]` accounts. */
+  ignoredActors?: string[]
+  /** Share object dedupe with other GitHub sources using the same group name. */
+  dedupeGroup?: string
 }
 
 export type HivePostType = 'devlog' | 'tour' | 'release' | 'post'
@@ -79,6 +89,8 @@ export interface GithubCiSource extends BaseSource {
   repo: string
   branch?: string
   tokenEnv?: string
+  /** Notify once when a workflow succeeds after a failure. Defaults to false. */
+  notifyRecovery?: boolean
 }
 
 export type Source =
@@ -117,6 +129,8 @@ export interface DigestConfig {
   timezone?: string
   /** Pull-request authors to omit from the digest, in addition to `[bot]`. */
   ignoredActors?: string[]
+  /** How far back a missed slot may still run. Defaults to 60 minutes. */
+  catchUpMinutes?: number
 }
 
 export interface AlertConfig {
@@ -169,6 +183,8 @@ export interface Announcement {
   roleKey?: string
   native?: boolean
   publishedAt?: string
+  /** Canonical cross-source object key used with a source's dedupeGroup. */
+  dedupeKey?: string
 }
 
 export interface QueuedItem extends Announcement {

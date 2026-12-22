@@ -1,7 +1,7 @@
 import type { Queue } from './queue'
 import type { Store } from './store'
-import type { DigestConfig, DigestSection } from './types'
-import { cronMatches, minuteKey, parseCron, type ParsedCron } from './schedule'
+import type { AlertConfig, DigestConfig, DigestSection } from './types'
+import { cronMatches, localSlotKey, parseCron, type ParsedCron } from './schedule'
 import { firstLine, truncate } from './format'
 import { USER_AGENT } from './http-json'
 
@@ -12,6 +12,44 @@ export interface PullRequestSummary {
   author: string
   labels: string[]
   mergedAt?: string
+}
+
+export interface DigestStatus {
+  id: string
+  catchUpMinutes: number
+  lastAttemptAt?: string
+  lastSuccessAt?: string
+  lastError?: string
+  lastErrorAt?: string
+  consecutiveFailures: number
+  lastSlot?: string
+  lastSlotAt?: string
+  lastAt?: string
+}
+
+export function digestStatusFor(digests: DigestConfig[], store: Store): Record<string, DigestStatus> {
+  const status: Record<string, DigestStatus> = {}
+  for (const digest of digests) {
+    const prefix = `digest.${digest.id}.`
+    const consecutive = Number(store.get(prefix + 'consecutiveFailures') ?? '0')
+    status[digest.id] = {
+      id: digest.id,
+      catchUpMinutes: digest.catchUpMinutes ?? 60,
+      lastAttemptAt: store.get(prefix + 'lastAttemptAt'),
+      lastSuccessAt: store.get(prefix + 'lastSuccessAt'),
+      lastError: store.get(prefix + 'lastError'),
+      lastErrorAt: store.get(prefix + 'lastErrorAt'),
+      consecutiveFailures: Number.isFinite(consecutive) ? consecutive : 0,
+      lastSlot: store.get(prefix + 'lastSlot'),
+      lastSlotAt: store.get(prefix + 'lastSlotAt'),
+      lastAt: store.get(prefix + 'lastAt'),
+    }
+  }
+  return status
+}
+
+function intervalSlotKey(digest: DigestConfig, index: number): string {
+  return `interval:${digest.id}:${digest.intervalHours}h:${index}`
 }
 
 export interface CommunityPulse {
@@ -144,6 +182,7 @@ export class DigestService {
       botUrl?: string
       botToken?: string
       githubToken?: string
+      alerts?: AlertConfig
       fetchImpl?: typeof fetch
     } = {},
   ) {}
@@ -259,31 +298,91 @@ export class DigestService {
     return { summary, count: items.length, since }
   }
 
+  private key(digest: DigestConfig, field: string): string {
+    return `digest.${digest.id}.${field}`
+  }
+
+  private recordSuccess(digest: DigestConfig, attemptAt: Date, lastAt: Date, slotKey?: string, slotAt?: Date): void {
+    this.store.set(this.key(digest, 'lastSuccessAt'), attemptAt.toISOString())
+    this.store.set(this.key(digest, 'lastAt'), lastAt.toISOString())
+    this.store.set(this.key(digest, 'consecutiveFailures'), '0')
+    this.store.delete(this.key(digest, 'lastError'))
+    if (slotKey) this.store.set(this.key(digest, 'lastSlot'), slotKey)
+    if (slotAt) this.store.set(this.key(digest, 'lastSlotAt'), slotAt.toISOString())
+    const anyFailing = this.digests.some(
+      (entry) => Number(this.store.get(this.key(entry, 'consecutiveFailures')) ?? '0') > 0,
+    )
+    if (!anyFailing) this.store.set('alerts.failures.digest', '0')
+  }
+
+  private recordFailure(digest: DigestConfig, attemptAt: Date, message: string): void {
+    const consecutive = Number(this.store.get(this.key(digest, 'consecutiveFailures')) ?? '0') + 1
+    this.store.set(this.key(digest, 'consecutiveFailures'), String(consecutive))
+    this.store.set(this.key(digest, 'lastError'), message.slice(0, 500))
+    this.store.set(this.key(digest, 'lastErrorAt'), attemptAt.toISOString())
+    this.store.set('alerts.failures.digest', String(consecutive))
+
+    const alerts = this.options.alerts
+    if (!alerts?.channelKey) return
+    if (consecutive < (alerts.afterFailures ?? 3)) return
+    const last = this.store.get('alerts.lastAt.digest')
+    const cooldownMs = (alerts.cooldownSeconds ?? 3600) * 1000
+    if (last && attemptAt.getTime() - Date.parse(last) < cooldownMs) return
+    this.store.set('alerts.lastAt.digest', attemptAt.toISOString())
+    this.queue.enqueue(
+      {
+        source: 'ops',
+        externalId: `ops:alert:digest:${digest.id}:${attemptAt.toISOString()}`,
+        title: 'Sources are failing (digest)',
+        summary: `${consecutive} consecutive digest failure(s) for ${digest.id}. Last error: ${message.slice(0, 300)}`,
+        channelKey: alerts.channelKey,
+        kind: 'announcement',
+      },
+      attemptAt,
+    )
+  }
+
   async post(
     digest: DigestConfig,
-    options: { days?: number; now?: Date } = {},
+    options: { days?: number; now?: Date; slotKey?: string; slotAt?: Date; attemptAt?: Date } = {},
   ): Promise<{ posted: boolean; count: number; summary: string; since: Date }> {
     const now = options.now ?? new Date()
-    const { summary, count, since } = await this.render(digest, options)
-    // A pulse makes the summary non-empty even when nothing shipped. Posting an
-    // empty digest is noise, and on a fresh install it happens on the first tick.
-    if (count === 0 || !summary.trim()) {
-      this.store.set(`digest.${digest.id}.lastAt`, now.toISOString())
-      return { posted: false, count, summary, since }
+    const attemptAt = options.attemptAt ?? options.now ?? new Date()
+    this.store.set(this.key(digest, 'lastAttemptAt'), attemptAt.toISOString())
+    if (!digest.cron && options.slotKey && options.slotAt && !this.store.get(this.key(digest, 'anchorAt'))) {
+      this.store.set(this.key(digest, 'anchorAt'), options.slotAt.toISOString())
     }
-    const result = this.queue.enqueue(
-      {
-        source: 'digest',
-        externalId: digestExternalId(digest, since),
-        title: digest.title,
-        summary,
-        channelKey: digest.channelKey,
-        kind: digest.kind ?? 'digest',
-      },
-      now,
-    )
-    if (result.queued) this.store.set(`digest.${digest.id}.lastAt`, now.toISOString())
-    return { posted: result.queued, count, summary, since }
+    const manualInterval = !digest.cron && !options.slotKey
+    try {
+      const { summary, count, since } = await this.render(digest, { ...options, now })
+      const slotKey = options.slotKey ?? (manualInterval ? intervalSlotKey(digest, 0) : undefined)
+      const slotAt = manualInterval ? now : (options.slotAt ?? options.now)
+      if (manualInterval) this.store.set(this.key(digest, 'anchorAt'), now.toISOString())
+
+      // A pulse makes the summary non-empty even when nothing shipped. Posting an
+      // empty digest is noise, and on a fresh install it happens on the first tick.
+      if (count === 0 || !summary.trim()) {
+        this.recordSuccess(digest, attemptAt, now, slotKey, slotAt)
+        return { posted: false, count, summary, since }
+      }
+      const result = this.queue.enqueue(
+        {
+          source: 'digest',
+          externalId: digestExternalId(digest, since),
+          title: digest.title,
+          summary,
+          channelKey: digest.channelKey,
+          kind: digest.kind ?? 'digest',
+        },
+        now,
+      )
+      this.recordSuccess(digest, attemptAt, now, slotKey, slotAt)
+      return { posted: result.queued, count, summary, since }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      this.recordFailure(digest, attemptAt, message)
+      throw error
+    }
   }
 
   private readonly cronCache = new Map<string, ParsedCron>()
@@ -298,20 +397,74 @@ export class DigestService {
     return parsed
   }
 
+  private dueSlot(digest: DigestConfig, now: Date): { slotKey: string; slotAt: Date } | null {
+    const catchUpMinutes = Math.max(0, digest.catchUpMinutes ?? 60)
+    if (digest.cron) {
+      const timezone = digest.timezone ?? 'UTC'
+      const parsed = this.cron(digest)
+      const nowMinuteMs = Math.floor(now.getTime() / 60_000) * 60_000
+      const matches = (at: Date) => cronMatches(at, parsed, timezone)
+      let slotAt: Date | undefined
+      if (catchUpMinutes === 0) {
+        if (matches(now)) slotAt = new Date(nowMinuteMs)
+      } else {
+        for (let offset = 0; offset <= catchUpMinutes; offset += 1) {
+          const candidate = new Date(nowMinuteMs - offset * 60_000)
+          if (matches(candidate)) {
+            slotAt = candidate
+            break
+          }
+        }
+      }
+      if (!slotAt) return null
+      const slotKey = `cron:${digest.id}:${timezone}:${localSlotKey(slotAt, timezone)}`
+      if (this.store.get(this.key(digest, 'lastSlot')) === slotKey) return null
+      return { slotKey, slotAt }
+    }
+
+    const intervalMs = digest.intervalHours * 3_600_000
+    let anchorRaw = this.store.get(this.key(digest, 'anchorAt'))
+    if (!anchorRaw) {
+      const previous =
+        this.store.get(this.key(digest, 'lastSuccessAt')) ??
+        this.store.get(this.key(digest, 'lastAt')) ??
+        this.store.get(this.key(digest, 'lastAttemptAt'))
+      if (previous && Number.isFinite(Date.parse(previous))) {
+        anchorRaw = new Date(Date.parse(previous)).toISOString()
+        this.store.set(this.key(digest, 'anchorAt'), anchorRaw)
+      }
+    }
+    if (!anchorRaw) {
+      return { slotKey: intervalSlotKey(digest, 0), slotAt: now }
+    }
+    const anchorMs = Date.parse(anchorRaw)
+    if (!Number.isFinite(anchorMs) || now.getTime() < anchorMs) return null
+    const index = Math.floor((now.getTime() - anchorMs) / intervalMs)
+    const slotAt = new Date(anchorMs + index * intervalMs)
+    const slotKey = intervalSlotKey(digest, index)
+    const lastSlot = this.store.get(this.key(digest, 'lastSlot'))
+    if (lastSlot === slotKey) return null
+    const lastAt = this.store.get(this.key(digest, 'lastAt'))
+    if (!lastSlot && lastAt && Date.parse(lastAt) >= slotAt.getTime()) return null
+    // Ticks are minute-based, so allow at least one minute of jitter even when
+    // catch-up is disabled. Longer downtime is bounded by catchUpMinutes.
+    const graceMs = Math.max(catchUpMinutes * 60_000, 60_000)
+    if (now.getTime() - slotAt.getTime() > graceMs) return null
+    return { slotKey, slotAt }
+  }
+
   async runDue(now = new Date()): Promise<number> {
     let queued = 0
     for (const digest of this.digests) {
-      const last = this.store.get(`digest.${digest.id}.lastAt`)
-      if (digest.cron) {
-        if (!cronMatches(now, this.cron(digest), digest.timezone)) continue
-        // The scheduler ticks every minute; never fire twice in the same one.
-        if (last && minuteKey(new Date(last)) === minuteKey(now)) continue
-      } else if (last && now.getTime() - Date.parse(last) < digest.intervalHours * 3_600_000) {
-        continue
-      }
-
+      const slot = this.dueSlot(digest, now)
+      if (!slot) continue
       try {
-        const result = await this.post(digest, { now })
+        const result = await this.post(digest, {
+          now: slot.slotAt,
+          attemptAt: now,
+          slotKey: slot.slotKey,
+          slotAt: slot.slotAt,
+        })
         if (result.posted) {
           queued += 1
           this.log.info(`Digest ${digest.id}: queued ${result.count} item(s)`)
@@ -325,5 +478,9 @@ export class DigestService {
       }
     }
     return queued
+  }
+
+  status(): Record<string, DigestStatus> {
+    return digestStatusFor(this.digests, this.store)
   }
 }

@@ -1,7 +1,7 @@
 import { loadSourcesConfig } from './config'
 import { DigestService } from './digest'
 import { startHttp } from './http'
-import { isLogLevel, Logger } from './logger'
+import { isLogFormat, isLogLevel, Logger } from './logger'
 import { Queue } from './queue'
 import { SourcesRuntime } from './runtime'
 import { Store } from './store'
@@ -10,13 +10,15 @@ async function main(): Promise<void> {
   const startedAt = Date.now()
   const config = loadSourcesConfig(process.env.SOURCES_CONFIG ?? './sources.json')
   const level = process.env.LOG_LEVEL ?? 'info'
-  const log = new Logger(isLogLevel(level) ? level : 'info')
+  const format = process.env.LOG_FORMAT ?? 'text'
+  const log = new Logger(isLogLevel(level) ? level : 'info', isLogFormat(format) ? format : 'text')
   const store = Store.open(process.env.SOURCES_DATABASE ?? config.databasePath)
   const queue = new Queue(store, config.minGapSeconds, config.maxAttempts)
   const digests = new DigestService(config.digests, store, queue, log, {
     botUrl: config.bot.url,
     botToken: config.bot.token,
     githubToken: process.env.GITHUB_TOKEN,
+    alerts: config.alerts,
   })
   const runtime = new SourcesRuntime(config, store, queue, digests, log)
 

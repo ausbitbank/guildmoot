@@ -73,7 +73,7 @@ Discord for you.
 | `http.enabled` | Webhook and health server |
 | `http.host` / `http.port` | Bind address, default `127.0.0.1:8791` |
 | `databasePath` | SQLite queue, default `./data/sources.sqlite` |
-| `pollSeconds` | Feed/GitHub poll interval, 30–86400 |
+| `pollSeconds` | Default feed/GitHub poll interval, 30–86400 |
 | `drainSeconds` | Queue delivery interval, 5–300 |
 | `minGapSeconds` | Minimum gap between posts in one channel |
 | `maxPerRun` | Maximum deliveries per drain |
@@ -81,9 +81,17 @@ Discord for you.
 | `baselineOnFirstRun` | Skip existing feed items on the first poll (default true) |
 | `sources` | Array of sources |
 | `digests` | Optional scheduled summaries of recently sent items |
+| `alerts` | Optional failure alert channel, thresholds, and cooldown |
+| `http.adminToken` | Bearer token for control endpoints (or `ADMIN_TOKEN`) |
+
+Every source also accepts optional `pollSeconds` (30–86400, overriding the
+global cadence) and `ttlSeconds` (1–31536000, dropping queued items after that
+age; default off). Due times and poll status are persisted per source, and a
+manual `/sync` bypasses the due timer.
 
 Environment overrides: `GUILDMOOT_URL`, `ANNOUNCE_TOKEN`, `GITHUB_TOKEN`,
-`SOURCES_CONFIG`, `SOURCES_DATABASE`, `LOG_LEVEL`.
+`SOURCES_CONFIG`, `SOURCES_DATABASE`, `LOG_LEVEL`, `LOG_FORMAT` (`text` or `json`;
+JSON lines redact secret fields and include `x-request-id` on HTTP responses).
 
 ## Source types
 
@@ -149,6 +157,11 @@ feeds, podcasts, Substack, Ghost, and most CMS feeds.
   `GITHUB_TOKEN` for normal use.
 - The first poll baselines existing items. Change `baselineOnFirstRun` or use
   `bun run backfill` to post the current items.
+- `dedupeGroup` (shared with a GitHub webhook source) enables opt-in
+  cross-source object dedupe. Releases, issues, and pull requests use stable
+  `release:repo:id`, `issue:repo:number`, and `pull:repo:number` keys within the
+  group; duplicates are ignored and logged. Without `dedupeGroup` behavior is
+  unchanged.
 
 ### GitHub webhook
 
@@ -167,7 +180,12 @@ feeds, podcasts, Substack, Ghost, and most CMS feeds.
 
 - Verifies `X-Hub-Signature-256` over the raw body before parsing.
 - Deduplicates by `X-GitHub-Delivery`, so a retry is not a second post.
-- Bot senders are ignored. Unknown events return 204.
+- When `repo` is set, payloads whose `repository.full_name` does not match it
+  (case-insensitively) are ignored with 204 and counted in `/health`.
+- Bot senders are ignored. `ignoredActors` adds logins to skip, matched
+  case-insensitively. Unknown events return 204.
+- `dedupeGroup` shares canonical object dedupe with polling GitHub sources in
+  the same group.
 - Use it instead of, or alongside, polling.
 
 ### GitHub Actions (CI)
@@ -186,6 +204,10 @@ feeds, podcasts, Substack, Ghost, and most CMS feeds.
 - Alerts on completed runs with `failure`, `timed_out`, `action_required`, or
   `startup_failure`.
 - Dedupes by run ID. The first poll baselines existing failures.
+- Set `notifyRecovery: true` to queue one recovery notice after a notified
+  failure is followed by a success for the same workflow and branch. The
+  pending failure is persisted in SQLite and cleared after the notice. The
+  default is off, and baseline polls do not seed recovery state.
 - Needs a read token (`GITHUB_TOKEN`) for private repositories.
 
 ### Hive
@@ -321,6 +343,11 @@ A digest groups recent activity into one post. There are two modes.
 ```
 
 - The first run is immediate; later runs wait `intervalHours`.
+- `catchUpMinutes` (default `60`, `0` disables) runs the latest missed cron or
+  interval slot once after a restart or outage. The last slot key, last
+  attempt, last success, failure streak, and error are durable in SQLite.
+  Cron slot keys use wall-clock time in the digest timezone, so the repeated
+  DST fall-back hour cannot fire twice.
 - `cron` replaces the interval with a five-field schedule (minute, hour,
   day-of-month, month, day-of-week) in the given `timezone` (IANA name, default
   `UTC`). Names, `L`, and `W` are not supported. When `cron` is set,
@@ -335,8 +362,10 @@ A digest groups recent activity into one post. There are two modes.
 - An empty window records the run and posts nothing.
 - Preview or post by hand with `/digest` in Discord or
   `bun run digest -- --id=weekly --preview`.
-- Search is rate-limited. A failure is logged and retried on the next run, not
-  posted twice.
+- Search is rate-limited. A failed slot is retried on later ticks within the
+  catch-up window without clearing the failure streak. Digest failure alerts
+  use the `alerts` channel and thresholds, with scope `digest`.
+- `/health` exposes digest status under `digestHealth`.
 
 ## Backfilling an existing feed
 
@@ -360,6 +389,11 @@ bun run start
   gap, so a busy feed does not delay the other channels.
 - Failed delivery retries after 1, 5, 15, and 60 minutes.
 - After `maxAttempts`, the item is marked dead and is not retried automatically.
+  Dead items can be inspected, retried with reset attempts, or discarded via
+  the control API; discard records `discarded_at` without deleting dedupe keys.
+- `ttlSeconds` on a source or webhook payload marks rows with `expires_at`.
+  Expired rows are excluded from delivery and counted in `/health`; TTL is off
+  by default.
 - Delivery retries on network errors, `408`, `429`, and `5xx`. Other `4xx`
   responses are treated as permanent and marked dead.
 - A duplicate enqueue returns `200`; a new enqueue returns `202`.
@@ -406,9 +440,19 @@ bun run backup --source=/var/lib/guildmoot/sources.sqlite --out=/var/backups/gui
 ```
 
 The command takes a consistent SQLite snapshot while the service is running,
-writes `sources-<timestamp>.sqlite`, and prunes older `sources-*` copies. It
-defaults to `SOURCES_DATABASE`, `./backups`, and 14 copies. Bot backups
-(`guildmoot-*`) in the same directory are left alone.
+writes `sources-<timestamp>.sqlite`, verifies it, and writes a
+`sources-<timestamp>.sqlite.sha256` manifest. It prunes older `sources-*`
+copies and their manifests. It defaults to `SOURCES_DATABASE`, `./backups`, and
+14 copies. Bot backups (`guildmoot-*`) in the same directory are left alone.
+
+```bash
+bun run backup -- --verify=/var/backups/guildmoot/sources-2026-12-09T10-00-00-000Z.sqlite
+bun run backup -- --restore-check --out=/var/backups/guildmoot
+```
+
+`--verify` checks SQLite integrity and the stored manifest. `--restore-check`
+copies the latest backup (or `--file=...`) into a temporary directory, checks
+it there, and removes the temporary copy.
 
 Restore:
 
@@ -430,12 +474,22 @@ the operator CLIs. The bot uses `SOURCES_ADMIN_TOKEN` with the same value.
 | --- | --- | --- |
 | `POST` | `/sync` | Poll now: `{"source":"all","backfill":false}` |
 | `POST` | `/queue/flush` | Deliver pending items: `{"limit":25}` |
+| `GET` | `/queue/dead` | List dead letters (`source`, `limit` up to 200) |
+| `POST` | `/queue/retry` | Retry dead letters: `{"ids":[],"source":"github","limit":50,"force":false}` |
+| `POST` | `/queue/discard` | Discard dead letters: `{"ids":[1,2]}` |
 | `POST` | `/digest` | `{"id":"weekly","preview":true,"days":7}` |
-| `POST` | `/issue` | `{"repo":"owner/name","title":"…","body":"…","labels":[]}` |
+| `POST` | `/issue` | `{"repo":"owner/name","title":"…","body":"…","labels":[],"externalId":"…","forceNew":false}` |
 | `POST` | `/deploy` | `{"repo":"owner/name","commit":"sha","previous":"sha"}` |
 
 All require `Authorization: Bearer $ADMIN_TOKEN`. A missing token returns 503 so
 this surface cannot be enabled by accident.
+
+`/queue/retry` resets attempts and moves dead rows back to pending; `force`
+also revives previously discarded rows with the same IDs. `/queue/discard`
+records `discarded_at` so later webhook retries stay deduplicated. `/health`
+includes per-source health (`sourceHealth`) with `lastStatus`, `lastError`,
+`lastDurationMs`, and next due time, plus queue counts including `expired`,
+`discarded`, and oldest pending age.
 
 ```bash
 bun run sync -- --source=github
@@ -470,6 +524,12 @@ Set `ISSUE_REPOS` to a comma-separated allow-list to reject anything else. Witho
 a token the endpoint explains the missing scope; the bot then offers a
 prefilled `issues/new` link.
 
+With `externalId`, requests are idempotent per `(repo, externalId)` in the
+`issue_requests` ledger. A succeeded request replays its stored issue URL and
+number without calling GitHub; a fresh pending request returns `409`; a stale
+pending request (older than 5 minutes) also returns `409` and requires
+`forceNew: true` to retry. Failed ledger rows can be retried normally.
+
 ## Failure alerts
 
 ```json
@@ -478,9 +538,10 @@ prefilled `issues/new` link.
 }
 ```
 
-After the configured number of consecutive poll or delivery failures, one alert
-is queued to the channel. It is subject to the same dedupe and retry policy as
-any announcement, and it checks `/status` for the last error.
+After the configured number of consecutive poll, delivery, or digest failures,
+one alert is queued to the channel. Digest alerts use scope `digest` and clear
+when all digests recover. Alerts are subject to the same dedupe and retry
+policy as any announcement, and they check `/status` for the last error.
 
 ## Security
 

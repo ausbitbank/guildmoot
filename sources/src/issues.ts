@@ -4,6 +4,7 @@
  */
 
 import { USER_AGENT } from './http-json'
+import type { Store } from './store'
 
 export interface IssueRequest {
   repo: string
@@ -20,6 +21,16 @@ export interface IssueResult {
   url?: string
   error?: string
 }
+
+export interface IssueHttpResult extends IssueResult {
+  reused?: boolean
+  conflict?: 'pending' | 'stale-pending'
+  forceNewRequired?: boolean
+  httpStatus?: number
+}
+
+/** A pending ledger row older than this may be retried with forceNew. */
+export const ISSUE_PENDING_STALE_MS = 5 * 60_000
 
 const REPO = /^[\w.-]+\/[\w.-]+$/
 
@@ -91,5 +102,81 @@ export async function createIssue(
     }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/**
+ * Idempotent /issue entry point backed by the (repo, external_id) ledger.
+ * Succeeded rows are replayed without touching GitHub; a fresh pending row
+ * conflicts, while a stale one requires an explicit forceNew retry.
+ */
+export async function createIssueIdempotent(
+  input: IssueRequest,
+  options: {
+    store: Store
+    token?: string
+    allow?: Set<string>
+    fetchImpl?: typeof fetch
+    forceNew?: boolean
+    staleMs?: number
+    now?: Date
+  },
+): Promise<IssueHttpResult> {
+  const problem = validateIssueRequest(input, options.allow)
+  if (problem) return { ok: false, error: problem, httpStatus: 400 }
+
+  const externalId = input.externalId?.trim()
+  if (!externalId) {
+    const result = await createIssue(input, options)
+    return { ...result, reused: false, httpStatus: result.ok ? 201 : 400 }
+  }
+
+  const claim = options.store.claimIssueRequest({
+    repo: input.repo,
+    externalId,
+    now: options.now,
+    staleMs: options.staleMs ?? ISSUE_PENDING_STALE_MS,
+    forceNew: options.forceNew === true,
+  })
+
+  if (claim.outcome === 'reused') {
+    return {
+      ok: true,
+      status: claim.record.responseStatus,
+      number: claim.record.number,
+      url: claim.record.url,
+      reused: true,
+      httpStatus: 200,
+    }
+  }
+  if (claim.outcome === 'fresh-pending') {
+    return {
+      ok: false,
+      status: 409,
+      error: 'issue request is already pending for this external id',
+      conflict: 'pending',
+      httpStatus: 409,
+    }
+  }
+  if (claim.outcome === 'stale-pending') {
+    return {
+      ok: false,
+      status: 409,
+      error: 'issue request is stale pending; retry with forceNew',
+      conflict: 'stale-pending',
+      forceNewRequired: true,
+      httpStatus: 409,
+    }
+  }
+
+  try {
+    const result = await createIssue({ ...input, externalId }, options)
+    options.store.finishIssueRequest(input.repo, externalId, result, options.now)
+    return { ...result, reused: false, httpStatus: result.ok ? 201 : 400 }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    const failed: IssueResult = { ok: false, error: message }
+    options.store.finishIssueRequest(input.repo, externalId, failed, options.now)
+    return { ...failed, reused: false, httpStatus: 500 }
   }
 }

@@ -1,7 +1,8 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, test } from 'bun:test'
+import { mapIssue, mapPull, mapRelease } from '../src/adapters/github'
 import { mapGithubWebhook, verifySignature } from '../src/webhook-github'
-import type { GithubWebhookSource } from '../src/types'
+import type { GithubSource, GithubWebhookSource } from '../src/types'
 
 const source: GithubWebhookSource = {
   id: 'gh',
@@ -88,5 +89,115 @@ describe('webhook mapping', () => {
 
   test('ignores unsupported events', () => {
     expect(mapGithubWebhook(source, 'workflow_run', 'd5', {}).ignored).toBe(true)
+  })
+
+  test('enforces the source repository and case-insensitive ignored actors', () => {
+    const scoped: GithubWebhookSource = { ...source, repo: 'owner/repo', ignoredActors: ['Renovate'] }
+    const push = (repo: string, login: string) => ({
+      repository: { full_name: repo },
+      ref: 'refs/heads/main',
+      sender: { login },
+      commits: [{ id: 'abcdef1', message: 'Hello', url: 'https://github.com/owner/repo/commit/abcdef1' }],
+    })
+    const mismatch = mapGithubWebhook(scoped, 'push', 'd1', push('other/repo', 'ada'))
+    expect(mismatch.ignored).toBe(true)
+    expect(mismatch.reason).toContain('repo mismatch')
+    expect(mapGithubWebhook(scoped, 'push', 'd2', push('OWNER/REPO', 'renovate')).ignored).toBe(true)
+    expect(mapGithubWebhook(scoped, 'push', 'd3', push('OWNER/REPO', 'Renovate')).ignored).toBe(true)
+    expect(mapGithubWebhook(scoped, 'push', 'd4', push('OWNER/REPO', 'ada')).items).toHaveLength(1)
+  })
+
+  test('produces the same canonical object keys as the poller', () => {
+    const github: GithubSource = {
+      id: 'repo',
+      type: 'github',
+      repo: 'owner/repo',
+      events: ['release', 'issue', 'pull'],
+    }
+    const scoped: GithubWebhookSource = { ...source, repo: 'owner/repo' }
+
+    const polledRelease = mapRelease(github, {
+      id: 9,
+      tag_name: 'v1.0.0',
+      name: 'Version 1',
+      body: 'Notes',
+      html_url: 'https://github.com/owner/repo/releases/tag/v1.0.0',
+      published_at: '2026-01-01T00:00:00Z',
+      draft: false,
+      prerelease: false,
+    })
+    const webRelease = mapGithubWebhook(scoped, 'release', 'd1', {
+      action: 'published',
+      repository: { full_name: 'OWNER/REPO' },
+      sender: { login: 'ada' },
+      release: {
+        id: 9,
+        tag_name: 'v1.0.0',
+        name: 'Version 1',
+        body: 'Notes',
+        html_url: 'https://github.com/owner/repo/releases/tag/v1.0.0',
+        published_at: '2026-01-01T00:00:00Z',
+        draft: false,
+      },
+    }).items[0]
+    expect(webRelease?.dedupeKey).toBe('release:owner/repo:9')
+    expect(webRelease?.dedupeKey).toBe(polledRelease?.dedupeKey)
+
+    const polledIssue = mapIssue(github, {
+      id: 1,
+      number: 5,
+      title: 'Bug',
+      body: 'Details',
+      html_url: 'https://github.com/owner/repo/issues/5',
+      state: 'open',
+      user: { login: 'ada' },
+      labels: [],
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    })
+    const webIssue = mapGithubWebhook(scoped, 'issues', 'd2', {
+      action: 'opened',
+      repository: { full_name: 'owner/repo' },
+      sender: { login: 'ada' },
+      issue: {
+        number: 5,
+        title: 'Bug',
+        body: 'Details',
+        html_url: 'https://github.com/owner/repo/issues/5',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    }).items[0]
+    expect(webIssue?.dedupeKey).toBe('issue:owner/repo:5')
+    expect(webIssue?.dedupeKey).toBe(polledIssue?.dedupeKey)
+
+    const polledPull = mapPull(github, {
+      id: 2,
+      number: 7,
+      title: 'Pull',
+      body: 'Details',
+      html_url: 'https://github.com/owner/repo/pull/7',
+      state: 'closed',
+      merged_at: '2026-01-01T00:00:00Z',
+      user: { login: 'ada' },
+      labels: [],
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    })
+    const webPull = mapGithubWebhook(scoped, 'pull_request', 'd3', {
+      action: 'closed',
+      repository: { full_name: 'owner/repo' },
+      sender: { login: 'ada' },
+      pull_request: {
+        number: 7,
+        title: 'Pull',
+        body: 'Details',
+        html_url: 'https://github.com/owner/repo/pull/7',
+        merged: true,
+        user: { login: 'ada' },
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    }).items[0]
+    expect(webPull?.dedupeKey).toBe('pull:owner/repo:7')
+    expect(webPull?.dedupeKey).toBe(polledPull?.dedupeKey)
   })
 })

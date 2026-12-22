@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { isBotLogin } from './actors'
+import { canonicalObjectKey, isIgnoredActor } from './actors'
 import { firstLine, truncate } from './format'
 import type { Announcement, GithubWebhookSource } from './types'
 
@@ -29,6 +29,7 @@ interface PushPayload {
 interface PullPayload {
   action?: string
   number?: number
+  repository?: { full_name?: string }
   pull_request?: {
     number?: number
     title?: string
@@ -43,6 +44,7 @@ interface PullPayload {
 
 interface IssuePayload {
   action?: string
+  repository?: { full_name?: string }
   issue?: {
     number?: number
     title?: string
@@ -56,6 +58,7 @@ interface IssuePayload {
 
 interface ReleasePayload {
   action?: string
+  repository?: { full_name?: string }
   release?: {
     id?: number
     tag_name?: string
@@ -105,11 +108,13 @@ export function mapPull(source: GithubWebhookSource, delivery: string, payload: 
   if (payload.action !== 'opened' && payload.action !== 'closed') return []
   if (payload.action === 'closed' && !pr.merged) return []
   const state = pr.merged ? 'merged' : 'opened'
+  const repo = source.repo ?? payload.repository?.full_name
   return [
     {
       ...webhookFields(source),
       source: source.id,
       externalId: `webhook:${delivery}`,
+      dedupeKey: canonicalObjectKey('pull', repo, pr.number),
       title: truncate(`#${pr.number} ${pr.title ?? 'pull request'} (${state})`, 250),
       summary: truncate(pr.body?.trim() || `Pull request ${state} by ${pr.user?.login ?? 'unknown'}.`, 1800),
       url: pr.html_url,
@@ -122,11 +127,13 @@ export function mapIssue(source: GithubWebhookSource, delivery: string, payload:
   const issue = payload.issue
   if (!issue?.number || !issue.html_url) return []
   if (payload.action !== 'opened') return []
+  const repo = source.repo ?? payload.repository?.full_name
   return [
     {
       ...webhookFields(source),
       source: source.id,
       externalId: `webhook:${delivery}`,
+      dedupeKey: canonicalObjectKey('issue', repo, issue.number),
       title: truncate(`#${issue.number} ${issue.title ?? 'issue'}`, 250),
       summary: truncate(issue.body?.trim() || `Issue opened by ${issue.user?.login ?? 'unknown'}.`, 1800),
       url: issue.html_url,
@@ -142,12 +149,14 @@ export function mapReleaseEvent(
 ): Announcement[] {
   const release = payload.release
   if (!release || release.draft || payload.action !== 'published') return []
+  const repo = source.repo ?? payload.repository?.full_name
   return [
     {
       ...webhookFields(source),
       kind: source.kind ?? 'release',
       source: source.id,
       externalId: `webhook:${delivery}`,
+      dedupeKey: canonicalObjectKey('release', repo, release.id),
       title: truncate(release.name?.trim() || release.tag_name || 'release', 250),
       summary: truncate(release.body?.trim() || `Release ${release.tag_name ?? ''}`.trim(), 1800),
       url: release.html_url,
@@ -171,8 +180,18 @@ export function mapGithubWebhook(
 ): WebhookResult {
   if (typeof payload !== 'object' || payload === null)
     return { ignored: true, reason: 'payload is not an object', items: [] }
+  if (source.repo) {
+    const repo = (payload as { repository?: { full_name?: string } }).repository?.full_name
+    if (!repo || repo.toLowerCase() !== source.repo.toLowerCase()) {
+      return {
+        ignored: true,
+        reason: `repo mismatch: expected ${source.repo}, got ${repo ?? 'unknown'}`,
+        items: [],
+      }
+    }
+  }
   const sender = (payload as { sender?: { login?: string } }).sender?.login
-  if (isBotLogin(sender)) return { ignored: true, reason: 'bot sender', items: [] }
+  if (isIgnoredActor(sender, source.ignoredActors)) return { ignored: true, reason: 'ignored sender', items: [] }
 
   const events = source.events ?? ['commit', 'pull', 'issue', 'release']
   switch (event) {

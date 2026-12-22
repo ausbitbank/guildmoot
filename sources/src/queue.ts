@@ -19,6 +19,12 @@ export function retryAt(attempt: number, now = new Date()): string | null {
   return new Date(now.getTime() + minutes * 60_000).toISOString()
 }
 
+export interface QueueEnqueueOptions {
+  ttlSeconds?: number
+  expiresAt?: string
+  dedupeGroup?: string
+}
+
 export class Queue {
   constructor(
     private readonly store: Store,
@@ -26,13 +32,35 @@ export class Queue {
     private readonly maxAttempts: number,
   ) {}
 
-  enqueue(item: Announcement, now = new Date()): { queued: boolean; dueAt: string } {
+  enqueue(
+    item: Announcement,
+    now = new Date(),
+    options: QueueEnqueueOptions = {},
+  ): { queued: boolean; dueAt: string; expiresAt?: string; dedupeDuplicate: boolean } {
     const key = lastScheduledKey(item.channelKey)
-    const last = this.store.get(key) ?? this.store.lastSentAt(item.channelKey)
-    const dueAt = scheduleDueAt(now, last, this.minGapSeconds * 1000)
-    const queued = this.store.enqueue(item, dueAt)
+    const lastScheduled = this.store.get(key)
+    const lastSent = this.store.lastSentAt(item.channelKey)
+    const usableSent = lastSent && Date.parse(lastSent) <= now.getTime() ? lastSent : undefined
+    const last = lastScheduled ?? usableSent
+    const gapBase =
+      lastScheduled && usableSent && Date.parse(usableSent) > Date.parse(lastScheduled) ? usableSent : last
+    const dueAt = scheduleDueAt(now, gapBase, this.minGapSeconds * 1000)
+    const expiresAt =
+      options.expiresAt ??
+      (options.ttlSeconds && options.ttlSeconds > 0
+        ? new Date(now.getTime() + options.ttlSeconds * 1000).toISOString()
+        : undefined)
+    const queued = this.store.enqueue(item, dueAt, {
+      expiresAt,
+      dedupeGroup: options.dedupeGroup,
+      createdAt: now.toISOString(),
+    })
+    const dedupeDuplicate =
+      !queued &&
+      Boolean(options.dedupeGroup && item.dedupeKey) &&
+      this.store.hasDedupe(options.dedupeGroup!, item.dedupeKey!)
     if (queued) this.store.set(key, dueAt)
-    return { queued, dueAt }
+    return { queued, dueAt, expiresAt, dedupeDuplicate }
   }
 
   drain(limit: number, now = new Date()): QueuedItem[] {
@@ -40,8 +68,8 @@ export class Queue {
   }
 
   /** Ignores the minimum post gap for a deliberate flush. */
-  flush(limit: number): QueuedItem[] {
-    return this.store.flushDue(limit)
+  flush(limit: number, now = new Date()): QueuedItem[] {
+    return this.store.flushDue(limit, now.toISOString())
   }
 
   markSent(item: QueuedItem): void {
@@ -62,7 +90,7 @@ export class Queue {
     this.store.markFailed(item.id, error, null)
   }
 
-  counts() {
-    return this.store.counts()
+  counts(now = new Date()) {
+    return this.store.counts(now)
   }
 }

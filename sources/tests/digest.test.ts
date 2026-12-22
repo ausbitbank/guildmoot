@@ -4,6 +4,8 @@ import { Queue } from '../src/queue'
 import { Store } from '../src/store'
 import type { DigestConfig } from '../src/types'
 
+const realFetch = globalThis.fetch
+
 let store: Store
 let queue: Queue
 
@@ -178,9 +180,135 @@ describe('cron scheduling', () => {
       windowHours: 168,
       cron: '0 9 * * 1',
       timezone: 'UTC',
+      catchUpMinutes: 0,
     }
     seed('one', 'Monday post', new Date('2026-01-05T08:00:00Z'))
     const digests = new DigestService([config], store, queue, { info: () => {}, warn: () => {} })
     expect(await digests.runDue(new Date('2026-01-05T09:01:00Z'))).toBe(0)
+  })
+
+  test('runs the latest missed cron slot once and dedupes across restart', async () => {
+    const config: DigestConfig = {
+      id: 'weekly',
+      title: 'Weekly update',
+      channelKey: 'announcements',
+      intervalHours: 168,
+      windowHours: 168,
+      cron: '0 9 * * 1',
+      timezone: 'UTC',
+      catchUpMinutes: 60,
+    }
+    seed('one', 'Monday post', new Date('2026-01-05T08:00:00Z'))
+    const log = { info: () => {}, warn: () => {} }
+    const first = new DigestService([config], store, queue, log)
+    expect(await first.runDue(new Date('2026-01-05T09:40:00Z'))).toBe(1)
+    expect(store.get('digest.weekly.lastSlot')).toBe('cron:weekly:UTC:2026-01-05T09:00')
+    expect(store.get('digest.weekly.lastSlotAt')).toBe('2026-01-05T09:00:00.000Z')
+    expect(await first.runDue(new Date('2026-01-05T09:41:00Z'))).toBe(0)
+
+    const restarted = new DigestService([config], store, queue, log)
+    expect(await restarted.runDue(new Date('2026-01-05T09:42:00Z'))).toBe(0)
+    expect(queue.counts().pending).toBe(1)
+    expect(restarted.status().weekly).toMatchObject({
+      catchUpMinutes: 60,
+      lastSlot: 'cron:weekly:UTC:2026-01-05T09:00',
+      consecutiveFailures: 0,
+    })
+  })
+
+  test('does not catch up a slot older than catchUpMinutes', async () => {
+    const config: DigestConfig = {
+      id: 'weekly',
+      title: 'Weekly update',
+      channelKey: 'announcements',
+      intervalHours: 168,
+      windowHours: 168,
+      cron: '0 9 * * 1',
+      timezone: 'UTC',
+      catchUpMinutes: 60,
+    }
+    seed('one', 'Monday post', new Date('2026-01-05T08:00:00Z'))
+    const digests = new DigestService([config], store, queue, { info: () => {}, warn: () => {} })
+    expect(await digests.runDue(new Date('2026-01-05T10:05:00Z'))).toBe(0)
+    expect(queue.counts().pending).toBe(0)
+  })
+
+  test('does not fire twice for the repeated DST fall-back wall time', async () => {
+    const config: DigestConfig = {
+      id: 'weekly',
+      title: 'Weekly update',
+      channelKey: 'announcements',
+      intervalHours: 168,
+      windowHours: 168,
+      cron: '30 1 * * 0',
+      timezone: 'America/New_York',
+      catchUpMinutes: 60,
+    }
+    seed('one', 'Fall-back post', new Date('2026-11-01T04:00:00Z'))
+    const digests = new DigestService([config], store, queue, { info: () => {}, warn: () => {} })
+    expect(await digests.runDue(new Date('2026-11-01T05:30:00Z'))).toBe(1)
+    expect(await digests.runDue(new Date('2026-11-01T06:30:00Z'))).toBe(0)
+    expect(store.get('digest.weekly.lastSlot')).toBe('cron:weekly:America/New_York:2026-11-01T01:30')
+    expect(queue.counts().pending).toBe(1)
+  })
+
+  test('records durable failure state, alerts by scope, and clears on recovery', async () => {
+    const config: DigestConfig = {
+      id: 'weekly',
+      title: 'Weekly update',
+      channelKey: 'announcements',
+      intervalHours: 168,
+      windowHours: 168,
+      cron: '0 9 * * 1',
+      timezone: 'UTC',
+      catchUpMinutes: 60,
+      mode: 'merged-pulls',
+      repo: 'owner/repo',
+    }
+    const alerts = { channelKey: 'ops-alerts', afterFailures: 2, cooldownSeconds: 3600 }
+    const failing = new DigestService(
+      [config],
+      store,
+      queue,
+      { info: () => {}, warn: () => {} },
+      {
+        alerts,
+        fetchImpl: Object.assign(async () => new Response('nope', { status: 500 }), {
+          preconnect: realFetch.preconnect,
+        }),
+      },
+    )
+    expect(await failing.runDue(new Date('2026-01-05T09:00:00Z'))).toBe(0)
+    expect(failing.status().weekly).toMatchObject({
+      consecutiveFailures: 1,
+      lastError: 'GitHub search: HTTP 500',
+    })
+    expect(store.get('alerts.failures.digest')).toBe('1')
+    expect(queue.counts().pending).toBe(0)
+
+    expect(await failing.runDue(new Date('2026-01-05T09:01:00Z'))).toBe(0)
+    expect(failing.status().weekly?.consecutiveFailures).toBe(2)
+    expect(failing.status().weekly?.lastAttemptAt).toBe('2026-01-05T09:01:00.000Z')
+    const [alert] = queue.drain(10, new Date('2026-01-05T09:02:00Z'))
+    expect(alert).toMatchObject({ source: 'ops', channelKey: 'ops-alerts' })
+    expect(alert?.summary).toContain('2 consecutive digest failure(s)')
+
+    const recovering = new DigestService(
+      [config],
+      store,
+      queue,
+      { info: () => {}, warn: () => {} },
+      {
+        alerts,
+        fetchImpl: Object.assign(async () => new Response(JSON.stringify({ items: [] }), { status: 200 }), {
+          preconnect: realFetch.preconnect,
+        }),
+      },
+    )
+    expect(await recovering.runDue(new Date('2026-01-05T09:02:00Z'))).toBe(0)
+    expect(recovering.status().weekly).toMatchObject({ consecutiveFailures: 0 })
+    expect(recovering.status().weekly?.lastError).toBeUndefined()
+    expect(recovering.status().weekly?.lastSuccessAt).toBe('2026-01-05T09:02:00.000Z')
+    expect(store.get('alerts.failures.digest')).toBe('0')
   })
 })

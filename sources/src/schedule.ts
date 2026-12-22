@@ -141,3 +141,21 @@ export function cronMatches(date: Date, cron: ParsedCron, timezone = 'UTC'): boo
 export function minuteKey(date: Date): number {
   return Math.floor(date.getTime() / 60_000)
 }
+
+/**
+ * Wall-clock key for a timezone. Repeated DST fall-back wall times map to the
+ * same key, so a cron digest cannot fire twice in the repeated hour.
+ */
+export function localSlotKey(date: Date, timezone = 'UTC'): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).formatToParts(date)
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+  return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`
+}

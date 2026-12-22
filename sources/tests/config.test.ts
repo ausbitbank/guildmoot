@@ -141,4 +141,87 @@ describe('digest scheduling and ignored actors', () => {
       }
     }
   })
+
+  test('validates per-source cadence, TTL, dedupe groups, recovery, and digest catch-up', () => {
+    const configured = {
+      ...base,
+      http: { ...base.http, adminToken: 'adm' },
+      alerts: { channelKey: 'devchat', afterFailures: 2, cooldownSeconds: 120 },
+      sources: [
+        { ...base.sources[0], pollSeconds: 45, ttlSeconds: 120 },
+        {
+          id: 'repo',
+          type: 'github',
+          repo: 'owner/name',
+          events: ['release'],
+          pollSeconds: 60,
+          ignoredActors: ['Renovate'],
+          dedupeGroup: 'github-shared',
+        },
+        { id: 'ci', type: 'github-ci', repo: 'owner/name', notifyRecovery: true },
+      ],
+      digests: [
+        {
+          id: 'weekly',
+          title: 'Weekly',
+          channelKey: 'announcements',
+          intervalHours: 168,
+          windowHours: 168,
+          catchUpMinutes: 15,
+        },
+      ],
+    }
+    const { path, dir } = configFile(configured)
+    try {
+      const config = loadSourcesConfig(path, { ANNOUNCE_TOKEN: 'token' })
+      expect(config.sources[0]).toMatchObject({ pollSeconds: 45, ttlSeconds: 120 })
+      expect(config.sources[1]).toMatchObject({
+        pollSeconds: 60,
+        ignoredActors: ['Renovate'],
+        dedupeGroup: 'github-shared',
+      })
+      expect(config.sources[2]).toMatchObject({ notifyRecovery: true })
+      expect(config.digests[0]?.catchUpMinutes).toBe(15)
+      expect(config.alerts).toEqual({ channelKey: 'devchat', afterFailures: 2, cooldownSeconds: 120 })
+      expect(config.adminToken).toBe('adm')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+
+    const invalid = [
+      { ...base, sources: [{ ...base.sources[0], pollSeconds: 29 }] },
+      { ...base, sources: [{ ...base.sources[0], pollSeconds: 86_401 }] },
+      { ...base, sources: [{ ...base.sources[0], ttlSeconds: 0 }] },
+      {
+        ...base,
+        sources: [{ id: 'repo', type: 'github', repo: 'owner/name', events: ['release'], dedupeGroup: 'Bad_Group' }],
+      },
+      {
+        ...base,
+        sources: [{ id: 'repo', type: 'github', repo: 'owner/name', events: ['release'], ignoredActors: [''] }],
+      },
+      { ...base, sources: [{ id: 'ci', type: 'github-ci', repo: 'owner/name', notifyRecovery: 'yes' }] },
+      {
+        ...base,
+        digests: [
+          {
+            id: 'weekly',
+            title: 'Weekly',
+            channelKey: 'announcements',
+            intervalHours: 168,
+            windowHours: 168,
+            catchUpMinutes: -1,
+          },
+        ],
+      },
+    ]
+    for (const value of invalid) {
+      const file = configFile(value)
+      try {
+        expect(() => loadSourcesConfig(file.path, { ANNOUNCE_TOKEN: 'token' })).toThrow()
+      } finally {
+        rmSync(file.dir, { recursive: true, force: true })
+      }
+    }
+  })
 })

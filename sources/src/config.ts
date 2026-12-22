@@ -57,6 +57,31 @@ function int(value: unknown, name: string, problems: string[], fallback: number,
   return value
 }
 
+function optionalInt(value: unknown, name: string, problems: string[], min: number, max: number): number | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    problems.push(`${name} must be an integer between ${min} and ${max}`)
+    return undefined
+  }
+  return value
+}
+
+function validateIgnoredActors(entry: Record<string, unknown>, pathName: string, problems: string[]): void {
+  if (
+    entry.ignoredActors !== undefined &&
+    (!Array.isArray(entry.ignoredActors) ||
+      entry.ignoredActors.some((actor: unknown) => typeof actor !== 'string' || !actor.trim() || actor.length > 60))
+  ) {
+    problems.push(`${pathName}.ignoredActors must be an array of GitHub logins`)
+  }
+}
+
+function validateDedupeGroup(entry: Record<string, unknown>, pathName: string, problems: string[]): void {
+  if (entry.dedupeGroup !== undefined && !/^[a-z0-9-]{1,40}$/.test(String(entry.dedupeGroup))) {
+    problems.push(`${pathName}.dedupeGroup must be lowercase kebab-case`)
+  }
+}
+
 function validateSourceEntry(
   entry: Record<string, unknown>,
   pathName: string,
@@ -77,6 +102,8 @@ function validateSourceEntry(
   if (entry.native !== undefined && typeof entry.native !== 'boolean') {
     problems.push(`${pathName}.native must be a boolean`)
   }
+  optionalInt(entry.pollSeconds, `${pathName}.pollSeconds`, problems, 30, 86_400)
+  optionalInt(entry.ttlSeconds, `${pathName}.ttlSeconds`, problems, 1, 31_536_000)
 
   if (type === 'rss') {
     assertUrl(problems, `${pathName}.url`, entry.url)
@@ -112,14 +139,8 @@ function validateSourceEntry(
     if (entry.groupCommits !== undefined && typeof entry.groupCommits !== 'boolean') {
       problems.push(`${pathName}.groupCommits must be a boolean`)
     }
-    if (entry.ignoredActors !== undefined) {
-      if (
-        !Array.isArray(entry.ignoredActors) ||
-        entry.ignoredActors.some((actor: unknown) => typeof actor !== 'string' || !actor.trim() || actor.length > 60)
-      ) {
-        problems.push(`${pathName}.ignoredActors must be an array of GitHub logins`)
-      }
-    }
+    validateIgnoredActors(entry, pathName, problems)
+    validateDedupeGroup(entry, pathName, problems)
   }
 
   if (type === 'x') {
@@ -172,6 +193,8 @@ function validateSourceEntry(
         }
       }
     }
+    validateIgnoredActors(entry, pathName, problems)
+    validateDedupeGroup(entry, pathName, problems)
   }
 
   if (type === 'hive') {
@@ -198,6 +221,9 @@ function validateSourceEntry(
     }
     if (entry.branch !== undefined && typeof entry.branch !== 'string')
       problems.push(`${pathName}.branch must be a string`)
+    if (entry.notifyRecovery !== undefined && typeof entry.notifyRecovery !== 'boolean') {
+      problems.push(`${pathName}.notifyRecovery must be a boolean`)
+    }
   }
 }
 
@@ -225,6 +251,7 @@ function validateDigestEntry(
   const intervalHours = int(entry.intervalHours, `${pathName}.intervalHours`, problems, 168, 1, 720)
   const windowHours = int(entry.windowHours, `${pathName}.windowHours`, problems, intervalHours, 1, 720)
   const maxItems = int(entry.maxItems, `${pathName}.maxItems`, problems, 8, 1, 20)
+  const catchUpMinutes = int(entry.catchUpMinutes, `${pathName}.catchUpMinutes`, problems, 60, 0, 10_080)
   if (entry.sources !== undefined && !Array.isArray(entry.sources)) {
     problems.push(`${pathName}.sources must be an array`)
   } else if (Array.isArray(entry.sources)) {
@@ -297,6 +324,7 @@ function validateDigestEntry(
     channelKey: String(entry.channelKey ?? ''),
     kind: entry.kind as AnnouncementKind | undefined,
     intervalHours,
+    catchUpMinutes,
     cron,
     timezone,
     ignoredActors,
@@ -342,7 +370,17 @@ export function loadSourcesConfig(path: string, env: Env = process.env): Sources
   const sources = Array.isArray(data.sources) ? data.sources : []
   if (sources.length === 0) problems.push('sources must be a non-empty array')
   const ids = new Set<string>()
-  const paths = new Set<string>(['/health', '/sync', '/queue/flush', '/digest', '/issue', '/deploy'])
+  const paths = new Set<string>([
+    '/health',
+    '/sync',
+    '/queue/flush',
+    '/queue/dead',
+    '/queue/retry',
+    '/queue/discard',
+    '/digest',
+    '/issue',
+    '/deploy',
+  ])
 
   for (const [index, entry] of sources.entries()) {
     const pathName = `sources[${index}]`

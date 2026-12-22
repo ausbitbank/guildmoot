@@ -37,13 +37,44 @@ function saveCommitCursor(store: Store, key: string | undefined, items: Announce
   store.set(key, JSON.stringify({ sha, date: item.publishedAt }))
 }
 
+export interface SourceHealth {
+  id: string
+  type: string
+  pollSeconds: number
+  lastStatus: 'ok' | 'error' | 'never'
+  lastError: string | null
+  lastDurationMs: number | null
+  lastAttemptAt: string | null
+  nextDueAt: string | null
+}
+
+export function sourceHealthFor(config: SourcesConfig, store: Store): Record<string, SourceHealth> {
+  const result: Record<string, SourceHealth> = {}
+  for (const source of config.sources) {
+    const rawDuration = store.get(`poll.durationMs.${source.id}`)
+    const duration = Number(rawDuration)
+    const status = store.get(`poll.lastStatus.${source.id}`)
+    result[source.id] = {
+      id: source.id,
+      type: source.type,
+      pollSeconds: source.pollSeconds ?? config.pollSeconds,
+      lastStatus: status === 'ok' || status === 'error' ? status : 'never',
+      lastError: store.get(`poll.error.${source.id}`) ?? null,
+      lastDurationMs: rawDuration && Number.isFinite(duration) ? duration : null,
+      lastAttemptAt: store.get(`poll.lastAttempt.${source.id}`) ?? null,
+      nextDueAt: store.get(`poll.nextDue.${source.id}`) ?? null,
+    }
+  }
+  return result
+}
+
 /**
  * Poll, delivery, alerting and timer ownership. Keeping this out of main()
  * makes the loops independently observable and keeps startup order explicit.
  */
 export class SourcesRuntime {
-  private polling = false
   private draining = false
+  private readonly inFlight = new Set<string>()
   private readonly timers: ReturnType<typeof setInterval>[] = []
 
   constructor(
@@ -55,80 +86,137 @@ export class SourcesRuntime {
     private readonly env: Record<string, string | undefined> = process.env,
   ) {}
 
-  private async fetchFor(source: Source, commitCursor?: CommitCursor): Promise<Announcement[]> {
+  private async fetchFor(
+    source: Source,
+    options: { commitCursor?: CommitCursor; baseline?: boolean } = {},
+  ): Promise<Announcement[]> {
     switch (source.type) {
       case 'rss':
         return fetchRss(source)
       case 'x':
         return fetchXProfile(source)
       case 'github':
-        return fetchGithub(source, { token: this.env.GITHUB_TOKEN, env: this.env, commitCursor })
+        return fetchGithub(source, { token: this.env.GITHUB_TOKEN, env: this.env, commitCursor: options.commitCursor })
       case 'hive':
         return fetchHive(source)
       case 'github-ci':
-        return fetchGithubCi(source, { token: this.env.GITHUB_TOKEN, env: this.env })
+        return fetchGithubCi(source, {
+          token: this.env.GITHUB_TOKEN,
+          env: this.env,
+          store: this.store,
+          baseline: options.baseline,
+        })
       default:
         return []
     }
   }
 
+  private async pollSource(
+    source: Source,
+    options: { backfill?: boolean },
+  ): Promise<{ queued: number; deduplicated: number; failed: boolean }> {
+    const startedAt = new Date()
+    const startedMs = Date.now()
+    let queued = 0
+    let deduplicated = 0
+    let failed = false
+    try {
+      const cursorKey = commitCursorKey(source)
+      const commitCursor = cursorKey ? readCommitCursor(this.store.get(cursorKey)) : undefined
+      const baselineKey = `baseline.${source.id}`
+      const baseline =
+        !options.backfill && !this.store.get(baselineKey) && (source.baseline ?? this.config.baselineOnFirstRun)
+      const items = await this.fetchFor(source, { commitCursor, baseline })
+      if (baseline) {
+        const count = this.store.markBaseline(items)
+        this.store.set(baselineKey, startedAt.toISOString())
+        saveCommitCursor(this.store, cursorKey, items)
+        this.log.info(`Baselined ${source.id}: ${count} existing item(s) skipped`)
+        this.store.delete(`poll.error.${source.id}`)
+      } else {
+        const dedupeGroup = source.type === 'github' ? source.dedupeGroup : undefined
+        let count = 0
+        for (const item of items) {
+          const result = this.queue.enqueue(item, startedAt, {
+            ttlSeconds: source.ttlSeconds,
+            dedupeGroup,
+          })
+          if (result.queued) count += 1
+          else if (result.dedupeDuplicate) {
+            deduplicated += 1
+            this.log.info(
+              `Skipped duplicate ${source.id}/${item.externalId}${dedupeGroup ? ` (group ${dedupeGroup})` : ''}`,
+            )
+          }
+        }
+        queued = count
+        saveCommitCursor(this.store, cursorKey, items)
+        this.store.delete(`poll.error.${source.id}`)
+        this.log.info(`Polled ${source.id}: ${items.length} item(s), ${count} queued`)
+      }
+      this.store.set(`poll.lastStatus.${source.id}`, 'ok')
+    } catch (error) {
+      failed = true
+      const message = error instanceof Error ? error.message : String(error)
+      this.log.error(`Poll ${source.id} failed: ${message}`)
+      this.store.set(`poll.error.${source.id}`, message.slice(0, 500))
+      this.store.set(`poll.lastStatus.${source.id}`, 'error')
+      this.store.set('poll.lastError', `${source.id}: ${message}`.slice(0, 500))
+    } finally {
+      const finishedAt = new Date()
+      this.store.set(`poll.lastAttempt.${source.id}`, startedAt.toISOString())
+      this.store.set(`poll.durationMs.${source.id}`, String(Date.now() - startedMs))
+      const interval = source.pollSeconds ?? this.config.pollSeconds
+      this.store.set(`poll.nextDue.${source.id}`, new Date(finishedAt.getTime() + interval * 1000).toISOString())
+    }
+    return { queued, deduplicated, failed }
+  }
+
   async pollAll(
     options: { source?: string; backfill?: boolean } = {},
   ): Promise<{ polled: number; queued: number; failed: number }> {
-    if (this.polling) return { polled: 0, queued: 0, failed: 0 }
-    this.polling = true
+    const manual = options.source !== undefined || options.backfill === true
+    const now = new Date()
+    const selected = this.config.sources.filter((source) => {
+      if (source.enabled === false) return false
+      if (source.type === 'webhook' || source.type === 'github-webhook') return false
+      if (options.source && options.source !== 'all' && options.source !== source.type && options.source !== source.id)
+        return false
+      if (this.inFlight.has(source.id)) return false
+      if (!manual) {
+        const nextDue = this.store.get(`poll.nextDue.${source.id}`)
+        if (nextDue && Date.parse(nextDue) > now.getTime()) return false
+      }
+      return true
+    })
+    for (const source of selected) this.inFlight.add(source.id)
+    let polled = 0
     let queued = 0
     let failed = 0
-    let polled = 0
-    try {
-      for (const source of this.config.sources) {
-        if (source.enabled === false) continue
-        if (source.type === 'webhook' || source.type === 'github-webhook') continue
-        if (
-          options.source &&
-          options.source !== 'all' &&
-          options.source !== source.type &&
-          options.source !== source.id
-        )
-          continue
+    let index = 0
+    const worker = async (): Promise<void> => {
+      while (index < selected.length) {
+        const source = selected[index++]!
         polled += 1
         try {
-          const cursorKey = commitCursorKey(source)
-          const commitCursor = cursorKey ? readCommitCursor(this.store.get(cursorKey)) : undefined
-          const items = await this.fetchFor(source, commitCursor)
-          const baselineKey = `baseline.${source.id}`
-          const baseline =
-            !options.backfill && !this.store.get(baselineKey) && (source.baseline ?? this.config.baselineOnFirstRun)
-          if (baseline) {
-            const count = this.store.markBaseline(items)
-            this.store.set(baselineKey, new Date().toISOString())
-            saveCommitCursor(this.store, cursorKey, items)
-            this.log.info(`Baselined ${source.id}: ${count} existing item(s) skipped`)
-            this.store.delete(`poll.error.${source.id}`)
-            continue
-          }
-          let count = 0
-          for (const item of items) {
-            if (this.queue.enqueue(item).queued) count += 1
-          }
-          saveCommitCursor(this.store, cursorKey, items)
-          queued += count
-          this.store.delete(`poll.error.${source.id}`)
-          this.log.info(`Polled ${source.id}: ${items.length} item(s), ${count} queued`)
-        } catch (error) {
-          failed += 1
-          const message = error instanceof Error ? error.message : String(error)
-          this.log.error(`Poll ${source.id} failed: ${message}`)
-          this.store.set(`poll.error.${source.id}`, message.slice(0, 500))
-          this.store.set('poll.lastError', `${source.id}: ${message}`.slice(0, 500))
+          const outcome = await this.pollSource(source, options)
+          queued += outcome.queued
+          if (outcome.failed) failed += 1
+        } finally {
+          this.inFlight.delete(source.id)
         }
       }
-      this.store.set('poll.lastAt', new Date().toISOString())
-    } finally {
-      this.polling = false
     }
-    await this.maybeAlert('poll', failed > 0)
+    await Promise.all(Array.from({ length: Math.min(2, selected.length) }, () => worker()))
+    if (polled > 0) {
+      this.store.set('poll.lastAt', new Date().toISOString())
+      await this.maybeAlert('poll', failed > 0)
+    }
     return { polled, queued, failed }
+  }
+
+  health(): Record<string, SourceHealth> {
+    return sourceHealthFor(this.config, this.store)
   }
 
   private async deliverQueue(items: QueuedItem[]): Promise<{ delivered: number; failed: number }> {
@@ -219,10 +307,16 @@ export class SourcesRuntime {
     void this.pollAll()
     void this.drain()
     void this.digests.runDue().catch((error: unknown) => this.log.error('Digest run failed', error))
+    const pollSeconds = Math.min(
+      this.config.pollSeconds,
+      ...this.config.sources
+        .filter((source) => source.enabled !== false && source.pollSeconds !== undefined)
+        .map((source) => source.pollSeconds!),
+    )
     this.timers.push(
       setInterval(() => {
         void this.pollAll().catch((error: unknown) => this.log.error('Poll loop failed', error))
-      }, this.config.pollSeconds * 1000),
+      }, pollSeconds * 1000),
       setInterval(() => {
         void this.drain().catch((error: unknown) => this.log.error('Drain loop failed', error))
       }, this.config.drainSeconds * 1000),
@@ -230,7 +324,7 @@ export class SourcesRuntime {
         void this.digests.runDue().catch((error: unknown) => this.log.error('Digest loop failed', error))
       }, 60_000),
     )
-    this.log.info(`Sources ready: ${this.config.sources.length} configured, polling every ${this.config.pollSeconds}s`)
+    this.log.info(`Sources ready: ${this.config.sources.length} configured, polling every ${pollSeconds}s`)
   }
 
   stop(): void {

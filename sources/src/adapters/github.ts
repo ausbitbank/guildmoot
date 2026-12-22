@@ -1,4 +1,4 @@
-import { isBotLogin } from '../actors'
+import { canonicalObjectKey, isIgnoredActor } from '../actors'
 import { firstLine, truncate } from '../format'
 import { getJson } from '../http-json'
 import type { Announcement, GithubSource } from '../types'
@@ -55,11 +55,8 @@ function labelsMatch(source: GithubSource, labels: { name: string }[]): boolean 
   return labels.some((label) => wanted.has(label.name.toLowerCase()))
 }
 
-/** Bot accounts plus the per-source ignore list, matched case-insensitively. */
-function isIgnoredActor(source: GithubSource, login: string | undefined): boolean {
-  if (isBotLogin(login)) return true
-  if (!login) return false
-  return Boolean(source.ignoredActors?.some((actor) => actor.toLowerCase() === login.toLowerCase()))
+function ignoresActor(source: GithubSource, login: string | undefined): boolean {
+  return isIgnoredActor(login, source.ignoredActors)
 }
 
 function sourceFields(source: GithubSource) {
@@ -79,6 +76,7 @@ export function mapRelease(source: GithubSource, release: GhRelease): Announceme
   return {
     ...sourceFields(source),
     externalId: `release:${release.id}`,
+    dedupeKey: canonicalObjectKey('release', source.repo, release.id),
     title: truncate(title, 250),
     summary: truncate(summary, 1800),
     url: release.html_url,
@@ -130,7 +128,7 @@ export function groupCommits(
   commits: GhCommit[],
   cursor?: CommitCursor | null,
 ): Announcement | null {
-  const usable = commits.filter((commit) => !isIgnoredActor(source, commit.author?.login))
+  const usable = commits.filter((commit) => !ignoresActor(source, commit.author?.login))
   const fresh = commitsAfterCursor(usable, cursor)
   if (fresh.length === 0) return null
   const branch = source.branch ?? 'main'
@@ -153,7 +151,7 @@ export function groupCommits(
 
 export function mapIssue(source: GithubSource, issue: GhIssue): Announcement | null {
   if (issue.pull_request) return null
-  if (isIgnoredActor(source, issue.user?.login)) return null
+  if (ignoresActor(source, issue.user?.login)) return null
   if (!labelsMatch(source, issue.labels)) return null
   const labels = issue.labels.map((label) => label.name).join(', ')
   const summary = [issue.body?.trim(), `State: ${issue.state}${labels ? ` · Labels: ${labels}` : ''}`]
@@ -162,6 +160,7 @@ export function mapIssue(source: GithubSource, issue: GhIssue): Announcement | n
   return {
     ...sourceFields(source),
     externalId: `issue:${issue.number}`,
+    dedupeKey: canonicalObjectKey('issue', source.repo, issue.number),
     title: truncate(`#${issue.number} ${issue.title}`, 250),
     summary: truncate(summary, 1800),
     url: issue.html_url,
@@ -170,7 +169,7 @@ export function mapIssue(source: GithubSource, issue: GhIssue): Announcement | n
 }
 
 export function mapPull(source: GithubSource, pull: GhPull): Announcement | null {
-  if (isIgnoredActor(source, pull.user?.login)) return null
+  if (ignoresActor(source, pull.user?.login)) return null
   if (!labelsMatch(source, pull.labels)) return null
   const state = pull.merged_at ? 'merged' : pull.state
   const labels = pull.labels.map((label) => label.name).join(', ')
@@ -180,6 +179,7 @@ export function mapPull(source: GithubSource, pull: GhPull): Announcement | null
   return {
     ...sourceFields(source),
     externalId: `pull:${pull.number}`,
+    dedupeKey: canonicalObjectKey('pull', source.repo, pull.number),
     title: truncate(`#${pull.number} ${pull.title}`, 250),
     summary: truncate(summary, 1800),
     url: pull.html_url,
@@ -220,7 +220,7 @@ export async function fetchGithub(
     )
     if (source.groupCommits === false) {
       for (const commit of commits) {
-        if (!isIgnoredActor(source, commit.author?.login)) out.push(mapCommit(source, commit))
+        if (!ignoresActor(source, commit.author?.login)) out.push(mapCommit(source, commit))
       }
     } else {
       const grouped = groupCommits(source, commits, options.commitCursor)

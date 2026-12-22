@@ -1,9 +1,16 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { Database } from 'bun:sqlite'
-import { existsSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { backupDatabase, backupFileName, pruneBackups } from '../src/backup'
+import {
+  backupDatabase,
+  backupFileName,
+  manifestPath,
+  pruneBackups,
+  restoreCheckBackup,
+  verifyBackup,
+} from '../src/backup'
 
 const dirs: string[] = []
 
@@ -67,5 +74,41 @@ describe('sources backup', () => {
   test('fails clearly when the database is missing', () => {
     const dir = tempDir()
     expect(() => backupDatabase(join(dir, 'missing.sqlite'), join(dir, 'backups'))).toThrow('Database not found')
+  })
+
+  test('writes a checksum manifest and verifies and restore-checks backups', () => {
+    const dir = tempDir()
+    const source = join(dir, 'sources.sqlite')
+    const db = new Database(source)
+    db.exec('CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT)')
+    db.query('INSERT INTO state VALUES (?, ?)').run('k', 'v')
+    db.close()
+    const outDir = join(dir, 'backups')
+    const target = backupDatabase(source, outDir, 14, new Date('2026-12-09T10:00:00Z'))
+    expect(existsSync(manifestPath(target))).toBe(true)
+    expect(verifyBackup(target)).toMatchObject({
+      ok: true,
+      file: target,
+      integrity: ['ok'],
+      manifest: 'match',
+      tables: ['state'],
+    })
+    expect(restoreCheckBackup(outDir)).toMatchObject({
+      ok: true,
+      file: target,
+      latest: true,
+      integrity: ['ok'],
+      manifest: 'match',
+    })
+
+    writeFileSync(target, Buffer.concat([readFileSync(target), Buffer.from('tamper')]))
+    const tampered = verifyBackup(target)
+    expect(tampered.ok).toBe(false)
+    expect(tampered.manifest).toBe('mismatch')
+    expect(restoreCheckBackup(outDir).ok).toBe(false)
+
+    const empty = tempDir()
+    expect(verifyBackup(join(empty, 'missing.sqlite'))).toMatchObject({ ok: false })
+    expect(restoreCheckBackup(empty)).toMatchObject({ ok: false, latest: true })
   })
 })

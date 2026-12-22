@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { clockParts, cronMatches, minuteKey, parseCron, validateCron, validateTimezone } from '../src/schedule'
+import {
+  clockParts,
+  cronMatches,
+  localSlotKey,
+  minuteKey,
+  parseCron,
+  validateCron,
+  validateTimezone,
+} from '../src/schedule'
 
 describe('cron validation', () => {
   test('accepts the common weekly form', () => {
@@ -61,5 +69,13 @@ describe('timezone helpers', () => {
   test('minuteKey is stable for one minute', () => {
     expect(minuteKey(new Date('2026-01-05T09:00:01Z'))).toBe(minuteKey(new Date('2026-01-05T09:00:59Z')))
     expect(minuteKey(new Date('2026-01-05T09:00:59Z'))).not.toBe(minuteKey(new Date('2026-01-05T09:01:00Z')))
+  })
+
+  test('localSlotKey collapses the repeated fall-back hour across DST', () => {
+    const first = new Date('2026-11-01T05:30:00Z') // 01:30 EDT
+    const second = new Date('2026-11-01T06:30:00Z') // 01:30 EST
+    expect(localSlotKey(first, 'America/New_York')).toBe('2026-11-01T01:30')
+    expect(localSlotKey(second, 'America/New_York')).toBe('2026-11-01T01:30')
+    expect(localSlotKey(new Date('2026-11-02T06:30:00Z'), 'America/New_York')).toBe('2026-11-02T01:30')
   })
 })

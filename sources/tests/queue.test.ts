@@ -35,7 +35,7 @@ describe('queue', () => {
     expect(first.queued).toBe(true)
     expect(duplicate.queued).toBe(false)
     expect(Date.parse(second.dueAt) - Date.parse(first.dueAt)).toBe(600_000)
-    expect(queue.counts()).toEqual({ pending: 2, sent: 0, dead: 0 })
+    expect(queue.counts()).toMatchObject({ pending: 2, sent: 0, dead: 0, expired: 0, discarded: 0 })
   })
 
   test('spaces items per channel, not across channels', () => {
@@ -72,7 +72,7 @@ describe('queue', () => {
     expect(queue.drain(5, new Date('2026-12-09T10:00:00Z'))).toHaveLength(0)
     expect(queue.enqueue(item('old'))).toMatchObject({ queued: false })
     expect(store.recentSent('2026-12-09T00:00:00Z')).toHaveLength(0)
-    expect(queue.counts()).toEqual({ pending: 0, sent: 0, dead: 0 })
+    expect(queue.counts()).toMatchObject({ pending: 0, sent: 0, dead: 0, expired: 0, discarded: 0 })
     expect(store.lastSentAt()).toBeUndefined()
   })
 
@@ -88,7 +88,7 @@ describe('queue', () => {
     queue.enqueue(item('one'), now)
     const [queued] = queue.drain(5, new Date('2026-12-09T10:00:01Z'))
     queue.markSent(queued!)
-    expect(queue.counts()).toEqual({ pending: 0, sent: 1, dead: 0 })
+    expect(queue.counts()).toMatchObject({ pending: 0, sent: 1, dead: 0, expired: 0, discarded: 0 })
     expect(store.lastSentAt()).toBeTruthy()
   })
 
@@ -105,6 +105,57 @@ describe('queue', () => {
     expect(queue.markFailed(retry!, 'boom', new Date('2026-12-09T10:10:00Z'))).toBe('retry')
     const [last] = queue.drain(5, new Date('2026-12-09T11:00:00Z'))
     expect(queue.markFailed(last!, 'boom', new Date('2026-12-09T11:00:00Z'))).toBe('dead')
-    expect(queue.counts()).toEqual({ pending: 0, sent: 0, dead: 1 })
+    expect(queue.counts()).toMatchObject({ pending: 0, sent: 0, dead: 1, expired: 0, discarded: 0 })
+  })
+
+  test('expires items past their TTL before selection', () => {
+    const now = new Date('2026-12-09T10:00:00Z')
+    const first = queue.enqueue(item('ttl'), now, { ttlSeconds: 10 })
+    expect(first.expiresAt).toBe('2026-12-09T10:00:10.000Z')
+    expect(queue.counts(new Date(now.getTime() + 9_000))).toMatchObject({ pending: 1, expired: 0 })
+
+    const later = new Date(now.getTime() + 11_000)
+    expect(queue.drain(5, later)).toHaveLength(0)
+    expect(queue.flush(5, later)).toHaveLength(0)
+    expect(queue.counts(later)).toMatchObject({ pending: 0, expired: 1, dead: 0, discarded: 0 })
+  })
+
+  test('keeps TTL off by default', () => {
+    const now = new Date('2026-12-09T10:00:00Z')
+    const result = queue.enqueue(item('forever'), now)
+    expect(result.expiresAt).toBeUndefined()
+    expect(queue.counts(new Date(now.getTime() + 86_400_000))).toMatchObject({ pending: 1, expired: 0 })
+  })
+
+  test('lists, retries, and discards dead rows without losing dedupe', () => {
+    const now = new Date('2026-12-09T10:00:00Z')
+    queue.enqueue(item('one'), now)
+    queue.enqueue(item('two'), now)
+    const drained = queue.drain(5, new Date(now.getTime() + 600_000))
+    expect(drained).toHaveLength(2)
+    for (const entry of drained) queue.markDead(entry, 'boom')
+
+    const dead = store.listDead({ source: 'test', limit: 1 })
+    expect(dead).toHaveLength(1)
+    expect(dead[0]).toMatchObject({ externalId: 'one', lastError: 'boom', attempts: 1 })
+    expect(dead[0]?.deadAt).toBeTruthy()
+    expect(store.listDead({ source: 'other' })).toEqual([])
+
+    expect(store.retryDead({ ids: [dead[0]!.id], now })).toBe(1)
+    expect(store.listDead()).toHaveLength(1)
+    expect(queue.counts(now)).toMatchObject({ pending: 1, dead: 1 })
+    const [retried] = queue.drain(5, now)
+    expect(retried?.externalId).toBe('one')
+    expect(retried?.attempts).toBe(0)
+    queue.markSent(retried!)
+
+    const remaining = store.listDead()[0]!
+    expect(remaining.externalId).toBe('two')
+    expect(store.discardDead([remaining.id], now)).toBe(1)
+    expect(store.listDead()).toEqual([])
+    expect(queue.counts(now)).toMatchObject({ dead: 0, discarded: 1, pending: 0, sent: 1 })
+    expect(store.retryDead({ ids: [remaining.id], now })).toBe(0)
+    expect(store.retryDead({ ids: [remaining.id], force: true, now })).toBe(1)
+    expect(queue.enqueue(item('two'), now).queued).toBe(false)
   })
 })
