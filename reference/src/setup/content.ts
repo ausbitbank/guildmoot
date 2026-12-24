@@ -5,6 +5,22 @@ import { channelNameMap } from './channels'
 import type { SetupContext } from './context'
 import { fetchChannel, isForum, isText } from './discord'
 import { errorMessage, isPlannedId, managed, plannedId, remember } from './state'
+interface StarterMessage {
+  content?: string | null
+  embeds?: ReadonlyArray<{ description?: string | null }>
+  author?: { id: string }
+}
+
+function normalizeStarterText(value: string | null | undefined): string {
+  return (value ?? '').replace(/\r\n?/g, '\n').trim()
+}
+
+function starterMatches(message: StarterMessage, body: string): boolean {
+  const expected = normalizeStarterText(body)
+  if (!expected) return false
+  if (normalizeStarterText(message.content) === expected) return true
+  return Boolean(message.embeds?.some((embed) => normalizeStarterText(embed.description) === expected))
+}
 
 async function starterContent(
   ctx: SetupContext,
@@ -39,9 +55,19 @@ async function starterContent(
       if (!channel.messages || typeof channel.messages.fetch !== 'function') return null
       return channel.messages.fetch(existingId).catch(() => null)
     }
-    const existing = await fetchExisting()
+    const findPinnedStarter = async () => {
+      const botId = ctx.client.user?.id
+      if (!botId || !channel.messages || typeof channel.messages.fetchPinned !== 'function') return null
+      const pinned = await channel.messages.fetchPinned().catch(() => null)
+      if (!pinned) return null
+      for (const message of pinned.values()) {
+        if (message.author?.id === botId && starterMatches(message, body)) return message
+      }
+      return null
+    }
+    const existing = (await fetchExisting()) ?? (channelIsPlanned ? null : await findPinnedStarter())
     if (ctx.dryRun) {
-      if (existing && existing.content === body) {
+      if (existing && starterMatches(existing, body)) {
         remember(ctx, 'starter', storeKey, existing.id)
         ctx.reused.push(entity)
       } else if (existing) {
@@ -56,7 +82,7 @@ async function starterContent(
       return
     }
     if (existing) {
-      if (existing.content !== body) {
+      if (!starterMatches(existing, body)) {
         await existing.edit({ content: body })
         ctx.updated.push(entity)
       } else {

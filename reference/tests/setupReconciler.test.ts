@@ -4,6 +4,10 @@ import { SetupService } from '../src/setup'
 import { Store } from '../src/store'
 import { fakeGuild, loadedPreset, preset, testConfig } from './helpers/fake-guild'
 
+interface FakeStarterChannel {
+  messages: { cache: Map<string, { content: string; embeds: unknown[]; pinned: boolean }> }
+}
+
 describe('setup reconciler', () => {
   test('creates once and reuses on the next run without duplicating entities', async () => {
     const guild = fakeGuild()
@@ -24,6 +28,57 @@ describe('setup reconciler', () => {
       expect(guild.channels.cache.size).toBe(channelCount)
       expect(guild.calls.createdRoles).toBe(roleCount - 2)
       expect(guild.calls.createdChannels).toBe(channelCount)
+    } finally {
+      store.close()
+    }
+  })
+
+  test('adopts an existing pinned starter embed when the stored starter id is missing', async () => {
+    const guild = fakeGuild()
+    const store = Store.open(':memory:', 'guild-1')
+    try {
+      const value = preset({
+        channels: [
+          {
+            key: 'welcome',
+            name: 'welcome',
+            type: 'text',
+            category: 'community',
+            access: 'open',
+            starters: ['welcome'],
+          },
+          { key: 'rules', name: 'rules', type: 'text', category: 'community', access: 'read-only' },
+        ],
+        copy: { welcome: 'Welcome to the server.', rules: '# Rules' },
+      })
+      const service = new SetupService(guild.client, testConfig(), loadedPreset(value), store, new Logger('error'))
+      const first = await service.setupGuild(guild)
+      const channel = guild.channels.cache.get(first.channels.welcome)!
+      // fake-guild does not export the test channel shape
+      const channelWithMessages = channel as unknown as FakeStarterChannel
+      const messages = channelWithMessages.messages
+      const starterId = store.managed('starter', 'welcome:welcome')!
+      const legacy = messages.cache.get(starterId)!
+      legacy.content = ''
+      legacy.embeds = [{ description: 'Welcome to the server.' }]
+      legacy.pinned = true
+      store.deleteManaged('starter', 'welcome:welcome')
+      const before = {
+        created: guild.calls.createdMessages,
+        edited: guild.calls.editedMessages,
+        pinned: guild.calls.pinnedMessages,
+      }
+
+      const second = await service.setupGuild(guild)
+      expect(second.created).not.toContain('starter:welcome:welcome')
+      expect(second.reused).toContain('starter:welcome:welcome')
+      expect(second.updated).not.toContain('starter:welcome:welcome')
+      expect(guild.calls.createdMessages).toBe(before.created)
+      expect(guild.calls.editedMessages).toBe(before.edited)
+      expect(guild.calls.pinnedMessages).toBe(before.pinned)
+      expect(store.managed('starter', 'welcome:welcome')).toBe(starterId)
+      expect(legacy.content).toBe('')
+      expect(legacy.embeds).toHaveLength(1)
     } finally {
       store.close()
     }

@@ -21,6 +21,7 @@ interface FakeRole {
 interface FakeMessage {
   id: string
   content: string
+  author: { id: string }
   pinned: boolean
   embeds: unknown[]
   components: unknown[]
@@ -44,6 +45,7 @@ interface FakeChannel {
   messages: {
     cache: Map<string, FakeMessage>
     fetch(id: string): Promise<FakeMessage | null>
+    fetchPinned(): Promise<Map<string, FakeMessage>>
     send(options: Record<string, unknown>): Promise<FakeMessage>
   }
   send(options: Record<string, unknown>): Promise<FakeMessage>
@@ -280,6 +282,7 @@ export function fakeGuild(): Guild & {
     const message: FakeMessage = {
       id: `message-${++messageId}`,
       content: parsed.content,
+      author: { id: 'bot-user' },
       pinned: false,
       embeds: parsed.embeds,
       components: parsed.components,
@@ -345,6 +348,7 @@ export function fakeGuild(): Guild & {
       messages: {
         cache: messages,
         fetch: async (id) => messages.get(id) ?? null,
+        fetchPinned: async () => new Map([...messages.entries()].filter(([, message]) => message.pinned)),
         send: async (payload) => channel.send(payload),
       },
       send: async (payload) => {
