@@ -163,11 +163,13 @@ export class SourcesRuntime {
       this.store.set(`poll.lastStatus.${source.id}`, 'error')
       this.store.set('poll.lastError', `${source.id}: ${message}`.slice(0, 500))
     } finally {
-      const finishedAt = new Date()
       this.store.set(`poll.lastAttempt.${source.id}`, startedAt.toISOString())
       this.store.set(`poll.durationMs.${source.id}`, String(Date.now() - startedMs))
       const interval = source.pollSeconds ?? this.config.pollSeconds
-      this.store.set(`poll.nextDue.${source.id}`, new Date(finishedAt.getTime() + interval * 1000).toISOString())
+      // Schedule from the start of this poll, not its completion. Timer ticks
+      // are aligned to the loop's start; adding the poll duration here would
+      // push nextDue past the next tick and skip a full interval.
+      this.store.set(`poll.nextDue.${source.id}`, new Date(startedAt.getTime() + interval * 1000).toISOString())
     }
     return { queued, deduplicated, failed }
   }

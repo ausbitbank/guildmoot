@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test'
 import { DigestService } from '../src/digest'
 import { Logger } from '../src/logger'
 import { Queue } from '../src/queue'
@@ -89,6 +89,7 @@ beforeEach(() => {
 
 afterEach(() => {
   globalThis.fetch = realFetch
+  setSystemTime()
   store.close()
 })
 
@@ -102,7 +103,9 @@ describe('source polling cadence', () => {
     const fetched: string[] = []
     installFetch(async (input) => {
       const url = String(input)
-      fetched.push(new URL(url).pathname.slice(1))
+      const name = new URL(url).pathname.slice(1)
+      fetched.push(name)
+      if (name === 'fast') setSystemTime(Date.now() + 1_000)
       return new Response(feed('one'), { status: 200, headers: { 'content-type': 'application/xml' } })
     })
     store.set('poll.nextDue.fast', new Date(Date.now() - 1_000).toISOString())
@@ -114,6 +117,7 @@ describe('source polling cadence', () => {
     const first = await runtime.pollAll()
     expect(first).toMatchObject({ polled: 1, queued: 1 })
     expect(fetched).toEqual(['fast'])
+    expect(Date.parse(store.get('poll.nextDue.fast')!) - Date.parse(store.get('poll.lastAttempt.fast')!)).toBe(30_000)
 
     expect(await runtime.pollAll()).toEqual({ polled: 0, queued: 0, failed: 0 })
     store.set('poll.nextDue.fast', new Date(Date.now() + 600_000).toISOString())

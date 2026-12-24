@@ -113,15 +113,17 @@ describe('X adapter', () => {
     await expect(fetchXProfile(source, failing, 0)).rejects.toThrow('Not found')
   })
 
-  test('retries a transient 404', async () => {
-    let calls = 0
-    const flaky = (async () => {
-      calls += 1
-      if (calls === 1) return new Response('nope', { status: 404 })
+  test('retries a transient 404 with the replies query', async () => {
+    const urls: string[] = []
+    const flaky = (async (input: Parameters<typeof fetch>[0]) => {
+      urls.push(String(input))
+      if (urls.length === 1) return new Response('nope', { status: 404 })
       return new Response(JSON.stringify(payload), { status: 200 })
     }) as unknown as typeof fetch
     const items = await fetchXProfile(source, flaky, 0)
-    expect(calls).toBe(2)
+    expect(urls).toHaveLength(2)
+    expect(new URL(urls[0]!).searchParams.get('with_replies')).toBeNull()
+    expect(new URL(urls[1]!).searchParams.get('with_replies')).toBe('1')
     expect(items).toHaveLength(2)
   })
 })

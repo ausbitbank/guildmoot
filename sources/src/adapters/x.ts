@@ -41,6 +41,16 @@ function endpointFor(source: XSource): string {
     : template
 }
 
+function withRepliesEndpoint(endpoint: string): string {
+  return `${endpoint}${endpoint.includes('?') ? '&' : '?'}with_replies=1`
+}
+
+function wait(ms: number): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>()
+  setTimeout(resolve, ms)
+  return promise
+}
+
 function imageOf(status: XStatus): string | undefined {
   for (const media of status.media?.all ?? []) {
     if (media.thumbnail_url) return media.thumbnail_url
@@ -122,18 +132,21 @@ export function parseXProfile(payload: unknown, source: XSource): Announcement[]
 export async function fetchXProfile(
   source: XSource,
   fetchImpl: typeof fetch = fetch,
-  retryDelayMs = 500,
+  retryDelayMs = 2_000,
 ): Promise<Announcement[]> {
   const endpoint = endpointFor(source)
+  const attempts = 4
   let lastError: Error | undefined
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      const response = await fetchImpl(endpoint, {
+      // FxTwitter intermittently returns 404/500 while its statuses query is
+      // unhealthy. Retry with backoff and alternate the replies query, which
+      // takes a separate upstream path and can succeed when the default does.
+      const url = attempt % 2 === 1 ? withRepliesEndpoint(endpoint) : endpoint
+      const response = await fetchImpl(url, {
         headers: { 'user-agent': USER_AGENT, accept: 'application/json' },
         signal: AbortSignal.timeout(15_000),
       })
-      // FxTwitter occasionally returns a transient 404 for a profile that
-      // resolves on the next request. Retry the statuses it hands back.
       if (response.status === 404 || response.status === 429 || response.status >= 500) {
         lastError = new Error(`X ${source.id}: HTTP ${response.status}`)
       } else if (!response.ok) {
@@ -148,8 +161,8 @@ export async function fetchXProfile(
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error))
     }
-    if (attempt < 2 && retryDelayMs > 0) {
-      await new Promise((resolve) => setTimeout(resolve, retryDelayMs * 2 ** attempt))
+    if (attempt < attempts - 1 && retryDelayMs > 0) {
+      await wait(retryDelayMs * 2 ** attempt)
     }
   }
   throw lastError ?? new Error(`X ${source.id}: request failed`)
