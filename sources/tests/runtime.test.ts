@@ -139,6 +139,14 @@ describe('source polling cadence', () => {
     expect(health.slow).toMatchObject({ pollSeconds: 600, lastStatus: 'never' })
   })
 
+  test('polls a source when the tick lands just before its due time', async () => {
+    setSystemTime(Date.parse('2026-12-24T22:00:00.500Z'))
+    installFetch(async () => new Response(feed('due'), { status: 200, headers: { 'content-type': 'application/xml' } }))
+    store.set('poll.nextDue.due', '2026-12-24T22:00:01.000Z')
+    const runtime = runtimeFor(configWith([rssSource('due', 'https://feeds.test/due', 30)]))
+    expect(await runtime.pollAll()).toMatchObject({ polled: 1, queued: 1 })
+  })
+
   test('schedules queued polls from the tick rather than worker start', async () => {
     const tick = Date.parse('2026-12-24T22:00:00.000Z')
     setSystemTime(tick)

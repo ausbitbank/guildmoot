@@ -188,7 +188,9 @@ export class SourcesRuntime {
       if (this.inFlight.has(source.id)) return false
       if (!manual) {
         const nextDue = this.store.get(`poll.nextDue.${source.id}`)
-        if (nextDue && Date.parse(nextDue) > now.getTime()) return false
+        // Timer callbacks can run just before the previous tick's timestamp plus
+        // the interval; allow a small early window instead of skipping a whole interval.
+        if (nextDue && Date.parse(nextDue) > now.getTime() + 1_000) return false
       }
       return true
     })
