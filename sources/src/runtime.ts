@@ -114,6 +114,7 @@ export class SourcesRuntime {
   private async pollSource(
     source: Source,
     options: { backfill?: boolean },
+    scheduledAt: Date,
   ): Promise<{ queued: number; deduplicated: number; failed: boolean }> {
     const startedAt = new Date()
     const startedMs = Date.now()
@@ -166,10 +167,10 @@ export class SourcesRuntime {
       this.store.set(`poll.lastAttempt.${source.id}`, startedAt.toISOString())
       this.store.set(`poll.durationMs.${source.id}`, String(Date.now() - startedMs))
       const interval = source.pollSeconds ?? this.config.pollSeconds
-      // Schedule from the start of this poll, not its completion. Timer ticks
-      // are aligned to the loop's start; adding the poll duration here would
-      // push nextDue past the next tick and skip a full interval.
-      this.store.set(`poll.nextDue.${source.id}`, new Date(startedAt.getTime() + interval * 1000).toISOString())
+      // Schedule from the poll tick, not from when a worker picks this source up.
+      // Worker queueing or poll duration would otherwise push nextDue past the
+      // next timer tick and skip a full interval.
+      this.store.set(`poll.nextDue.${source.id}`, new Date(scheduledAt.getTime() + interval * 1000).toISOString())
     }
     return { queued, deduplicated, failed }
   }
@@ -201,7 +202,7 @@ export class SourcesRuntime {
         const source = selected[index++]!
         polled += 1
         try {
-          const outcome = await this.pollSource(source, options)
+          const outcome = await this.pollSource(source, options, now)
           queued += outcome.queued
           if (outcome.failed) failed += 1
         } finally {

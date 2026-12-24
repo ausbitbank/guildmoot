@@ -100,6 +100,8 @@ function runtimeFor(config: SourcesConfig): SourcesRuntime {
 
 describe('source polling cadence', () => {
   test('polls only due sources, tracks health, and lets manual sync bypass due time', async () => {
+    const tick = Date.parse('2026-12-24T22:00:00.000Z')
+    setSystemTime(tick)
     const fetched: string[] = []
     installFetch(async (input) => {
       const url = String(input)
@@ -108,8 +110,8 @@ describe('source polling cadence', () => {
       if (name === 'fast') setSystemTime(Date.now() + 1_000)
       return new Response(feed('one'), { status: 200, headers: { 'content-type': 'application/xml' } })
     })
-    store.set('poll.nextDue.fast', new Date(Date.now() - 1_000).toISOString())
-    store.set('poll.nextDue.slow', new Date(Date.now() + 600_000).toISOString())
+    store.set('poll.nextDue.fast', new Date(tick - 1_000).toISOString())
+    store.set('poll.nextDue.slow', new Date(tick + 600_000).toISOString())
     const runtime = runtimeFor(
       configWith([rssSource('fast', 'https://feeds.test/fast', 30), rssSource('slow', 'https://feeds.test/slow', 600)]),
     )
@@ -117,7 +119,7 @@ describe('source polling cadence', () => {
     const first = await runtime.pollAll()
     expect(first).toMatchObject({ polled: 1, queued: 1 })
     expect(fetched).toEqual(['fast'])
-    expect(Date.parse(store.get('poll.nextDue.fast')!) - Date.parse(store.get('poll.lastAttempt.fast')!)).toBe(30_000)
+    expect(store.get('poll.nextDue.fast')).toBe(new Date(tick + 30_000).toISOString())
 
     expect(await runtime.pollAll()).toEqual({ polled: 0, queued: 0, failed: 0 })
     store.set('poll.nextDue.fast', new Date(Date.now() + 600_000).toISOString())
@@ -135,6 +137,43 @@ describe('source polling cadence', () => {
     expect(health.fast?.lastAttemptAt).toBeTruthy()
     expect(health.fast?.nextDueAt).toBeTruthy()
     expect(health.slow).toMatchObject({ pollSeconds: 600, lastStatus: 'never' })
+  })
+
+  test('schedules queued polls from the tick rather than worker start', async () => {
+    const tick = Date.parse('2026-12-24T22:00:00.000Z')
+    setSystemTime(tick)
+    const tracker = new StartTracker()
+    const releases: (() => void)[] = []
+    installFetch(async (input) => {
+      const name = new URL(String(input)).pathname.slice(1)
+      tracker.notifyStart()
+      if (name !== 'queued') {
+        const gate = Promise.withResolvers<void>()
+        releases.push(gate.resolve)
+        await gate.promise
+      }
+      return new Response(feed(name), { status: 200, headers: { 'content-type': 'application/xml' } })
+    })
+    const runtime = runtimeFor(
+      configWith([
+        rssSource('first', 'https://feeds.test/first', 30),
+        rssSource('second', 'https://feeds.test/second', 30),
+        rssSource('queued', 'https://feeds.test/queued', 30),
+      ]),
+    )
+
+    const running = runtime.pollAll()
+    await tracker.waitFor(2)
+    setSystemTime(tick + 5_000)
+    releases.shift()?.()
+    await tracker.waitFor(3)
+    releases.shift()?.()
+    await running
+
+    const nextDue = Date.parse(store.get('poll.nextDue.queued')!)
+    expect(nextDue).toBe(tick + 30_000)
+    expect(Date.parse(store.get('poll.nextDue.first')!)).toBe(nextDue)
+    expect(Date.parse(store.get('poll.lastAttempt.queued')!)).toBe(tick + 5_000)
   })
 
   test('reports poll errors in source health', async () => {
